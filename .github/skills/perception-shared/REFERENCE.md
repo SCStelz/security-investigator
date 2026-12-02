@@ -156,6 +156,7 @@ All `security.microsoft.com` URLs carry `?tid=<tenant_id>` (or `&tid=` when a qu
 - **Check before you present:** run `python .github/skills/perception-shared/session_cache.py check-links <report.md> --fix`. It fails if the header session line is missing, a session link has no `?tid=`, or a backticked session id is not a link (`--fix` links those from the cache). Exit code 0 is required.
 - The evidence tag `[perception: session <id8>]` stays a plain tag (it marks provenance); the session it refers to must be linked at least once in the header.
 - Entity identifiers (service principals, apps, blobs, hashes) are not portal objects here — leave them as code text.
+- **Links to sibling files in the same report folder** (the verbatim per-agent reports, tuned `.kql`/`.txt`) use an explicit relative path, `[detection_report.md](./detection_report.md)`. This is portable (GitHub, VS Code and the Mission Control preview all resolve it). Never use a bare filename: older Mission Control builds turn it into a dead `#` link that only jumps to the top of the page. Don't link to files that were not saved.
 
 ## 10. Reading a session: transcript (MCP) vs telemetry (`UnifiedAgentObservability`)
 

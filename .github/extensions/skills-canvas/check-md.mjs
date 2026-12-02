@@ -78,6 +78,8 @@ check("markdown link to .kql routes to viewer", has(lk, 'href="/api/report?path=
 check("code-span path to .txt becomes a link", has(lk, '<a href="/api/report?path=reports%2Fperception%2Ftune-detection%2Fx%2Ftuned.txt"><code>'));
 check("code-span path without a viewable extension stays plain", has(lk, "<code>reports/a/b</code>") && !has(lk, 'tuned.txt"><code>reports/a/b'));
 check("relative ./ link to .kql resolves beside the report", has(lk, "reports%2Fperception%2Ftune-detection%2Ftuned.kql"));
+const bare = renderMarkdown("[sib](detection_report.md) and [sub](sub/x.md#a)", "reports/perception/protect-against-threat/s/report.md");
+check("bare sibling filename resolves beside the report (not '#')", has(bare, 'href="/api/report?path=reports%2Fperception%2Fprotect-against-threat%2Fs%2Fdetection_report.md"') && has(bare, "s%2Fsub%2Fx.md#a"));
 
 // 2) every saved Perception report
 async function walk(dir, out = []) {

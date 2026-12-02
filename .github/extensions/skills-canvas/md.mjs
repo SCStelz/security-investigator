@@ -49,8 +49,11 @@ function resolveHref(href) {
     }
     if (pathPart === "" && frag) return { href: frag, inPlace: true }; // pure in-page anchor
     let repoRel = null;
-    if (/^\.\.?\//.test(pathPart)) {
-        // relative to the current file's directory
+    const isBareRelative = pathPart !== "" && !/^\//.test(pathPart)
+        && !/^[a-z][a-z0-9+.-]*:/i.test(pathPart)
+        && !/^(queries|\.github|docs|scripts|reports)\//.test(pathPart);
+    if (/^\.\.?\//.test(pathPart) || isBareRelative) {
+        // relative to the current file's directory (bare `file.md` counts too)
         const norm = _base.replace(/\\/g, "/");
         const baseDir = norm.includes("/") ? norm.slice(0, norm.lastIndexOf("/")) : "";
         const parts = baseDir ? baseDir.split("/") : [];
