@@ -120,6 +120,8 @@ EntraIdSignInEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1U0W4aMRD8ldU9gXqCAzVVg9RKNCQKD6lQIVKlEkWOb-Hc-uyLvSallH_v-uCARHnIB5QXwB7P7oxnvUmMKDEZJJfOWXdhc4SzrHd-DldWa_uEOTysYRqkRO-hNcKVkgg1bBiogIkIHttJmjwGdOsZ_iam6nZhD5QRWBXKF8osB_CyRosPO6hqDngHvimTtUEZ8NwYeF5Q1swNk060oIV15YDpF2hyPvt99A2G-UoYyZ1eB0Ncp8ZObXASB3CjpLPeLgimKINTtIYv2i6hNayc0tDP-h_aMA_9rPceRC4qYp4nxcqkdQ4lAYkHjRBNmptLQ06M86lamrG5XKEhPzd_4alAh9zxEj1xr_ekSmy14TOIpW31ivYRczSA9bWydOdDDfChLIVTf7gM8OeA9PAJSvEL7z1S67DaTnewGZfyJMrqANPKU-uw3ODGk2c848kwzx1b2-wPq-oZgP9rJUWU094hOAZDKS1bfFuZlCPA9ugaMM5TNre-pvjzQZlj_RRe1--hEP5eaP3ChcrZn9H1t5U6KcMC01oFZ9EFjSP00qkqHuJEjpCY1QMVCIRak-A7zV_JKIeRCJ1pIvF6YpVhjJCRHBw-BuU4Nd1nhMpUgZpoL05mSTQxXwQNIs7Q8VaBgx_Dx-GInZ4OQAdm3CKonQbPCRQU2FG7YMb9GPmYfv572ocgKJsR6EhbdnebPALKdNgrNsLRTJHG2qaTg7G1xo289o8F8PjBZnO8ne224fhv-NsMX8T-0cj12NwoEwh9MviQpUktcSX0NT9cvNTrZHtjp7jC-G6xqyXmKpSN4xeCcGld3LhgP_g1UkIPa6kMKRU5nKEsjOJ6zPgjmfXO-h95i7_Psk6W9ZK7NInHaM0PqjIq-huRm_3qbF3FWNyy2qRBjvMrhTpn2Ca5nXzl7WMaki3r8EPPL0gyIBdwe7f9B8PDYchhBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ### Query 2: Device Code Flow via EndpointCall (Cmsi:cmsi Indicator)
 
 **Purpose:** Directly identifies device code authentication flow events using the `EndpointCall` field containing `Cmsi:cmsi` — the Entra ID server-side marker for the CMSI (Client Message Security Identifier) flow used in device code auth. This is more reliable than ErrorCode-based detection because it catches all device code flows regardless of outcome.  
@@ -152,6 +154,8 @@ EntraIdSignInEvents
     IsManaged, IsCompliant, SessionId, UserAgent, Browser
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UXY_aOhD9K6M8LVK6C6u2qpB6JQpbNVKpVoWVrnSprrz2ENw6djp22CLKf-8xsE0_3vtUhEgYj8_MOWfsfeFVw8W4mPHWaqZpMEyvXXigrVV0400brE9T5RxdTJtoxxo_VHljtUpBBkVZfO5Ydkv-koBydUVnIJ2B1hnIcGKdbPC_QzZKPrGsPLbdOpXWQZoxANbsDQv9O3tPE7NVXrOhN51P1tfH3EXoRPOY5lZLiGGdaMG6E5t29MqFmi4mrVhH18Pr54OVv_FJVGUWtvaVv9myT3Hlv9LDhoUJkBxzc_8n2_DFgP4hVYeL0WbQ5_zU8kZFWhXfpVgVP-SJBDkK-PIlDXO8lfAR3Fee8FmiQEyqaUuaaB3A5671JVW3E2OEYywhPoKywwuoIKttXZYZ3ZUniPc2fnrLW3YzsPX1iVJ5DC-SSlye1X8HTx_fl9LFtNy1fMao4lx5VbNB6TgNDWoon0pIGCMqVYjfRZZJzTn6SsID_sFm6RzPOGqxbe4oj4wVkHM7sga5dm05wuzefdWlTV44UTgNAx_1py6ifcLyz-ICwhls9klZnzP6kVt118PR0_MWGErVjNDYluVJRP3zKBFG6JgznS8qTKyzKEdzUAPjfkqqx4ZlcGqrixgx639r_5KWGxsJ3ybAYWGIde8YJZTv_X5yr_L-ftDvWStAkk0E8noDYTI988vRiACslRiH_iisKXRJh4YvobZyLGlpk_vhbPZH6hdl73e03_czdTjQWkKD2PfZOhweMf9a-KcsXAvjavR6V_m59V3iWIyfD8sCSoG0cm9wiyE0uhyerVlA2cwNvjRsbNc8ejbF0a6D5IWp8JG4cvAbNZHS2CS8ZL3xFvWA-F-xHD27foElPJ8NL4fDUfGhLPK2tMPtCl8yxZy5P0fz_QD0u9NRP8Uq8zp7ibR9cXf7Dsv9iBUH8IiTGBm3fpKODx8O3wCx0H8nSwYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
 
 ### Query 3: Device Code Auth Summary per User (Hunting)
 
@@ -225,6 +229,8 @@ EntraIdSignInEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVUYW_aMBD9K6d8aqUsTWiLWD9MYtCpkdYNFSpNG1Vl7Evi1diZ7cAixn_fOUBptf6DRUIk53vnu3fvbhNptsToKprKUr_LtYPCmiVcr6SamSfUZyO2rBmdQf51BPkE7pgu0UVx9KtB287wtyfw2Rl0ePkPHs5gmIPAleQI3AiEupKukroE_jqym2sKM1HMF8Yur2CMBWqBFr6N72AoVkxzFHDTaE_gzndqGsvxCm4lt8aZwsMUeWOlb-GjMiWcDGsrFfTSXv-0A8ybXp-l86bAtID7WjCP3eVKOg_MgcY1SC0kZ95YB8xSts2CTisUc32tvWW5CIXm-nqF2lPKf2BdIfnJwIqXRj96ucSTU_gArDQnWXV69MknQyEsOgcVc49Mt3Ay10DPPMr6adLr0e-8l8yj-JXlorMA5X_HpFqzNuFmeQAO3ifZZZpcXB5gg8tkkCVZdr5DhYeQN9_hxrgdc3sgRR8kWRqA8OZDMMpXhqKYOnZL6sKyue7qqq35idzvYs6ocOfJLYYh54YadV_r-Fh1DKNgtC29UI9iuLbW2BFpIt4FGNa1CtzThTHcSff0GVeoxtRRXe5Y35mnnhoXU7OdI9dc7OHjTmRfSM4x3Du0w5JaREK1jcIxOm5lHUKTXMfoKWsH7pVmfYXgauSykDwo3XZKBykoDNlIfCQRX1lkJBZOCtlR4bxtuG86DXQxjqqDRSfDF22DCWPT-EU7ThOYVeiCOBysg0rMgnJf0W3hL8zJq-ExSgUb0wJ8N1-c1d3lC8bpU7iEKmYKrZ9Jr54Hm1LranxzEPeTvdk8t2q7hUVLhmMft9tD3P-LysIiLTrN21zfSt14Wn1X_TSOpPYUk6kb2kFkypJ0T8-UNBtWEHFTybI6sDYiyZbGBnOuaaaYIm6JaTpfSm9xhrzSkq6iYD-iWXbZ7ydp2qNjeu8Nooc4Ctz5ltai1N1QBs_N3jpr69DrIPvo4JmLTxKVILdNdD_5QsfHdkZbKsENnUNa38Q6bh-2fwGUsW-CCwYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ### Query 4b: IOC IP Ranges — Data Lake 90-Day Lookback
 
 **Purpose:** Extended lookback for IOC IPs using Sentinel Data Lake (SigninLogs). Use when Advanced Hunting's 30-day window isn't sufficient.  
@@ -297,6 +303,8 @@ UrlClickEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VTW_bOBD9KwNdagOy46SoDzks4CYtamBTBImzLVAXBUONJG4oUiUpZ1XX_30fJTlKD13soXtbXRLPx-PMvDfkPjGi4uQ8ubv5nS60kg-egqVbdjt2mr2nG86UYxlobXInfHCNDI3jJE2-NuzaDf8VkH5yQpccYph8AqlL5UtlCnJHCPUDxNYg61qLkFtXnSM_Z5Oxo4-XN7TKdsJIzuhdYwIwuthb2zjJ53SlpLPe5gF1ysap0NJrbQuarGqnNJ0tzpbTrblzumvozY5N8FvznR5LdowiCvZBWfMlqIonU_qNRGEnp-V0jEEulcJ_EaalydbQ8G2TOcYiWc9FXW-TNBoerXtg5-cZ7waLE0o_ivYY8_TFDsa5ltb3jY3ghRN1OauO3c17vNq6IPRMfMPIBpPNcyX55fLVDG0r01mB_toJk5GqatRjjYg9Pofvs2YoQOUtcuhffkC-AbCt1DcQ4pt7_CuUoVqEwG44Ytr_sS7O7qKM_l80wF81oX8axVMP36l29k9otbdsoBAfRFWntJLSQot3tUlji-lTn9EVR71pax4O2ZSORYgGnw57gYArDqXNYFlfr7LMQQRD-Np3QuUMebYpypQ-YCbaigxb5hrNl-ylU3UEwa71gJ4aj2UZ1s0awgb3qgJJ-BlKJj_KrR72zFPUyH1UyuyZUrClPasdLEQUAZQnid6FKswLP26x7Nid_NERmeLWsE2Wa4G1-dBTmUIvPYPSVinl4oHHnT1ZRZqOp03nGBZ7fl4fvF0NuEJiO10nykBqFSoQgcdKIrcSfhEoY63Qq6edwrCr7gKKiVAVmCZpMx4vpFoUPMdshWYXNiro4w3YTTOm-sbXSirb-J_dXnTf0n4_quJwOAL-z9Z_w1buGE-Oke3aXCnTBPbJ-XKRJt1pO6Hf4XmA6XS-GIi45bjgoQULsZimOjJ0gboK66JjbVRQQoNHzB3-SgXHG5alUTgMcJ-Szemr5XK-WJwln9MEbwkQ8VapmGhNjNgP1rjwUUggMjlGrrO3inWGsH1yd_0e7lEyyQHF-5X3jCcUuuLD58PfLcg6tZEHAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ### Query 6: URL Click Correlated with Risky Sign-In (Full Kill Chain)
 
 **Purpose:** Connects the dots across the full attack chain — a user clicks a URL (phishing link), then within minutes performs a successful risky sign-in (device code auth from threat actor infrastructure). This is the highest-confidence detection for an active device code phishing compromise.  
@@ -340,6 +348,8 @@ EntraIdSignInEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VYW8iNxD9K6P9tEgbbkFN2lJRiZKcgpqcogBSpd6p8tkD-Ni1t7YXSjnut9_zbghpyofr90YiC2P7zZs3s8_7xIiSk0Eyf7yjcaHlmsbWOS5EYEVbHVb0qP16R1O9NBcTQ-nbuijoV41_45XQppNkyZ81u92M_wrAefOmXZRxcUARVjaw7-t-78c-uQbNRzRtmgR4lNrUgf17g9MPSL2wrhzQNS_YKHb02_UjjdRGGAlOt7UJ2iybvVNbO8kDutfSWW8XgaYsa6fDjn4p7JLSUeV0Qf28f9WJBPLedySUqGJtyEE3JjgxUbG2ibnZsAngUHAgX_tKS21rP_fsGl08DamEKk6LQv_N6dwVTfx4jPD3mbYrdkzgxz5oa_4IuuS0Qz-TWNq0t-oc90Es1EYjKS3qmVcG6MEWdssuPQWft1fOfmIZ2g7NgInt8eGDKKsMMDHZbFdxRpFX1D6jdxy21q3v2Xux5Ilq1rIXOTs_tdVqg7KAxSpW61s25yR4VaU3NnBZhd05ykpDAQPOpzWkO6v4t8h23HPjnHVjq6DAkPJT_IWS2nyh9N81vQCJI33HGy6uMSxm2bLBOUp7eUaX-PTyvEOEEbuz22EM3rPSdTmMa7d6uUKsSf7NffxMnywSrLVRQ20MpvrsjFnzAutEOH1uNl2chqBDH9FiZvC-6OMdom6XvsezSfc0Mm07_jErR_jsvA5Ze2SKsUEr4thMHkZKQUyfnXI_DdMjV9aFiYILuLrga_bS6Sr2EF4wtihUBk9hxaQsvoj4nra_F9FHRAgC3tCYxfMLSjX0aF0DJxoLSauV9nCKJRXarDtZRHjtHlSxi8YRz_haSvBFjleGkyreaMkk4wSJGva2cLYEnGMRQC_AFbRZOOGDq2WoHXe6NENyTHtDe4XmQ8oLac1CK4YlkeLAzQvYeIowEUZvYvyU6pm_tCU6U2rPXWgmCnZhpkNxtODWKxe2iCOk6OPuFf-YYb8_9fBwOKL8L_1_k37hGPeWkbuJuW-rSAZXeZY0xrERxS3uFoR63fxJ4ClelHi1QN3I5Kj7GHfC0roYHjsGrYALYtRogC2lDo5nLFdGIxvwfk9mvcurq26e97GM7_0f2udljlgv-ZAlESLscPtpo2Nt8dT-KRo9Po4K2pQcd07UW82FwrZ9Mn94h-XTfCQHVORH3jMuZ-jKhw-Hr96FAp_0BwAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+
 ---
 
 ## Phase 6: Post-Compromise Detection
@@ -380,6 +390,8 @@ CloudAppEvents
     DeviceObjectId_, UserPrincipalName, IPAddress, City, CountryCode
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VXWsaQRT9K5d9UtiYNbShFVKwsSU-JBU1pRBDmMxe10l3Z7Yzs1qx_vee8SMxUQiEPtYHYWfuPefecz9mEWlRcNSKBpUrlVSmctThqZJMfc6U81Z4ZTTVev0h9dg6HLGWXI_i6FfFdj7k3x7ux8fUM84fSVOU1hTKcYt2INM1pN2DLHcgRzqg5MKPjS1aCGPMOmVLPzp9aqdTAZuULirtlc5WtgNTWQmiSyWtcWbsacCyssrP6XNuMqq1S6tyOklOTgF-npsqbZfllylr70b6D80mbJmAxi5EdOdVwbU6fSKRmVpzUn-yaUtpQNxRrszF_AqS0dkZjaJDUg3YhsNRFNyhDpIg0OZKru676R2dkYdYFsy1tvRqioi_3T-w9O4muW08M67voGyQA_1rGMFm13Ud6DrwJ8dSWMd3D87o2uNZX8xWCnWEF41Lk6qx4rRnDSrlFbt6_aYJeJ59F3l1gKKbvkbwNtLTHdI6MtxnXmf_Qt63kSWHM7x2bHuAkKoU-Ustn6FuY1l5YyDC10gTfkP0mPOiKONn5Yx3KhQ_ShmvfV7kF-8HElO3105Ty87FdI5WwH9oWDs_NyljVm2Vc4edtKoMfYWJ7bAPzXJwNHk1IpgM5ZXwmLr7OfkJv9bwJNZjQqPqJGm-I0Hl851AoJxohcWxmSs_sSw8_LyxbhMDJl6Q5tk2Mm8oY80gY1wg7ULYOSIYI9sJDc1PXu-SOmFvUG50dgSM4mm1BHwJZRrU1as0JOQXKtMxvpQjI7E0LLKcKXxraiZUKF15xtUY9IFAitJXlhuQUuTok6Hy-Yu1eUjIENFisVeu5XKL878m_6Qm4EUCWs67-nJtFrVOkzhSGrRTkV_gpcBRs5FsdB9AzvBQQPSJyibbcpwjoczYcLzz2OG2UN7ycKsUoG6iYTP5-KGRJO-j2zhCRkDDk7Wqj9HBYrE5Hc7L0CqhC6KtZTf9qjhPYbaIrntXuN48MdeljpYI3LWdY7ys3la8vF3-BbSKwT-oBwAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`, `ReportId`.**
 
 ### Query 8: Malicious Inbox Rules with Special-Character Names
 
@@ -425,6 +437,8 @@ CloudAppEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WbW8bNwz-K8y12-z1_JZ2QZctXT07RQ0sL6idYUOUZoqO9qnTSTdJZ_vger991Pn8sqwF9m1fZsCAQYkPyYcPKa8izTOMTqMLrqSQpnAw0g9mCe8KhQ4W0qcwzlFIrlqDlFsuPFq4JB8XxdEfBdpygktPAJ0OXBvnW8JkuTWZdHhaQ9k9lKuhxBaqZbQqIeTgoIFz7qTRTaYDmOJ-amx2CkOcok4o7C_Dd9BP5lwLTOBtob3Us-ru2BRWULwLKaxxZuphjKKw0pfwozIzaPRzKxUcd49PCHygTJH08_x8jto7pj_CIkWLQGjoPCVw72WGjSa8Aj4zjV7a3N8hN-KJh1ujBM7OgEXH3ZffPmcRUB77-OdLKpHw4EorqfEAQATfSZmHeNBgGujDoktctCq2Au8sisk0Rv8p0wWXioxk2PoG68Ry7XJj_f5ygHxs3rqca_6g8DH8TZ5wjzujYxHTB7VLp43HLPdlY3TdTxKLzlXH2byFy5zrpKpuTrRfPXxAseGW1EHdq1oMZ-BJIpaIbuTcOrz_4IxuPHJqtoO8mge-c66Kf-38c7h8kPUmcGhUgA0l7XBDkZebvKoQlZYuuBdppdlalsJoz6WmuHB1-dOvWw3DTsMHEtohZgGFnC3OcAmvWfT-9uj1k6dfvP_y60bz_tkZYyvG1ozdMnb3kdHn9DtKLfrq-_hV-4fOn79B6-7Z002yNE2htE3rJqRM53mWx8S1MDQDQ-lyxcsQNT5QV7zLpW76rmUxDIKfLQcmoWsDIo9GORQ8RCeszAMEDfQQfWCUZLofYmGRFEIdkfyxxGsGfIp78gJ3TjoCoUmTFmnUzfQTBNLot2ftGNr07XRiODpqtmGSSgrugIOgermc6VblOZUC8r9vGhhdDYAVx93eC0og5AgEbAi4oMPPLJ2DFnsDqUywLpLmMlRxM4IgaT43MoHfsVwYm7QeuKPyk4oaoilkiW7r6MucdoMibFpcC26TmPqfUN3Cx2AsuSlyrAgtCBkzGuU2cc8VWj-RXoVFPC5cXm_iPfOf2Z4bkh9KWK3-qYb1egv9f1__m75OLdILqUU50hdSF57ezNOTbhxJTcnSxnlLzxaZeu1u3agxzjG8WtSlVM7Sbf8G1JuZscE8MEptUqTDTHqLExSplhSHkG6jSa_Xe9Hudp_T8aT3zUn4_TK6i6PQKF_SU0qbLLiH26vaGvZF9Regelmi7eVR8kaiSujmant2bWXGbVlvEvKpZXeT62hNhbm-c0j_BrwtcH23_gsM3eANXggAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`, `ReportId`.**
+
 ### Query 9: All Inbox Rule Modifications with Suspicious Properties (Broader Hunt)
 
 **Purpose:** Broader detection of inbox rule creation/modification with extraction of forwarding, redirect, and delete-message properties. Catches both the special-character campaign IOC and other suspicious inbox rule patterns (forwarding to external addresses, auto-delete rules). Use this for comprehensive post-compromise triage.  
@@ -468,6 +482,8 @@ CloudAppEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VS2_bRhD-KwOeJICSpbiHVIALqJKD6CDbsOmiQBkYK-5I3Hhf3V3KZlX9987yYSlODj30WN44j29mvnnsIdFMYTJL5lLCSm_MK9xXEmFtuNiKggVhtIcXEUp4qLwVhTCVhztnLLog0MPgV2cYRwefKx2GSZr8WaGrM3wNBHpxAXfGh1FhlHVGCY8ziIFEE8jFQOr7QLZFr4FAHCuiJtcRSrKwNU7NYIlb1DHo78t7mPM90wXyJgOhd7leSFPxubXXe9TB5_pveCnRIYXdoY9wT0EoHAzhF2A7M7gshycbcpNdOisOV1eQJx8mH3--zBOgFNaicMabbYDr16JkhAe3WgqNZwBNwlltYzwY5Broy5MbfBk1_EZ68yQl0QOGH4nWTEgSkqD3jdLMMe2tceFkHCHfi3uXa802Et_DP1rOAr4JfZ7k-qx24bUJqGyoB6u7OecOvW_Uaj_CV8s0b6rbi1Dfbr5i0XJLXaJmQJwjuIJA_XZE9MAy5_Hpqzd68M5pOL4h2-GZ757J6l87_xaNz7JuAn9DNQnaej8Z98Icz0z7e49cOALp_zv13M9DYEWpaFoaVQ_U6SmhBxVsR0jrukSJAdf0z3ZdsDVzz3N_j4y_0eorpZgTf2GLeLY2V6DYMz5tWKy1eB7EItKWh-Gwtd7UkNGY-sCUTYn4wtB8L4W3ktU3jflp1FJ4a1gKi2jo6oXhSPsYt2yJvnDCRmvayn5jOVXQIIDZnq9k4bCZ_4vz3WxX87SR0Wf7xk8KruM2hTgmvKFnpFp--o2mwsewYKEoiYGNIbxQIniLhWByRPsUsSmxgipmYqdhdbto4MiUxP50gM6ytSyQD92OwSkdGqRmtJxmEljLCxIzrApm1ObWONM0waNHSkP4WA00hwpL1F7sCfrb2wU0m1TNmEhlksrJRJDxdK5-fM1iAw-H7_t2PM4aed-747EH_L9N_3Gbtg7pOdJFvdJroauAPplNP07SRGiKStv22VSOZJfjSdeCB9yjo2tD_CuiqlJ9b4gP3BkXFQsjZdsRUioRHGZYlFpQKML6I8mm0-lP48nkktTZdPJhknxJE7otBEsPl9CieevI8tBJ4xQQbnf4k954xT8JlJwsD73uzgk6KHW36vHZbsfr0erkSGX5OTFIL29wFR6_HP8B9Ctyzt4HAAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`, `ReportId`.**
+
 ### Query 10: Email Exfiltration — MailItemsAccessed from Uncommon ISP
 
 **Purpose:** Detects email access (MailItemsAccessed via Exchange Online) where the ISP is uncommon for the user — a strong indicator of token replay from threat actor infrastructure. The campaign used stolen tokens to access email from infrastructure IPs that the user had never previously used.  
@@ -501,6 +517,8 @@ CloudAppEvents
     CountryCode, City, UncommonForUser, UserAgent
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 10 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UwY7aMBD9FSsnkNJdoKtVi7SVKLBaDrSosFKlZlW5ziRx69ip7VAiyr_3OcBCd9tD7-UAyH7zZubNG28jzUuKhtG05FKx6SaTylvupdEsqQe9_hWb42LmqXQjIcg5SllmTcnutTBlCdhsuYji6HtNtlnRxoPr8pItjPMvAKgAlY6GbM9P5_xryf9GXp-RJzrwKe4zY8shm1BGOiXLPk4-sFG65log6q7WXuq8xS5NbQVSzqWwxpnMsyWJ2krfsLfK5KwzqixqGfQG191Ej5Wp01FVTdekvUv0T_ajIEsMbORCnZ-9LKnTZW8Yz02nX3RPGIQpKdpuZim7uWFJNOi9ev0yiRjqOOWfbkTBwcfeayU1nRGIELtqKtpHP5Mjic4qctrgrvJNZ7YYpakF4qyY40Bujb130KfgDoxBwJYDk_hKwiea4bNCS87zsopRgjAQbyJdpXjzDm6Iz8qK2WOqeB86DmjbjE2KyzFEjZ9mxgG-Rzn0hDFsrWhCTlhZBVLYY0IehThGrSV42ynrPHdC8McT5bqHXn1BwRqQ5GQV2KM9r0PzB-9y5rw1Osc00zAoQEzGvPlGmlkKDe_95gtL3KOWgJA6sxxxtfC1pQu2AqmAVlzmOrCnIDUKDC2Pw8-xiX1HLePvJFARuAIpHisseMo0rfGvsrSWpnaqadkvIBpXZP1KehVWc36S6U_70Ta-3T6f4253ZPqv_z_qn1nCg6ZFM9NzqWtPLhpe9-JIak92zdUdnhgc9S96B4WXgQnLAHkLmRdH4cfcU25sOD5_WnFdSm9pRaLQEpnA9Sla9fv9q4tebxA9xBGWB3R47KSWISQgtofTsJgHX3wxm-gInqW3klQK5PZ4t7Cy5LY5bDBiDi65r3S0QztuhEnjyYZOtHvY_QJGOhJzDgYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`, `ReportId`.**
 
 ---
 

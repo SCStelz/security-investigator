@@ -335,6 +335,8 @@ EntraIdSignInEvents
 | where OtherTimestamp > Timestamp and OtherCountry != Country
 ```
 
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVVXW_aMBT9K7d5Aim00FK6MlGJQadGWj_UUmnSqCqTXMBdYmfXDi1j_PddQ0KgW6VN2st4QdjH55z7ycJTIkGv7XXl4BJuSL_M4U5OVC1QMMwO640mXI_HMsQLnSBcZrGVtZ7OlCXGoTFSK6h0o5lQIUZwwRdSTaqe733LkOYDfLHMfXAAK_o-WgwtP2lvk6YrUeNEpYJnaacQkjamFuY6JtchTGMxHyqmu4mFHWtK2sw5RhUhwef-Lbw2MlQx2i2t3HEQGejAUJ0zvQgiF2-gzmeorBmqH_A8RULg52ic2UcrE6xU4QzERFca02qJOSfS1NMRQqcD9fK8m6axDIVdabm7odc8aR03m8ej2tFh2Ko1T0f12rsjbNUa0ekRXx2etEIx9IBj20qNKHmgZO_Fkq2yxr3BnP0D6WeDxAQl7JOeaDWYpwhTYRgjlUUSnP8Z3pdYkyWJIPmdxWjymEhVGXC4xook9SGvdBVGm2oH0ft_kLjdBO39eYL-IgvcV0_cbnBtGb8Jigu_FeCWD3_XlM8cwJ9uuGrD65Hjcsf5QV8a141XPD3-WqIYi06RNr_MmfPzpLm9f9uLXN0d5DrAV77PSt8gVLSrubcR5dGjLMY-mpBk6mLhAVwPnimGzICdks4mU_7Gt_qtwung2hRlqeau3AvDQW-m0jXXhndMOoHEbYk0RlgPsERTrBIBYSz4WbjeB1Z_xWKsuW0iJ61pn0MQMZIdSBtvVtNghb1dYduwWPxahuVy4ylzLfGGl4L9P8_QmJBXrArngbqUKrMcWLtV99dTPhPxhc6Ijxr79TzeO5whSTvnYBOMZJYUiegJixNN7qJHGPFQSRFzetk9QxJpCQcYTpVkPWb88uB7DmPnvHqlki4V7niRn7qNw1RuxXgFMog-Sowjhi28q_z_Zl2_1a8l2zZdY5D_LCxluHxY_gRIXulqmAYAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountName`, `ReportId`.**
+
 ### Query 2: AiTM Proxy Sign-In — Sentinel Data Lake Variant
 
 Same logic adapted for Sentinel Data Lake using `SigninLogs`.
@@ -473,6 +475,8 @@ AADUserRiskEvents
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUTW_bMAz9K5xOKWD087Jl6AAvabcAbRE07mkuBtViYi6y5ElyusDNfvsoO1naFbvsMt8kke89PpJuhZEViqFIja2kto2HzC7RwC35JVys0AQPI-scahlQwSOFEqYl-ZLMAi4qSdqLRHxv0K0z_BEY6egIUsqu4bLRGkalJDPcZyjUtOJYyJvTk3ensKcNHa3CgEUga3LDOFMmnVtXDWHGQsighrEMEq7kEnOjMfTAqO48Og_nvaBedW6e4LFEh8C86CPm10AVDg7gA8iFHZyVB_uYrHQoQ7au0UMpPeSiQ84FSKN62DG5Xhqcn_P7xDzYxqhc7EHG2-LSPuxNDPuobbHEbZgi1mGKALdYUE0ss0NOlXLo_fvcpOk4lhLN_5cqfufFQjgDBrmQO4e7vuYiYVEyBMmqHJmsxGtSSiM_5Ab4y0Vj5rIiTdJdsicNS-uzqkL6SVVb7-lBY-bkCnUuntFH6VMG5dqkvuG5Ygk_YfC8R1107ew3thIyLuQTGnRxtJLX6cnLgvrjFTLtVms8zwJnJzCpty4mcGULGY1KuCHbaWIm9q8D6TM7Mybe89z20DPbuAJ5lF2jcYy-cFTHTB7oHsVD0w3ZY2l5QhTUu5HGbgl2k807kt6MwTcPHnkrTNBrCI4Wi-5J_m3c_SFTS40uZBR0t5B_7lDbvjJos-llMHIoGa5tXxjGzz0Bqh36f6ps7rqUYj0x12SagF4MT94eJ4JMQLeS-jPbz3dnh8dboTNus6OwZpUVKmqqXQUjbvfCuvgwYuL4X5A6LQpuPYdUFBxmWJSGmJARv9wnIsaE9RjnZKiTxNft9jb6xFDRWrGLnKhLQq04rBV305vYjKLgZQ93tREbFu1T75H_dcE1uLnf_AL7iReYRQUAAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`, `ReportId`.**
+
 ### Query 4: New MFA Method Registration After Suspicious Sign-In
 
 Attackers register a new MFA method (including FIDO2 keys) after AiTM compromise to maintain persistent access.
@@ -508,6 +512,8 @@ AuditLogs
     Result, ResultDescription
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUUW_aQAz-K9Y9gUTXbn2ZmDYpG-uGVFpU0qelqm4Xk9xIfOzOaRdR_vt8DVCoOk17GhICOfbnz5_9ZaVI16iG6gLvYXKWwAS5dDlcYWEDe83WESRzRg-zJiytsa4JMLMFHY1JDdTPBn2b4i8WiONjmLrAR4lNJ0PYAtYdoN8HnLuqcveWCvA2LFoIEc9SRhGi0jx3vh7CDIktYQUjzRrO9QIzqpDhKtZcB_QB3kOSjOLfGPt8JwUhowe4L9EjCD6G2O-WbY29PnwAXbjeadl_ytnVpe0yVkAvU5pcrSuZM3ULpEwNQGLM2izQW0pLnNg8rzBTz3DO8U7IdhilLcqussbcNvUmORcNLBmGyHkqaMYudXUhK3iXUdLkls9d8Y8jXC6xkzXCQKlDpNtwGdUznd7dDjKVEcjH-RdrAprGW26l6dz9LZe9k-0dtok1W1IshyDjFb1U-wL5CoNrvMHQjwC3mlroPa2xv-u1KxuTZasZ84_tn0oeYOndDxQxU9HmC1KkifngkLCs4BF8D1Cu5sU-gy7zGeP97OfDbCok0FQ82PyOMBhvl5GAGMQ3Fe5HhirZnFLYeEKspYEO3dKTy6jkHETjs_Ho8g0ssBXt9KMRo7_AuFrGr22IWkOtLbF8QUYPEZMYtBGK4ZVw0BV6Ti1X0eg7iz722_f5EFarA-3Wa_jeSjAxxjXE10tar7dw_3umuUd595BpxzSx1DAGNXz99mSgpAj9na6-yo4kdvrqZMN4JvaM9y10O09uR_kk-y-cjw-m21YG5Wlt2WOKpiQrvQTs281AxXvndoRzG0_HUQyvNtH4EhGUeKFqmznOzyxWuaSt1PX0Ioq1k1OthW9IQkB5f7JvcH2z_g3UBdUxkgUAAA) — prefilled every 3 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`.**
 
 ### Query 5: Inbox Rules Created During Anomalous Token Sessions (Advanced Hunting)
 
@@ -575,6 +581,8 @@ OfficeActivity
     ClientIP, ClientInfoString, OfficeObjectId
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UTW_aQBD9K6M9geQEaKsekFLJDaRFKgkCox7qKNrYA2xj77q7Y4JF3d_eWWwSmkbqrVyw5-O9mTcz3gstcxRDsShdoRJlSgcTfW92MC8zdLAyFq6MfZQ2VXrdm2OqLCYEnQVqUhozGEmS8EU-YFcE4keJtopwR4zY68HMODoLVTSFj-PLIYxzqTLA3UplZCUpo2GrpOdo8cF60lj71EwSO_Ih_M10CJhOovl4CNFgMHh33u-_Dfix_6Yf65vVSiUYJqS2iqpY_4THDVoExkfnSe9I5djpwgeQa9MZbLrPMU3uV2MfMiNTuLiAWIx3yUZybixO4gpsG1D6F3RicY2PZwfdvGyxCDhvgfTCpIF_jWPKSrCriVwWqSR8inWxOClpJi1PiNA62Eh3J3Xl-dqZRKZBOM6lfW-Jnge3yKkI09Sic01C6wpdSCSTTc4a-9xuk8pDf512arYYmSuTpWgboKm0D6Gbo0yb9xFmnNV2UFjz3W9LxIJ_Qu01wzSApUM74f8nFYMTuqAp4TJTXNNkFhyf9MosyHIvQTulm3uPPUl57fzajNAlVhUejpdvxFgJOcgbnU92rGePO3xYNqCNJJ5iqhIuzu_pmSO5xj_XtDgu8jmzyQwtRYoyfzfNsTwrfbibIez3T83VNdxXbGi6rusjwv8reGWRD1Mn1URPlS4JnRi-7wdCaRZ8K7PPprRsGpz329IWuEXLx8N15Uxe5seaL5lybax3jE_o2J0rshhhstGKuRjt220g_OVSNcKV0srHefO-tUZV4fXzqohj5CS9UpilHLYXy9k1u8MkMaWmZaFFzQW70DnkjwvZEuvgBVR7U6-itb6ZVbm0VXsK_8C_rX8D1BC8CB4FAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`.**
 
 ### Query 7: Token Replay — Same SessionId from Multiple IPs/Countries (Data Lake)
 
@@ -670,6 +678,8 @@ DeviceEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUUWvbMBD-K4efUjBtU8ZggQ28pF0LSwltCoOlFFW-JGrkkyfJaUPm_75T5MTJMrbH-ck63X139913WickCkx6yS36V2MXMLLGo_TKEFwukbyDSXVx3n0HmRoP4V55hL4halwy77EovUvS5EeFdjXGN89gZ2fR_YamVjhvK-kriz3YJinbJBiThD_KS6P4MCGOH2nhp8YWPRjglK_QwrfBHWT5UpDEHK4r8opmExrgUkmMtU7oJ7zO0SLwFbqQ4MmrAjsn8AnEzHS685PWJ9tUMF6VwR06k-TyrdRG-S-VsHlTaktHVuXcfD5JUpgQ8PcP_8_ayEXw32RkXrgJGAnrML9SqHMHH6EMx6cXZ6iT5QzPYULH2_2oOywY9cFqDvGG-eTuOvtQpzuPwzBXGnLYFx5nxq7-En3ouMfREUZkajRXbh7oD2wk_cp5U2wa_qqcj8ah0EoqUzmuakNC4MzYvWbmwj0JWgU8bWaKYlyhpDXOTL0hrQij0UynPOTmv_LamEVDLEvphQmHMY_ZeVGUKURF3LKu0zZbetTKdo6tDFIWLA9BBGHxICU6d6V0RIq-R_eZlIaVGFx4B2ylcYBOWlUGTN6EAQY5uJ24Qe6Wx_E0YEHmleKyqINlgeeon0CZiNKD5xUcr-kp5xUarR8rr8Mmb8C2fu2u9mC9bpmp67DX3Q8XbN1xxMZOOB7yVNcn2xT_o7epRX5aSK5uaKio8uiS3vvzNOGEaJdCX5vKsql7et4Uec9PilV-xRUWmKuq2Fa_bYgv-qYoBOUZ5UyQt0azT6G8xTHKOSlOyJDfH9OEXxWG4idI0WY9g3ndWINkGGsoJK9CGH803zRrlfTWyTXv2218YFvuk5qrd5lzyG8lc4J1-hvkg0P7R7wGq5Xhvv6OYB_rXw8Ehh7fBQAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `DeviceId`, `InitiatingAccountName`, `ReportId`.**
+
 ### Query 10: PIM Elevation Without Re-Authentication After AiTM
 
 Checks if PIM role activation occurred after an AiTM-related risk detection — stolen tokens bypass PIM MFA because MFA claim is already in the session.
@@ -702,6 +712,8 @@ AuditLogs
     Result
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 10 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVU224TMRD9lZGfUinphfKAgkBamhYiNSVqN-KBrSrjnWRNvPZij9OuQv6d8TbpBRUkHtmn1VzOnJk547WwskYxFNPxBE4NriRpZ-GLpspFgkscZJEqtKTVvSebE3rIdD4RffEjom9zvCMGODiAqQs0SK4hJDjvDIJUpLegtwwKjccB3ulA2i5gcpaBMlLXhU3pRtLc-XoIV6mgRQMjSRLO5RILa5C6srOAPsA7yLJR-r3UYXm64vhQ2J9wW6FHYGgMqeQN6Rp7e_Ae5ML1jqu9x5iHvLxtUgb0CiGtq6VxMeRuibYQfWAbkVRL9NrmFU50WRosRIdTdk0ogkRjygFKN9Jc8DjfFjaLpaZzt_hHVp8b9N2wEgxUMjADHmUhwPkXnWnGhfg7wOMK_oyD3eqfIhEvk5ta9MZWk5aE5Yd2L0XfSNtC72EVHfvGu-_Io8i5s49oEz6W_eeV-oUF_p7A8RZfrLKNzKVfIF1icNErDE-jf3PtMtgQDbEwfTQ4wqC8blJ5ludJhWoZQM9flKZTKnqPJchO3tJ2Uht4NIkSeBYLlEjcYoou4qvDo9cQiFEsk2KxBPjWNjKEDj3J-hsqGQM-Shx0AGk8yrJNcuOjgoAhMN4-E5YGPeWaTHeLuzvq0LIHmkNYr5-NdLPhsqBczfOvdWCmXNLv4P6rAcw98mtiVTu2E20jYRDDozeHfaEtE1pJ84lXzbbj_cNte1e44rOklnursdSx3vV9wpQXzicHn-VKG1zgaVDSdK1yVK3JY46qspprMujX675ITw61I5zrpERnk3m9taY3gtFm98O9t43LM42m5LC1mE0v2J0p5aKlWWPFhnmHLATkl5F8xM315hcFL66NagUAAA) — prefilled every 3 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`.**
 
 ### Query 11: SmartScreen AiTM Phishing Blocks
 
