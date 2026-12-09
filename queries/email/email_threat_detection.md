@@ -221,6 +221,8 @@ EmailEvents
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UTW8aQQz9K9aegkRRiKIeIqUSzUeLBFGUbNRDiKrJjGFddma2M95NVpT_Xg8LJJGQeisn8NjP7_nZrDKnLGZn2cngFG4LigW5BVxZRWWEvFAMPzAgXGJJjXwxcHTjGb6WXi_R9LJ-9rvG0Ob4yoKxKbtq0HGcuT_wUqRSwcPI5N1PJotHPfgCauGPhkXvLScvAirO2wojFCrCLNtQmWVvKVsG7UgnLDg_l6Q9q1kGPsBEsXT6R2JCrIL_hZohF0Lf0GGQQtOH-_o5heULOoPhOng7MiZgjH24Q00VibKNxl145kA-Hzv2D_Lo77MmXqtDeft4B9qN5EbMiamWcQMzRS68kcgN8osPy6mwUAscG3Ei1CVeYtSBqpQqflwEYtKqPINq5yx2znJy1ioj9jCwhzpigPT07F_Fg1l9cjw8hcqzKCZVgvZWhmYpJj-NYLIPcSBNVYmBc-Iy7dDH_Xm3NNJh2oHvoFergxNdr3eY_13JPKDsstPt2E3J1WJNdvb5uJ-RYwyNKr_7OkhoODjeMrxHEUfcCj2Lhmq7o34hvi58SA9jR6nrSGsRJ--WOGCOunAkzQTu8UmMQyFl086ZblliUlygXgLNO0G6pHRwoFwLD3eTmNbdV7K6EmJWurDp6Aaypg3hC9yrOcKE3DJ2laAEtxGu0JCCh1BepGh3qQMYuyZd6EJod90iLdwnchHmvvsh_ebvJpfGlcbJ7SXOKUnccH5cbaPpkEXC1vJ98thcE5ZGMle7t9tAVsmNdO5LzcGtyNZiQxzFiPIvw6HG9dP6L7JZG_W5BAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ### 2.5 First-Contact Phishing Attempts
 
 Emails from senders who have never emailed the recipient before. A strong AiTM/BEC indicator.
@@ -248,6 +250,8 @@ EmailEvents
     ThreatTypes, DeliveryAction, NetworkMessageId
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UTW_aQBD9KyOfEsmlIf04REolCqRFClUUnF5CVC3rMZ5i79LZMQRR_ntnTSCpFPVYn6z5ePPmzbO3iTM1JhfJeecDXBEHedP3TowVuCkplOTm0BPBeikhSZNfDfImw0fRjmFtqBqu0EmYut-wLpERtB6DkHc_hGo8OYVPYOb-pFuePte0jQNitLEQLi9hmozczDcunybPZaPQ8jnQ0TLhBp_zWcloJNssMUBpgoK0jKcJeIY7rvoKKDr_XWxZsv-p8yBTVl_QIRvBPIVJM4thfUGXI1-xr3t5zhjCy9DAK2OXTh3oc4uWlqRbt2scq_9mmx4JpFE-Y8taO_aBPcwL9ikMsKKVKttrFUnhG8ra82KsyGaOo1yV56bCAQbLtIw1B_0DFEoQQss1qDJetVghOFQ8wFiCOUiJwAfeMMPCM3agB0HYxwNTNn77edjX6-VkjXju6ERTIUtGUkV7_NsaMG3Oz7rvYbt9VZ3d7gD3fzcoGNWwzm5GbkyuEQzJxcezNCEnyCtTffUNa6jbOXuiN4kzSTbKrcacmvrAu692mXuOiZEjIVP1rNXNNF-TMGZoS0c6TOHuH_RaaH1dx5Xy_U01nnxX7GLztClUOFeg2thNB_ol2gVQAU3QTEtPZda11yQl3N1eh-hpczRS6KgNV4Tr1mYV2cX-OwSVBSamQLgmtwigILTSfaIYmte3ARYUF2gZ3W-fotGGSnCsWs_847F4lF8RVrlWbg-5G1bKatT9YbXn1YMnOxU59EJA_VHEr3b3sPsDUSAS52oEAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
 
 ---
 
@@ -289,6 +293,8 @@ SigninLogs
 | project UserPrincipalName, OriginalRequestId, Countries, Cities, IPs, SignIns
 | order by SignIns desc
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVUXU_iQBT9Kzd9KgkgCKKycROibiTxgyj6IoaM7aW90s50Z6ZIl-W_751SFPXF1-WFZO6Ze885c3pXnhQpen2v02zDgMZXMNJqWcAdRbIxlHCGFgNLSoJ_M5tRgBcqRRhkWc2re79z1MUYl5bv7-1VWNjBGTSG7xp4JRtDmieWGoHKpdUFGDeBuOaXY62aowSNWSIKIBlSIKzStYlMcLclTx6GcAITr3vYO-h2D54bnf2g1-geP7caRx3sNdrhcYdL-4e9QEy8HxPppJC8VJGZyL_wGqNGHhChcbKmllL0a_ATRKT8Tlx7x1SjTj5PdwjWjDKE00rLCdM3VnNXPxPa4PTFKOlfKtbAM9gXQYmpNSvpN_oWIz6v7XYi-_02jC3vmjxNhaY_OJHAvw0bQsONUjHHqUHrVxRr9QpD9jPAdauqw9GH0nA0CEPNb7itOyuH0mFKKX5tc_xcwL1BPWLmAWUiueZI1eFGU0RSJLfIOTF2Y9zGWqG1KKYJysjG_htt9wptB8q0enFJ-k7T-rvseqWu7nTUt2Q5pzpP8AxNoClzRnJay8jNyRpIaI5wvqCE2y73QeQ2Rmld-hBsrFUexfyPu6kWWdaEU62MeQuz0lW6h6OPoSdZ3jZM_it39gHfs26aTFUkqO2YbIJblldl323SdmjcbebAJN9vtbuwWn2xa73edvxP1M-0K8qgGMorkrlF4_XbR626R9KiXojkQuWazzrNViXsDheoOcGsKsWQ8nSr-JQlREq7wqnG0KkSySAImB5DUrIaxxjEkhwbr__4xDHBQKUpf40YDsqdx-feA7efFS63rERDzh5DLNg5_oR5dzijPu61h9E1o0SEW5c0zjjzMsDNFhwMztxD3ZKZny-YloEZ-yekSkWicjMu92C4XbuGu8QYzNmoZ7UEl2QDCxLVizieC5bvzHMSbXGGM5JUsX9cVafjInOBcoPfkMPwF2ESMmzl3Y-uXS6CUsR9Jr01e24GhreA17c6x_XT-h9KQN_WKwYAAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`, `Timestamp`.**
 
 ### 3.2 AiTM Full Chain: Phishing Email → Anomalous Token → Inbox Rule
 
@@ -534,6 +540,8 @@ EmailPostDeliveryEvents
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UXWvbQBD8K4uebBAmCSUPgRRCYreBuITY9KFxKGdpZW1yH-7dnlPh-r93T5Ljpk2hT_Xj3u7szOzI28wqg9lZdjo6gYkijSV8ubiFi4LJ2QCDee1RcYAZk9ZAFqbStHTfh1mefYvomzl-Z5kfG6nfusBXqGkj9fEGLYeF_QHPNXqU0RWGBPqVyeBgCO9BrdzguB4eerqt82aNUKsAi0yoLDJQtuyf7jBEzXB-Lm9j751fZGn60QmxJ7LlOVmLHgYLC_JrOe15pMK_cBmCs_AJ-dn5pymGoFZ4XeZwhwWtSaBa0Iuy9PKWdq-9e8SCYS5IH1C2K0bpP0jJX3H_C1LeEZyhLdFPvDP7OsziMuHn0F0iIUr1RrYcvL5xhUorepTf2cupfNR4haHwtE6NcrBLT0yF0mftvRUzmrUwB48GS2rhYBkZqi4Ui3hydPwOuI-DUQ2ENhLLZCfEILabLhoYRrJRafQ8J9YpXWnF3S_Ak1egnbI_Igbb7Zte7XZ7-P-rqPIoibdFc22nZKMcIDs7Pcozsox-o_RHF72UjkdHPb0ZynGIG-GWGESz530p11s5nx6usEIbcLxRIanIM0PscY5FbUm2Cd79g5wPC2dMCkfZf5kyOlU2Kq2bF4EoYhAwkYZKMgSqqiQ6ovWgAz4LpappLUpGRPkcxIAg3gxwtBrlYLrYJA9CrfxhOpdGllskH9dOU9HkvUtuI13sIMRl5bQkeDiCyxqLJ6Cqa2k9Ui2XZ-K6Jdo5n5xNoNyIFWSpV3e_7asp8K3YlsNL83U5IdSldG73b7eejPJNnxKZeTM92U4uFi5CQPnbYh9x97D7CUB0ChwGBQAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ### 6.3 User Activity After Failed ZAP (Compromise Check)
 
 Check if users who received un-remediated emails had subsequent suspicious sign-in activity.
@@ -652,6 +660,8 @@ UrlClickEvents
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVTYWvbMBD9K4c_peBmySgbFDoIbbcZ2lLahH1oytCss32LLHnSKWlI8993ct2lYz9g_mDsu9O7d--ddplVLWan2cfxCZwbKlcBZsa4DWpwFq6VhMjFAIu7qwCjRUAPl0-dC5JnB_PGo-KjLM9-RfTbOT6xYC286aEu12g5LO0zbBr0CGRrDEzOfmdqcXQEn0DVbjRtjg41szIVzLcdwtkZLLMeaGC0zMB5KEIfQy3NXaybVMc-4ps-wTrGtuPt6IVgggt9k867n1gyzIXAF7ToFaPOpWvpouVFZ3MQ9jm8OZcvLchzIJb_Q0EitzOtPYaQwzfnV8YpQb1B3sjPtYRVjYUWmXw0eIGh9NQluCRWEpYbxXCvKoQrsmIBaVGOKhKVVcomMgF-RJZvhJhc2EhCDU7xoMQyvp9MT6Chujn2FFaAyarocSytlUHPc2KT7O6NHIb42-VXkN3uIMp-_3r-P3GvPMqC2XJb2GuykTFkpx8meUaW0a-V-eqil9B0PBl43uMaPfFWSLaoKbavA5yL4bXzKVFYYlJGxhSDJN8Se5xj2ViSZgL38CiGYenaFq1G_bIBEs_OGyxXQNXLNJhIyCSlvNLoysh0lcSgTALL1o_hDteEG7in2pK9cnWASlZZWdcqk4QPkjgmK2HvWrBSWtyGd1pOCbkxFHadbk4t5HsVk08eu8gqURIcDUZe0go6WbUkWWLC2wusKI3Z837YDdG0xcMS_Kks9GdCo6Vsly1ubyR98D_bi9RhFgLK9U53bf-4_w0l61oUOgQAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 **⚠️ Investigation pitfall:** This query only finds clicks where Safe Links **independently** tagged the URL as malicious (`ThreatTypes` populated). Safe Links and EmailEvents use **different detection engines** — an email flagged as phishing by EmailEvents may contain URLs that Safe Links allows without tagging. For drill-down investigations following delivered phishing, use **Q7.6** instead (joins delivered phishing NetworkMessageIds with all clicks).
 
 ### 7.5 URL Click Summary by User
@@ -755,6 +765,8 @@ EmailAttachmentInfo
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCrVUTWvbQBD9K4NONqgmCW0ogRZMnDQ-OJTG9JKEstkdWROvdtXdkWPj-r9nVrIcQ3PopTppd77ee_OkbeZUhdlF9nl0BjNlSZNvIoyZlS4rdBxhgoya0WR59rvBsJnjmqXgqlJk3_KmrvAP7g-8lBgQyC0wMnn3i6nCwRC-glr4wWk5PMqJzjNWNW8G8zKg4vmmxtgmPHtysCRnvpBzGGDw4ECeduTVKqHqLv5l3BC8g1vkFx-WM4xRLXBq0pA6-GchBnMp-YYyRgnJHO7QGQzXwVdjY4IU5PADNdUkYzvO--sOwl3zlLrkcE0Wb0XL7i1x6d6u1owuCjZpfTM--3S-LzzinO8PqVwOneBSMUMuveknTdDSSvQft7H8L06yn9BYnGDUgeqUI1s6XmRh1WKBBlQEbudFeGjOTk4_wgtxCbElDsoZCD1hMMhCOY6kubIYeE5sk13erNJqcmSYg1_65tvtu_rtdn3P_4a4CCiOdXozdTNyDWPMLs5P8owcY1gpe-ObIFeno5M9kjsUgYk3AqNCQ03VQ7wUbyx8SIGpIyZlx1oLCYlXxAHnqEtHMkza3T_KIlD7qkrwTLcuuc9-Su9iIwC7PYJqIzB4sl4vheUq9jE0wxFMi7djDrpEvQQqoIlC2ddiWCOiIKiDXiO4DD7GDwELqXEa94brxJrgijS2jlx14voAgrCWb40B16ibBCfpJmERYYIFJa4t-Pvt_jYZtt0_2Se_PiRPzTWhNZK57WPfA1VK7NqtW2retUG2k33EcYwoPxUODe4ed68T86yzlQQAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ### 8.3 Attachment Hash Lookup Against Threat Intelligence
 
 Cross-reference attachment hashes with external threat intelligence feeds.
@@ -808,6 +820,8 @@ EmailAttachmentInfo
     NetworkMessageId
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCrVUwW7bMAz9FcKnBDDStOiKocAGBEm7BliLYcmtKQZNYmK2NuVKstMgy7-Xsp3G2GmX-WRQ5OPj45P2CasCk-vk8-gSJiEonRXIwYNlmGFNGj0MvquATuWwKB0qA9MM9cswSZPXCt1uiW9B6s_O4Ce-VuSkoC28pRxv6gYsqN85rvimUJSfmsx5bVf8B7YZOgTiDfpAln8FKnAwhK-gNnZwng17OZ5twKIMu8EyEy5huSvRD0Gx6Z8t7iYXn66aumdLDC_E5gsxo4PBikG-vxm20X-hMozKtA0ifunsM-oAS0n8htJBpDIpROQHETbtUtOuYxtr_-cmbdsukA26W2eLiTGin09FSk0lCbNWsmO4N3RX-4Bha93LvRyrjUDKVlyV4wy9dlTGGWQ3zcKA1lConDTZygNGXFC9hW_j5F7VaM7wDXUlc8RRhVspGgYwrRtG0kHl6MKSQh6Nc_-B2XDtmejkIVhVF-PzS9jvTzIcDkek_0t27cSWyHo353tiyfTJ9dU4TSQNXa3yO1s5CZ2Pxh2dBdboKOyES4GGquLIcyq73VgXD26appFwmhQUHC5RZ0zSSKAen2QJqG1RxMWaiY6JEk_mXEdfbQSnYwhr6-KgWyXz4BF01F6xTrwfzsoovrtKsUBnlJtovRiX--ZLtWVRYC0WgpBhT6qRWKkm3B7919qlhzW9gMi0YtKq6S0TyaHMP8M1MXXcH_ddNJqv2bqQYPxInptbwtxI5j65sz48tK_Kad3JQST3E-Err0VwFR6eDu8ry5ZffQQAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
 
 ---
 
@@ -1001,6 +1015,8 @@ EmailEvents
 | order by EmailTime desc
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1UUU_bMBD-K7c8pVJXWjZNGlKndS0MJEAIyhNBk-tcmwPHDraTrur633dO0gU0kPY4XnCdu---77s7byMtcoyOotFoMIKrjFxGegXHuSAFSXk4-nwIM6xIIpybldEwNdaiEp6MjvrRU4l2M8efnhEODuAan0qy6NqUOuO4Qu0deLFQmOgauLlK9C9YZ2gRuCK6gPjDU45xD76AWJl4lPW6mHlmUfj5pmD0TDhIoppsEoHQacN3xqVlgIHxmL-f6YUpdZpEHcgMFVXMeNKEvQth35SRj9iGFdY8MEaDN2cyMIbw7ztqtMJj2oebchFC-IA6RXtiTT5JUxbt-okG_ptIyXX9paizvXHessDYFYp8fI2SCmL5dYV9ItP4mkS9u-F9rfjBkIZH0umYNNeFuAH-y9Tm-l9cbOL26mqI19U9I99vC4ZzonvAhj372pkad3DvO-N6sEC_RtQQD3OWMxjAh3DovWpzv-P0JofW3rf953m0pcIZOmmpqCf0KDphGyFtJliFGg7W5HnImQ4wn9LzQJkl8OggVWH2BRT7NcD9GgxHH9nflKQI4aXjppD2bJpk12pA8Bk2iQPmIRRaPyevwmq92J_JktNeWbRQYbvt1O52e5j_Qc_S8majlpszfdHUiI4-DftRnVQJdWpKy1ejwbAlfYO8Z-Q3zDjHlMp8r2bKFVfGhg9nmjwJxe1umpeTtzhHmWniYgx3d88dRWnyPLQ6bbbW1ZlVGPUVY73wAhzz4B8x77RQUDm2ITceewOYZigfgZaNWKkoLD3cXp87Vt6J7VyqSMCtVdMQ2azbgN-3inDdzuSVNYF4-74tjYWCd_19S6R0BUkypQP2lBvhN8FHDuXTDJcUtNdi7rbtbXjbWNuFkMwC_wSfpSeEKuXIbXTKBS6b97qblGjHfXAT55BfYW9L3N3vfgO4zmI71wUAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`, `Timestamp`.**
+
 ### 11.2 Malicious Email → PowerShell Execution Correlation
 
 Detect PowerShell activity on devices shortly after receiving malicious emails.
@@ -1038,6 +1054,8 @@ MaliciousEmails
     Subject, SenderFromAddress, ProcessCommandLine
 | order by EmailTime desc
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCrVVUW_aMBD-K7c8gcRSYNOkdWIag3ZFWquq5a2pJuMcxMU5U9uBMsZ--84JEDShbS_LC5Z9vu-7-z4fm4hEjtF51OnEXbgWWkllCgcXuVAakqLbed-FW7NCe5-h1nDxgrLwyhAMjLWoRVhHrei5QLse44vnVGdncIfPhbLoYIhLJfHWGonOXSyRvAMvJhoT0uhrwBLPQa8CrgIT-gGrDC2Cohm6gPTNqxwbTfgIYmYanaxZx4wzi8KP1wtGzYSDJOLkK2ExiUBQWiUeMilZ0u_1OGJEE1NQmkR1miFqteRa-lXYqxD2WRs5x13YwponzlHlGzMdJh1-viChFR7TFtwXkxDCC6QU7aU1eT9NuR2ulRDw15eScf2NKG9747zlEhtuoZVv3KFUC8UNKBH2F5nGpyRqPrQfmx8S-q1vgdeTUQRzRWlPETOBRgV1QoDq4F96exx3qTRWhH8yl0WwhAuWiPEFQ2eq2H13AuDp5hzV3tqxK9dVhvCNSHnFxqLZjvYtq0h-T6AF9WoXMDB5zhp_VcS-agLrdoRSa9s4sHpdy9eECfoVIkGjnXML4xjehEXzpNitQ2V_q-QPJjhBm5-QLTQO0UmrFuWjOo-G6Mte1s9PsCuXyq9DiWmJ6MBlxnq9BjH1LDv7GzmEZpAfHjOWJokZQ2i0fqy8Dk_-5LPul1lODIJ25y1sNnWZ2-0-3_8mPbU8TZDkekTXigqPLjp_125FivjuUugrU1je6sTtHaF75BfMgMwmx1QV-Z7pgC04MzYcHCrms1x5i2OUGSkG4lQPjywHSpYnaJdWs4D3oz4Jvf6Ox9XJSkTQrCJMjQVmavjS_oDlTs2KtBG8ZUWqkXdMWbMhEso5QRIPTYphkKGcw6L0fDBgcArITCiKea4uFa72ZmPfGjvfTdUAPeiCFFpPhJyXneMDTjnEqQpPqizhYbPbDZOSK7oWMqv8V22P0kuFOuXITXTFg-mm-nuodY-23HnXdw551ntb4PZx-wtqwuwmRgYAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`, `Timestamp`.**
 
 ### 11.3 Email with URL → URL Click → Sign-in Timeline
 
