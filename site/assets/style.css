@@ -256,6 +256,20 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .bubble { opacity: 1; transform: none; } }
 
+.menu-btn { display: none; }
+.menu-icon, .menu-icon::before, .menu-icon::after { display: block; width: 16px; height: 2px; background: currentColor; border-radius: 1px; position: relative; }
+.menu-icon::before, .menu-icon::after { content: ""; position: absolute; left: 0; }
+.menu-icon::before { top: -5px; } .menu-icon::after { top: 5px; }
+@media (max-width: 760px) {
+  .topbar { gap: 8px; padding: 8px 12px; }
+  .brand span { display: none; }
+  .menu-btn { display: inline-flex; flex: 1; justify-content: flex-start; min-width: 0; }
+  .menu-btn #menuLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 2px; padding: 8px 12px 12px; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); max-height: calc(100vh - 60px); overflow-y: auto; }
+  body.menu-open #nav { display: flex; }
+  #nav a { padding: 11px 12px; font-size: 1rem; }
+}
+
 /* section accents (--sec is set per page by the router) */
 .layer-tag { color: var(--sec, var(--accent)); }
 .page-head h1 { background: linear-gradient(90deg, var(--text) 35%, var(--sec, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
