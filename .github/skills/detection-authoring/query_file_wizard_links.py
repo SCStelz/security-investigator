@@ -273,6 +273,43 @@ def clean_asset(a: dict, notes: list[str]) -> dict | None:
     return None
 
 
+ALT_ENTITY_COLUMNS = {  # query output column (older files use many names) -> wizard identifier it can stand in for
+    "device": [("Computer", "deviceName"), ("TargetComputer", "deviceName"), ("ComputerName", "deviceName"),
+               ("HostName", "deviceName"), ("Hostname", "deviceName"), ("Dvc", "deviceName"),
+               ("DestinationDeviceName", "destinationDeviceName"),
+               ("RemoteDeviceName", "remoteDeviceName"), ("TargetDeviceName", "targetDeviceName"), ("DeviceId", "deviceId")],
+    "user": [("UserPrincipalName", "accountUpn"), ("RequesterUpn", "accountUpn"), ("UPN", "accountUpn"),
+             ("SenderUPN", "accountUpn"), ("Actor", "accountUpn"), ("OwnerAddedBy", "accountUpn"),
+             ("CredentialChangeBy", "accountUpn"), ("InitiatedByUpn", "accountUpn"),
+             ("TargetUpn", "accountUpn"), ("AccountUpn", "accountUpn"), ("AccountObjectId", "accountObjectId"),
+             ("AccountName", "accountName"), ("Caller", "accountName"), ("AccountDisplayName", "accountName"),
+             ("InitiatingProcessAccountName", "initiatingAccountName"),
+             ("Account", "accountName"), ("SuccessfulAccount", "accountName"), ("UserName", "accountName"),
+             ("UserId", "accountUpn")],
+}
+
+
+def remap_assets(assets: list[dict], cols: list[str], notes: list[str]) -> tuple[list[dict], set[str]]:
+    """Point each asset at a column the query actually outputs. Returns (assets, columns still missing)."""
+    have = set(cols)
+    out: list[dict] = []
+    still_missing: set[str] = set()
+    for a in assets:
+        want = a.get("column") or a["identifier"][:1].upper() + a["identifier"][1:]
+        if want in have:
+            out.append(a)
+            continue
+        alt = next(((c, ident) for c, ident in ALT_ENTITY_COLUMNS.get(a["type"], []) if c in have), None)
+        if alt:
+            col, ident = alt
+            out.append({"type": a["type"], "identifier": ident, "column": col})
+            notes.append(f"impacted entity remapped to output column {col}")
+        else:
+            out.append(a)
+            still_missing.add(want)
+    return out, still_missing
+
+
 def resolve_assets(meta: dict, kql: str, notes: list[str]) -> list[dict]:
     assets: list[dict] = []
     for a in meta.get("impactedAssets") or []:
@@ -450,7 +487,7 @@ def trim_placeholders(title: str, maxn: int = 3) -> str:
     return re.sub(r"\{\{(\w+)\}\}", repl, title)
 
 
-def process_file(path: Path, args, exclude: set[str], annotate: dict[str, list[str]]) -> tuple[list[dict], list[tuple[int, int, str]]]:
+def process_file(path: Path, args, exclude: set[str], annotate: dict[str, dict]) -> tuple[list[dict], list[tuple[int, int, str]]]:
     text, _ = read_text(path)
     rel = path.resolve().relative_to(QUERIES_DIR).as_posix() if QUERIES_DIR in path.resolve().parents else path.name
     heads = list(HEAD_RE.finditer(text))
@@ -546,6 +583,17 @@ def process_file(path: Path, args, exclude: set[str], annotate: dict[str, list[s
             assets = resolve_assets(meta, cd_kql, notes)
             if not assets:
                 raise Skip("no impacted entity could be determined")
+            info = annotate.get(entry["id"]) or {}
+            need = list(info.get("miss") or [])
+            if info.get("cols"):
+                assets, unresolved = remap_assets(assets, info["cols"], notes)
+                entity_cols = {a.get("column") or a["identifier"][:1].upper() + a["identifier"][1:] for a in assets}
+                known_entity = {c for c, _ in ALT_ENTITY_COLUMNS["device"] + ALT_ENTITY_COLUMNS["user"]} | {"DeviceName", "DeviceId", "AccountUpn", "AccountObjectId", "AccountName", "AccountSid", "ServicePrincipalId", "ServicePrincipalName", "TargetAccountUpn", "InitiatingAccountName", "RecipientEmailAddress", "SenderFromAddress", "AccountId"}
+                # drop entity columns that are now satisfied; keep Timestamp/ReportId/DeviceId and unresolved entity columns
+                need = [c for c in need if c not in known_entity or c in unresolved]
+                for c in sorted(unresolved):
+                    if c not in need:
+                        need.append(c)
             alert_title = trim_placeholders(str(meta.get("title") or title))
             rule = {
                 "displayName": title,
@@ -581,10 +629,13 @@ def process_file(path: Path, args, exclude: set[str], annotate: dict[str, list[s
             if adapted:
                 line += " (adapted: " + "; ".join(adapted) + ")"
             line += "; review the entities and alert text, then click Save. Nothing is deployed until you do."
-            need = annotate.get(entry["id"])
+            need = [c for c in need if c]
             if need:
                 line += " **Before saving, add to the query's final projection: " + ", ".join(f"`{c}`" for c in need) + ".**"
                 entry["needs_columns"] = need
+            remapped = [x for x in notes if x.startswith("impacted entity remapped")]
+            if remapped:
+                line += " (entity mapped to the query's own column)"
             if existing:
                 edits.append((existing[0], existing[1], line))
             else:
@@ -641,7 +692,7 @@ def main() -> int:
     ap.add_argument("--emit-json", help="write converted queries (id, schedule, final KQL) here for execution testing")
     ap.add_argument("--chunk", type=int, default=0, help="with --emit-json, also write chunk files <name>_000.json ... of at most this many bytes each (tool outputs are limited to ~20 KB)")
     ap.add_argument("--exclude-file", help="text file of query IDs to skip, one per line")
-    ap.add_argument("--annotate-file", help="JSON list of {id, miss:[columns]} from execution testing; adds a 'add these columns before saving' note to those links")
+    ap.add_argument("--annotate-file", help="JSON list of {id, miss:[columns], cols:[output columns]} from execution testing: adds a 'add these columns before saving' note and remaps the impacted entity to a column the query actually outputs")
     ap.add_argument("--manifest-out", help="write the converted rules as a Deploy-CustomDetections manifest (use temp/)")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
@@ -652,11 +703,11 @@ def main() -> int:
 
     all_results: list[dict] = []
     changed_files = 0
-    annotate: dict[str, list[str]] = {}
+    annotate: dict[str, dict] = {}
     if args.annotate_file:
         for item in json.loads(Path(args.annotate_file).read_text(encoding="utf-8-sig")):
-            if item.get("miss"):
-                annotate[item["id"]] = sorted(set(item["miss"]))
+            if item.get("miss") or item.get("cols"):
+                annotate[item["id"]] = {"miss": sorted(set(item.get("miss") or [])), "cols": list(item.get("cols") or [])}
     for path in collect_files(args.paths):
         results, edits = process_file(path, args, exclude, annotate)
         all_results.extend(results)
