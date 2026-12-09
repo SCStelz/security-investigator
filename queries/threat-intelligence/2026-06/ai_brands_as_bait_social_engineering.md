@@ -152,7 +152,7 @@ EmailAttachmentInfo
 <!-- cd-metadata
 cd_ready: true
 cd_table: UrlClickEvents
-cd_frequency: NRT
+cd_frequency: 1H
 cd_severity: High
 cd_mitre: ["T1566.002", "T1204.001"]
 cd_entities: ["account"]
@@ -166,6 +166,8 @@ UrlClickEvents
 | project Timestamp, AccountUpn, Url, ActionType, IsClickedThrough, ThreatTypes, Workload, NetworkMessageId
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UTU_bQBD9K6O9NJGMlaAWqSAqodCKSARVxVEPBKGJPbG32ey6O-MEQ_nvHTtQqp6qnnuydz7ezHuzs4_G44bMsZmhs7kNDcP8yyVM9LBmkAAT3NRoSw9Tv4rIEptcmkgmMd8bim1G96LZjgSWWFwEFoZTKFpFtfngZmFwh20RmqWjNMRyYZKFWcawJqwlzcOmNzCvVojj9-l9-9AbYvClbH8dHZXkC4ytRP3yEtuUq1D3vlqbqR16ySNurS95j3o7PFn4eXQ9kY9b8sIL_wN2FUUCDSMWG_yd2A0NhvABsAyDcTV8jdFcqJDv0LcweKHW--sYvlEukGkui8qTwFmeh8bLvPZJl9gZOvisrSmBKfdNUJFVMTRllYD-EErn5QS-hrh2AYsErkh2epgRM5Y0LVTj2Dg6J86jrTtAVfqcpCt-jSuCS-t1SHmHDqgVt1ZaZYLWs4BUBPnz8N4woAhqE_EgD15icI4KQF-AqqWENpb1rDIWqg1U_RgHZzabJVBXlqvOuraSwORwmMIIYtgxWO6L0H2tHWl67gg9hEYUk04A953JnjUM_tQBTk9hPOxQEPRe6cih1sIHBTm71av1W2vASgId7DBGHXXXjS10ph3flXIJu4OmTlUvdBQls-L-7Ur36f_1_nu9V5H0GfB5O_Uz6xshNsdHo8RYLxS36C5CE9U0TkfP4l6TllIYVbayZfWi-QSFyhA789Rbseh0pXQP1L-xuvUZ5ZW3WkrBbkw2fnd0lI5Gh-rOxoejt_o_NreJ2bd4TivbgQTfRT8-W7t1U_g5UzQvkdPikyVXaNijmX--UvfrJpsnpcFnzKQPnN4Rerp9-gm4RAJULgUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
 **Expected results:** 0 rows (direct IOC sweep). A clickthrough is suspected AiTM/credential exposure — revoke sessions, force reset, and run Query 9.
 
 ---
@@ -206,7 +208,7 @@ DeviceFileEvents
 <!-- cd-metadata
 cd_ready: true
 cd_table: DeviceFileEvents
-cd_frequency: NRT
+cd_frequency: 1H
 cd_severity: High
 cd_mitre: ["T1204.002", "T1105"]
 cd_entities: ["device", "file", "account"]
@@ -227,6 +229,8 @@ union DeviceFileEvents, DeviceImageLoadEvents, DeviceProcessEvents
 | project Timestamp, DeviceName, ActionType, FileName, FolderPath, SHA256, InitiatingProcessAccountUpn
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu2VXWvsNhCG_4rwRdnAJtWnZZ9DC-EkIYGe00C2V2cPZSSNYrVe27W1SZY0_73j_WjoXaG3hYU1o9EzM6_1yq9FBxssPhTXXRj61GV2k1o8v4WpYXc_f2IPz4gDW_zUQ8CRfcfuuilD29LzPexaik5nxbL4Y4vjboUvmUAtZhaJMSNwYj-wsKMSyS--rrt14a033MoQ61ipqL3WHIxXzmmHIphY-tI6F20VRV1qXnqQPEjrtHK1Na5aF8sZw0GWUlWUbkQZ0FSV0cb6WnEtjRIApnZe8hJqo6xHF40s6T944leUcMRUpeBBR8fRG2ckdSa8BECvQ-Sxit45VVoFDkwFFkVt6kgtY6U8R-nhiKlrqURAp6yqa6tKrSoRBDojVJBBy3lVi8orkMHVnJMGEGsXTAmuVvbUjTTScu-1rCFAxWXljFNKSo60W3pta27Re0SwytpQ8irCTOLC4cw6YkwZrJSOKyVc5ABQlTSG1ZXSFY0fYiwh1FpaGsUqDNZTjdJLAdRSkOqE0cYoLTAI59AaKEsd6W2EwG2t6SVWKCqrozWq5KQ52BiN80KQ8LUMFV8X384-rrttl_qOXeFT8jgfresn7PK0PEbuNvCI8-H6Z_h-7D1O0yG47v5kzw2OyFL3iFMm3q85bXBxxn5k8NgvRHP2nvNweylNSals8X4K9-vD2P-GPrMV7aVDvBlO1b6QA5bs0s_k1W6g57nRQ_Smb-ng30Nulkf0kjyQcoJM3Rz7vPS-33b5l6EjL4zbFq9w8mMaZiA54iqNVPd8A9k3bNobKvYjyw2yYevaRB0GNhzsxJqDbRYRfsfz9LfbYPRNekJSiFw2gs-05f56yaALe9DUwEihdu_TMwZ-7Kdp78MlS7PI5_PSIX84dM0ytrjBPO4uGGdj_zyxNO1h-DLgvoJvETrWb7PvN8geqYFunzDfDMT8yIA1KZPYIXnI1PZpimHECTuP3-ML-u2sA6MfsfB4zVyQUkCD5VXK7X--f_ak_0X_N6LHEem27vzurvucui3tLz6UfFnQMo5P0N7225FC4oIfZX3AJxxT3pGmTXpsTmp_otKP_TiHr0_laG2T8ogr9E2XqAyBvhYrIbm-4FzS8koIbopvy4KMTcwrjGk2U9_Nma_H6OxBwn4GUr_D4pR8F24StoEyX4vbfspfDh-udw8XbzTGdDlNSN-hPG7x7dvbX52XYf_gBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows (direct IOC sweep). Re-run in Sentinel Data Lake (90d) for retrospective coverage outside the AH window.
 
 ---
@@ -266,7 +270,7 @@ DeviceProcessEvents
 <!-- cd-metadata
 cd_ready: true
 cd_table: DeviceNetworkEvents
-cd_frequency: NRT
+cd_frequency: 1H
 cd_severity: High
 cd_mitre: ["T1071.001", "T1105"]
 cd_entities: ["device", "account"]
@@ -280,6 +284,8 @@ DeviceNetworkEvents
 | project Timestamp, DeviceName, RemoteUrl, RemoteIP, RemotePort, InitiatingProcessFileName, InitiatingProcessFolderPath, InitiatingProcessAccountUpn
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVUwW7bMAz9FUKnBHCzuMA2rMUGFMmKBliHYHN3aYpCkemYqyx5Ep3U6_rvo9KkGdBddt5NJh8fHx8lPyinG1Qn6huVOsAr-OR1iQEmx_AZeePDHUy8c2iYvIsqUz86DH2B9yw1FhnM8YWPHOE9lL1QkRlcL9Qy-DvULY-MbxYqW6hWu1GMVaV1_m503_98DgbvVrx-Dr3A_Jm_GZ4u3BTXZHCn7eMaHceF-wWbGgMCuRXGpPSWqcHBED6AXvlBXg8PmC_YeMarYKHW8Va7Hga7GbagNvjvMi0UQhBZN20Gu5biU3ao3h9n8_1p7gNnMHPEpFmUzIM3GOM52V3ty5S34vVcc_2X5JkxvnN81TpxPXQWpxhNoDaNJ95PKYjMo0azqSFuEFuofADf8VLKSjCHrQF74Bqh7ZaWYo1l2m7pG02SG8x7rr07ss9711L9dBsmx8MRjCH4TQSKWw68b4VVKIxF7VI7WTGegoaaOIHSYVUfSfuKSnQGRUkjpjYU035KMppFZ8oxVb3Mu-VdopaS9NU-jb-VUW6dH4kB2mLggtj-y13dFv3XtlUB5cE608_cJbmOMaqTN-NMkWMMa20vfBcklI_GO7e-4hoDcS9WJUF7EyeaceVDCk9800iTM1eK2Ry8FUxDHLBAUzuSdkJ4rYp8_FZox7mkizwfv1Y3mUriuZ9iRem2pyWdXD_sokXfpt1ealOTQ7UHz8pzQlsK8kGlV_r56Xd1eJPqUcaJZzGi_JI4dPh48_gbg3HZ39YEAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows (direct IOC sweep). Any hit: isolate the device, identify the initiating process, and sweep for the loader hashes (Query 5).
 
 ---
@@ -305,6 +311,8 @@ DeviceFileCertificateInfo
 | project Timestamp, DeviceName, SHA1, IsSigned, Signer, SignerHash, Issuer, IsTrusted, CertificateExpirationTime
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu2UyW7bMBCGX2XAkwPIhuS9ARIgyAL74FysWx0UND20ppVIlaS8wM27Zyg7iI_tvTdiOPP_Mx-XkzCyQnErXuwBcqxq9AEe7Qa7S9oaMlt4RBdIk5IBYblHrEUifjfojjkeAhc-4Y4UvlCJV5lzo-3K_IF9gQ6BZViWrPkRqMLODdyD3NpOVtx85UQ7dDPpC7i7g5UY6pEarQeohyOltZ5M-tlkNBxOJ3I6lqj1N9nHMQ76KxE1amd_ogqQs74PsqoTOPf1ytMlsJw9ZAnMfWuySS5myZVp3PVNjM197hofYtrVQM-HmpyMM0QLRuCaEp_QK0d1jLYgQmxBMwkP1gCaTW3JBA--tYU9hQJCgaCdbDZcb0J5BLsOkuK2itT9hbq6oi5DcLRuuCUIthW4PqzFUsol2BrP7UEnJnge-2zrYEHKWW91AIc7-4tV7rMkTdPWw4O27qYHT-S4-W4lgypi81GkbtYl-YILLkqMsZvxVlOta8eT9SAFZ_ceyLcFeKhZJI5SojRgm6BshT2mJUv2yimU_3zV2sr_oP8WtHbIj9Oo49wsyPAoXtyO00SwCLqdLGe2cRzKeukF7RJ36CgcmWtB2-KT-CPz2Fp3bHFrNB6fd9JH_omoKDjMURWG2IvVvos8G40GvTTt8zavp1NeD8RbIhg9i7MEGYrUYvbpEs2PdbwOC6kKPhfxmTzfvBCWG848iZn14fX8QX29Z_HO8_gH75H_n-AafH97_wBwvQziyAQAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
 **Expected results:** 0 rows (direct IOC sweep). Any signed file from this thumbprint should be treated as malware regardless of `IsTrusted`; pivot on `SHA1` into `DeviceFileEvents`/`DeviceProcessEvents`.
 
 ---

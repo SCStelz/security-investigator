@@ -240,6 +240,8 @@ adaptation_notes: "Statistical baseline — requires bare summarize, not CD-comp
 
 **Summary table:** Include a `CD` column in the Implementation Priority table: `✅ 1H` / `❌`.
 
+**Detection Wizard links:** after writing a query file with `cd_ready: true` queries, run `python .github/skills/detection-authoring/query_file_wizard_links.py <file>` and then `python .github/skills/detection-authoring/wizard_link.py verify <file>` (exit 0). The helper adds a prefilled, tenant-free link under each such query; never type a token by hand. See "Wizard link commands" in `.github/skills/detection-authoring/SKILL.md`.
+
 ---
 
 ## Tool Quick Reference

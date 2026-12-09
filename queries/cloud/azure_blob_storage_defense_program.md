@@ -482,6 +482,8 @@ AzureActivity
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVU227TQBD9ldE-JZLJBSEEkYIUEiiRaKkSwwuuqu16kizYu2Z3NsUN_nfGsU1aqopH_GLveubMmTOXgzAyRzERl-i89oRGISTh-Wj8AlZvZ3NY2Qxh5r3emhwNwXwnzRY9WANrsk5u-a9SNhjyIhI_Aroyxp_EiMMh3AOdNHCuhlMnDN9iyBYjMbVbJmljXT6BNYfUBjNYSJLwUX7Ho8H5Ml69m0A8Hr1-NRiNxsfLWN5kHGZ2FxzOFOm9pjIxfx1_we0OHYKuCZC25pp0jr0-vAG5tb3xrn-y-VSgk7XNBUv0RWYBYSc9JOJcK2e93dBgFmhnnb47mg3r5E5S-UScsDoGa5IUfAM2nTLWOiiF_oEtWU-OCfYunWUKpNFfp_1HsVv5h62EXRUapMLZb6gIYs7uDE2dCKYRzGWWoevey2KWpo6jR4kBfh4nHMEKvQ1O4ZmzoYhgHW68crqorZZp63fiCdMn2NecuC3QpEcpuPJTUNJj76nIbbq3ThMmIuLPRllM-fQPpxQz7LxWmNv9PadEfCJWORF9blcXMlzgn4S4aRfsqMg3fSpPtYStk3UrbiHlTnxWZNIcm5bF44wftXE3QsW9qdpr2cxALo0uQnakPmAWkktBsaasnsNuqI6WzaBM4HBoRKsquCn51JSPT9rw6UGJqqpD_P-JbRzyQjCqXJpzbQKhF5OXo0hoQ-j2MvvAtPlqPBi1lNe4Ry54yXxzTHXIu1zm3L5b68qHi4r_5pocxqh2RnMoBvt6FYl6aVC5wI02uuZSXx_a27gsapk_e3Sis1ym7zVmKZsdxEWzDhuFRcVkPTce8kIjF7C6qn4Dl0WEdzIFAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 ### Query 6: Persistence — Anonymous Access Level Changes
 
 Detects changes to container access level that enable anonymous/public access — key persistence and collection technique.
@@ -509,6 +511,8 @@ StorageBlobLogs
     UserAgentHeader, StatusCode, Uri
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1T227TQBD9ldE-tZKVONwEkYpkHKAR6UWN84QrtLEn9tL1rtlLixX878ymcWsEH0Ce4tk5Z8-cObtnijfI5uwajRXWoSoQcv8inr2CRGnVNdpbSIoCrYUV3qOEtOaqQssi9sOj6TL86Qg_ncKIYppqKbFwQqs5pFo5LhQa4I888sBTHHhKcBpav5WiyFUgkdzttGnmsEblCCVhwR2HFb_DQ8PFMrv5OIdsFr97O4njWUR_X7-MD2cZ30okpNOGV_hB6u1KVzZXfxV-wUONBkGESYLKb040eHIK74FX-mRWnz73XLVoeOi5JKfg7Axytkb3NFSSrnIWulujv9PIkBHTZ1QBhGUUvNNeuQCO4GobWr5gF0HKySGzbJOyNGRKlCugX-JdHeYuDjdmXUugGySjyVezadXoK2nbZXmEbSx9VwQ8R16iicgC7rxNdUn4jRG0LOMlLtAWRrSBmla2QEdi7HERNiyi-PeqXM0doAruAh9SMX3c2tB5DM0ddtCOssRVSaxDGIBurJWgCSYkiZMBLhNOhgA-p4QcfQoHQfb7kYV9D9uOSmNP-n7g-s_m25mgUhXdUl0I5R09mvmbOGJCkfB7Ls-1N1SaTeKj_jWpMcJ1JL7BUvhmGCylLFXadH8-VDpthDOYDZcS2dfbiIUAuW6BO6FEUBXK-2M1RIpYQmDY0LksPwmUJbXt2eb6ko7H9rKeFNvEWqR37ozH_rb_DfO7tvM3BAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ### Query 7: Defense Evasion — Firewall Rule Modifications
 
@@ -544,6 +548,8 @@ AzureActivity
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1UXW_bMAz8K4SeUiDIR7F1QIAOCNq0C7B0RePtpS4C1WYSrbbkUXQyL_N---jYbtN22_P8Ipg4nsjjiTtldYpqpM5xidYjTDbaG2chzI8HwzdwYQi3OkngJk8QZi42SxNpFoRXXfUtRyoC_M5C0O_DC44RzNmRXiHoKHK5ZVg2bH2LvHX0AFSxpoesoRWi60Tz0lEqDGjZWEzgXLOGj_oB94DZNLiZjCAYvj057g0G7_bBQN8nOILxj5xwHLHZGC5C--L3J2zXSAjGrtBXNy7YpNg5gvegV64zXB89YW7Qu5wivCa3MTHSF53kCKe_IFQzE5Hzbsm9psdQhRbkcwSfMqR9M1cibZ2z1v5vSe1lf85aaFtAp6YOVSNbNYs5cqi6Ems1rYJeQi321WV9X5_jehi-vyXDeJCRkdloxomNM2csnzlrMaqHog5UabWcs-bcN5qcSv48jyL0vm4qI_dVsiEQdS_RVr1h3IUzqRSpPafZOI5JcpoaXmvQfRzCJbk8a3AyEEGyQQ-nwM4zyTg7T9FFfCTurMx1jj4ik1Wce5Oz1OSfO04IwL8w6qE_ffsWeE2oWTAC9pA459E-WrqBChfayocgrwLJ6qTilA57UpCWljkwnFQPrn0b_3oTGMN9AbtdrVZZimvl75kiZdkS_1etLgllOdiomNqZsTmjV6OTQVeJr5A2OvkgHUho2Bs01c9xg-LHQkpPMTZ52rZ1JsZZOSqedlSzXgSQGiYMMFpbI7cJ3-1dV1UbgwvBGmvqRTW63TXRoMgq7T97JNUip_GFwSQW2E5d1cuw1luVUq8fe4-y35hyLO_K31WH38AwBQAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 ### Query 8: Defense Evasion — Diagnostic Logging Disabled
 
 Detects deletion or modification of diagnostic settings — attackers disable logging to operate in blind spots.
@@ -576,6 +582,8 @@ AzureActivity
     Action = iff(OperationNameValue has "delete", "🔴 Deleted", "🟡 Modified")
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1UXW_TMBT9K1d-6qSqazeYUKQiVesYldaB1sALmSYvvknNEjvYNx2h5L9z3aR0GoNn8pAP-9zrc06OvRVGligiMccMjUe42EivrYGkPhlPXsFcy9xYTzqFK5vn2uQ85OV9gUoMxbcaXRPjd-IGx8fwrEf0tNojEVd7KK3SmUYF1oHCAim8GvBkncwxMdznYyEps66MYIWGq7CAuSQJV_KhAywX8c1FBPHk9dnJaDye7AbjwCqC2Y_a4SwlvdHUJObZ5094XKNDYCrIvKy5I13i4AjegsztYLI-OmA-VOhkwFyzRZ9lUSOspb-TpoFBYoCvRKjfCle9wONOVCKG_8A8Oh0gTxYjBjieG3x0ltcljf5OHYUFucNSp856m9Fo1dskDpV7cSuSVPuO53TKVas6TdH7Dls5-xVTgpjlXqIJylAN4VwWBbr9c1HNlHJc03P_04Eh3KC3tUvx0tm66nEHzjD9i5IeGcjy356CzrLBywYHx_YW8ntSqzeniu_qlOPYBebZTIYTWPaxYlM5mK4ucI4-dboK_Xf5Jpbvu8gFChy_Loqp7L4zUC_Etd8HkkimD-i4QRd_KPrtQBbsTkcIFdwX2ijwlSU_Yh6STaVYU7HbYi-03247R9r2ySaA-4Ynul_Stvs2_4OezCHveZM2C7PUpib0IjobD4U2hG4ji_ccDR6ajMY96RVukLPeMOMSla7LvZpzXiC3rjkcPf2pwYBSk8MY07XRvBr3-3I7FOEkoIax2uggMAxv-9G4qYLBnzw6sUcu1DuNhWLYVlx3Z1znqGiZr595tkRE5Gpsb9tfZOChNQcFAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ### Query 9: Defense Evasion — Defender for Storage Disabled
 
@@ -611,6 +619,8 @@ AzureActivity
     Properties = tostring(Properties_d)
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1Uy27bMBD8lQVPDmD4EbQ5GEgBI05TA00axGovVRAw5NpmK5HqculUcf3vXdlyHKQp0FN1kbQazs6Ohlwrr0tUIzXBOfqIcL7S0QUPeToeDN_AtmyRYB4IZhxILxAmLur7Aq3qqh8Jqc7wJwtFvw8vWEZw6QyFGOb8OpNtmXIvi68LzfKxHMEMPTuPBUw0a_iov-MWcDnNbs5HkA3fnhz3BoPhtpg1BCMYPybCsWG3clzn_sXrL3hYIiE4v8DIouyOXYmdI3gHehE6w-XRAfOpQtIN5kqc-aKLhLDU8U77Gjq5B7ly9TRWb4YmkfToV-SM0Mf-g7xirrr_grVYYAN-1v6agghgh7FpK-tbr8bGhOQ55grEwL-hcnVg2o8_Y80p7iY5PW2wyRiMcYetKHxDw5CJIRfom9nRduFMFwXS_j6txtaSrGmn-tOjLtxgDIkMXlBIVYt7JvMUOEQmGbtzqN7ZIwkRpQInGA25quHcppFFUwTNjGUlDxz2WXk9SG1chYKd0QXYNojYxtl5K3UB96Sflok4c1w8Bf8lXfuDwCy1JAbua1ivd05sNnuC_6l4Tig7zZt66i-dT4xRjU4GXeU8I6108UGcl9KwN2jFzXCFTdREWYnWpXKv-kx-7yJQfdjy7V4VQOmYMEOz9E66Cd_X265qtiLXgnXeNbM25XVbzeqqsfBzRFJ75NS-d1hYga3V1e5s2TmnNqI3jmNEOSyYEm5uN78B9h6nOX8EAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ### Query 10: Discovery — Unusual Container/Blob Enumeration Patterns
 
@@ -769,6 +779,8 @@ StorageBlobLogs
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 14 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVUYW_aMBD9Kydr0kBCFKqtk_gwiUK7orUbKmH70FST4xzg1bEz2yn1GP9955S0lPUPLJ_s8727d8_P2TDNC2QDdvawkMpb7qXRkFbHvf47mHnaCviOmZMeofVmjRmMjPZcarRtGGaVQ9Zhvyq0IcEHT3WOjmC_1ABqkGhAwCMGWu6x9HpXemWcl3rZTjXhp4r7hbHFAGaoKYwKxtxzuOR3WCdcTZLrswEk_fcnH7q93nEdTHimkCDeWL7EU2WyS7N0qf4n8AfWK7QI1A9d5PjDywJbbfgIfGla_VX7Oedr9hOF_4wBVtxByuIwKds7L_Fxzi-kIlWEVsqmlY_NUtaBZiPuXu4upfMUSTXQl7KRKcMzpNmdW1PMrXoMzrAuOrWGOnqJLmU1zdKayBASGuET6sgG8w4MhTCV9pFV5yXJzvNMu_4jrhTaSTnMc4vOEbjyqyi8qEFJKAl0jXTJzqOdl3qHewoNy3JCPeeOlksCXiDP0UaMK412eGryMJO_o1NspXCMTlhZxtrklzF6YuPANCRpqYEIHBqHbJMD2QJet07jWb-yyD1wQdfuCF4GcKgpU94j5NFG9cVlKHg0ovRvHXC15sFBWWVKChUILEgISX7qEmdO6vhEehWfyQGptY0UiPBmsyf5dgtZoNC-aBRb0IVS9EDv7bbp8b8Js7BxPi3CRF9JXXl0bHDS6zCpaeR7ri5MZSnU7_Z2A87wHkmwQNMVmMuqaCYfkWuXxoaD_xAdF9JbTFCstIxassHNLbkIhSkK1DnmQ1FLQ8BvVHoRaoGqUhmeg3SgcEkDFlS-eyhbXJFZY9Yr8wHXORQ8AD6UhuR4KVWcPr4QH8a4kFruONxsdtH4ZohSfBFPmZP8XKLKKW3D5tMvdLxvD7Yl3dzQOaSfqLcVbm-3fwGXentjnAUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 ### Query 15: Exfiltration — Cross-Subscription/Cross-Tenant Data Transfer
 
 Detects copy operations where source and destination are in different accounts — potential cross-subscription exfiltration.
@@ -802,6 +814,8 @@ StorageBlobLogs
     RequesterAppId, UserAgentHeader
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 15 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1U227TQBD9lcFPiQhJU27CUhEhaSFSW6rG4aUuaGOPk6X2rtkdl7oh_86sYzcOBZ7xkz2XM2fOnvXaUyJDz_eO7xKZkhEktYKwODwYvoCx0dY-mxULGxmZu8xgGwpQCUUwESQgMELZBI3X874XaMoA74jxBgNoQ_o1mIgiXXDrItULiHReQifXhIqkSCGqSmxrHlCN3g0VI16kghJtMh9mrkVhuuVwKm6wKjibBpfHPgTDl89fV4FALFLkctJGLPE9Tz3VSxuqR4Gf8GOFBkGqJVo3-ivJDDtdeAtiqTvDVXdX8ynH7VbnrB13QCf0xryLQwu9Huy-TozO5iblYKiAn9CbkTC0n5bbnr1M6LXmSatYoyynsjPThYmQe6o0S40qhm1wVEt75MJGRNR5F3orotz6g0Hn6kv_-mk3DPuLmuSwB38Em_D6O6j6zS2647M_78nRXo9gjEeE62Q1Jzf6G0YEAev7AZWTEuNeG6O3P6FFtJbR1UpVHYELwlikKZppPopjg9b24BLZi5bQzHNV9zyERnk-5Xlzy69LttFHFHFlX1OkyMiN99jEEyRmardG1c2p21oGW7GqFo53hEBULoJYJuxbdIps17DNtfqn4bF1afpMSvBiFEhK3SX9yx3yYb3eU2yzcbOGbw450dKVw4uSQ211NptmyH-3emIcTxWVU3UmVUFoPf_VQc-TiqnfivQjk-DQsH9QbzDDWzSSSqafYSyLrFltzBZbalP-9p_jdCbJYIDRSkmniedfXbMRMNJZxpcB41FUrc2Nnxk6KYFWWHNvjqFSSFoQBa20kfcY92G8wugGZNIIpc2-To0sTjB374xiSUhX6NoshZL3DzI4waicYCKVrMlcretoUObOF87LD5XT-ERiGnPZ2ptfnHO6fd7ehgW0I2uR_9JkCtxcb34BRudZuAUGAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ### Query 16: C2 — Blob Metadata Manipulation (Covert Channel)
 
@@ -958,6 +972,8 @@ CloudStorageAggregatedEvents
     UserAgentHeader, OperationNamesList
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 20 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVU72vbMBD9Vw5_asFrnaxlI9CBSVsSaLuQuDBYy1Cti6MhS550yhay_O87xU76g9Lt6_LJkd7du3d6d-vEiBqTQZIbWwttg4cZWScqhLws0Xu4C_2sdwKz4BtVqgjIS1JLRSuYCCJ0xsNBLpfClChhFAwpUx0mafIjoFsV-Is4-_ExTLG0xgjlfUQej40iJXTHMnia33cFiLaApmO5M5xlogXNrasHcI5zNBIdfDmfwkv-LfZ6XEwvBlD0sg8fj7LsJOXP0_fZ9q4QDxoHMGTFshOcV5XDShDKiyUaYr63b3_DzwU6BKZDT8qab6RqPDiETyAqe9DrLw4fQZdCaZSfG3QiQv3QcqGM7HE5wD_rYCQ8P4JZ1dyDKXobXIk3li4ZKWN4cOjh7AzIBdwH7SNmYdutedCPJJz_NIs1NM5-x5Kg4AI9ibpJd6_M7Y-V7P8PrSGhDLq0pRhPcimZ2KfQQW8bs__Om0arcks2ll1EHmjBDeqOi1WDKbzQ3SFfK7m9f71dO4K3JHeYf-llBy0sCc2YhqPxCk1FixSubFt-h7n16PKKVY1QsOWeCLrh6fFXyhMb3gWN5-hLp5p4xbbnOP-mx2DubP3cymRBIsXXCib4wCPyYg7YcKUOkm0HYqdxj3H2ob2QsFDV4t3S6lAj2EdPbBmDKW1dWwO6E-qPWIDQ6KhQpONC-OtAAoev1899tNm0-dfrvXE2m13m_7o3c4e80Ey5GptrZQKhTwYf-lmaKMPMS6FHbDI-6_WPsk7vDJfoeE-y2BqlCvWuEUMWWVkXL55vRQbUihwWWC6MYj5O-PU-TeI80YpboeLW5Ir4eN2dxglr2-mSHXIsLxVqybB1cju5iet9P7zJhmv2uffIiznuks395g-4TOqRBgYAAA) — prefilled every 12 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(12h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 21: Anomalous Anonymous Access Patterns (Advanced Hunting)
 

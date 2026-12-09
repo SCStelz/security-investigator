@@ -448,6 +448,8 @@ CloudAppEvents
 | sort by MessageCount desc
 ```
 
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVVXW_jNhD8K1u9VAZcX3xor4CLHGDYucYPaQJHhysQBQdGWlm8iqRKUsr5XP_3Di3FVnJFPx7rBwHmLpezs8PhLtJCcTSLluw583RjPGsvRUVL4QVdfC5k5a3w0mhqpaCEhXJY9mw1khal8NE4-r1hu034s0ehV6-OSae9M7qUm_K71lSNYuKn7YqdExupN6nGtptK-MJYNaMlF6xztvTrck3zvBU645wuGyDrc69WyfpiRsn0hzc_UvwM5nWLjR_4gW7ZtjLjUaor9uSl4g9S5-aRzmla_tStdgg4KS270lQ5Yq_P-pi3jfOcL40SUjtE8i3Ikll8l0Z9rBbWa7aTzKg0GlMaCW18ybYPd-v3IxRcVKbJ53V90YJfl-o_6BF5TGiIXcD9MQCMR_SWxMbE03J0yplnISHZ1kzn5zjkqgN9i0ppNEir60pmHQldnsyscabw3USGudIBKKvab-N5lhkwe_3wCQJY5YNzvXHeAmCMNh1__OSMjtfi8dBCkMdocoP-ZSZrof1KF2ZyKdw7Y1ludMIai-8dWzfq0IATHkL45-oLo1Sj-5ZC-yPQRXEaXWu-1vh0nP9sTVMHJabRAXyQl85pzQAmQ7HDADG__97P8X8QXi-Eu-n9gKOXp3wTED5XzhDU7UHX729--VdwAn39RFyjlLDyC1M__UUYGqochhcjh_B72NKD1HECKTkvVD0eyH40Pp0-fon71NCz8m-_uiAhsbYmaIUGxwx3_d05MAvbVLxkl1lZh7nCMlZ58JxCsqMmCIYc9oMYEpoa3bhGVNWWSjgI9Q5iiidgDjSeDMUfVOeCTAQBr-3ufWFhcpQ2r8-m31N9tLg8WBwPvcNYciYLMdbwJeYwH0KPwaQmAC8qXO5E-ip45tDTOs_72tnCSHa7IyH7fcC7272gZb9_qv2_ZaawjGdAZ9uVvpK68eyi2ZuzcSQ1ELSiujSNxdJ0ctZ3esswaum3aFNxLhv1RMFCeN4YGwJDY0dYSW854azUEmeh2t099MRwWRUIzjujxHq05lbyI8GLD8R96whpaK6fUwa3IIHsFgBAZo5rpAtpVbgEwcBPxGVDE4Jvkmg86MNNzCd4_zj7jfBo_QVjuHRhl7Eu0BOI9Vs8bFLLHuTdrl8N1gbM4bYfM1f5O8lVjrRdBN0gfNRQtAerbu4c470Nrrq_3_8J-oeTQ8gHAAA) — prefilled every 1 h rule (adapted: time window ago(1d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
+
 ### Query 2: Detect Malicious Teams Content via MessageEvents
 
 Identifies phishing, malware, and spam content detected in Teams messages by Defender for Office 365.
@@ -503,6 +505,8 @@ EmailEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVU227aQBD9lZGfQHKT0EtU8VCJBqLw4AqBW1UKUbXsDnibvbi7YxJE-PfOuoYkUt7rJ3tu58yZGe8zJyxmw2yMhJJgYoU28NXblXYbmAWUqNJbicJG-KFjlb56C_LBvht8HgxgJogwuH6WZ38aDLsSH4nrnZ_DyyAu1ITow7BDWHUIqoXV3i0dZ8yMoDUnDWGMa3QKA_wcz2GktsIxEbhpHHFWG1tMy_lkCOXg0-Ul9GbVP2r9nC3vLz5C73vk7Mkj46by_aVrgSdbdBSX7gkeKgwInIIxBfwibbHXhy8gNr43qPrPMeMjxwKp8iqC9I6EdhGWWfGimWWWcurgfyclS64XSdg6h29IDz7cFxij2OBU5bBom7sO3o6UCmzPYemAnzlKXWvm2LI9ORfNKhXN2V_7QFPFaofG4BijDLpO5E4zjEAVAr6SuT7qzz5BLycjnIIPowLEeq2NFoQRmoiwQp5DkkcTG583YNttgBTGxDNmIQwGKjWZtERvzZbHRiJssC2y37_Z4OFwrPT_G1oH5D12cjd1hXYN52fDy4s8047XfCvMjWfcbDg4u-goL3CLQdOO-Vo-lsYee7li8I0PyTFtYc1ISu6W_VZTwBJl5TSDcbnbOx4oSm9t2gw1aveN7dmVDwH5LBAeNFUQm1Vs-VHHv-UNrAOfHZ-hMCCTIIILbJnUq1Otu1M9g6sK5T2wIjAvCiDvDSvD22oYiYGTDgzB-XyHrWQtmdt9Zy13dRp3Wv6VfzwFT9W1RqM4cn_0zYK2Iuy6OXPOm_PPDqxvHMWI_Oug0ODh7vAX7nhhKZoEAAA) — prefilled every 1 h rule (adapted: time window ago(1d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+
 ### Query 4: Email Bombing → Teams Interaction Correlation
 
 Correlates email bombing victims with subsequent Teams chat activity from external users — the full Storm-1811 kill chain precursor.
@@ -542,6 +546,8 @@ CloudAppEvents
     AccountObjectId, IPAddress, CountryCode
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VYY_aOBD9K6N8AimlS3tXban2JApbLTrR5di0OmlZVcYZiLuJnbMdOMRxv73PDtul7Yeq_VQ-AIrHb96bmTfZJ1pUnAySy0qokl6baqn0mhbNs_7LZ5SxqBxNtGcrpFdG08hYy6UI_5M0-adhu8v4Xw-Ap0_pxhtbPemf9_v0pypLGhVC6QG10MsvoV3jaiWVadwxiyyEX2igzAC_AtCAxrxinbOlv8dzGuYboSXndNVoD6AYO51k88sBZf3fX7xIw8_Lc-rMCuWKkAooIB-wIuHuQpfsWzpB6HsFTch80T663LD2bqH_o23BlgkI7MK9D4jiTpf-ILE2nedF9zFmzJ5jYabsC5NDhdEeoh0tkumJ6kUS7uQKeFp6mrNUtUK6mHiY55ade7XQo9I0-bCuf4YKrpVKRqF0cRHyK2mNMyvfFrilcIyNnLNdzW0oGuVHloXn_DTMG-ctcndqYR1_-OiM7szFNrIbCy-6vZmwHl2shfah0L0r4d4Yy2qtM9Z4-M6xdd02ibcN_xj6yFRVo4-iAtsj0rXma42vFg3jhymhTNg1-3ezt-jn96GnXC1B7bZ_18OV7gnOTRy5sXJ1KXZvYY4fwju7651cPWnPIz2l_6fO10MYI2trPmKcKEOTnRdVnX7LJn1EShea8BlKaWCJ62W4O8lTmsyOE5XCrjixu5HJGXa1TcljdtKqOhp4kDzYmR3xFy7dHL2xVb6AV5eO4XXtT7xKYSNslN_RypoqVs9qUVITWh5cftb_jXzBtGqwCk5Ww31YDTKsBghm2VhnbA_sRMnWZ8qXYR2dxNfCB-jBCcMjPdrvPxfjcGi9JzHDtNw98mkZB1YI_6ach8ND5l-3MCsbc8jdRE-VbsApGfTPz9JEhcW8EeWVQWwyeN47O2q54Q1bMICQinPVVA8iR1C0NjYcTLTySpSYHkwKzivlLWcsC62QDXC3d5gYlvBgKFre7gwXa6NXylZhsCHDRi2xvlvhyBkJ1Ces10ozBj_HvHuDLwx0WYYKzqdTGMqUrocXBMt7LFEUlWfWBCbt6our-69G4XToHNZmSkO9Q4vu01jp94q3HIuDaAjFm0IFPZHg7f74NKwM8A1L6HPkJH-juMwRtk-GIg9nkxxBX7koOaC8DrkZ77awuQ53h0-Mv0PSLAcAAA) — prefilled every 3 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
 
 ### Query 5: Suspicious External Help Desk Impersonation in Teams
 
@@ -666,6 +672,8 @@ SigninLogs
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUXW_TSBT9K1d-SiRvSoMQq0pFyja7EKlA1Jh9aRCajq-doeMZMx8pVsh_3zOxU4IKEm-bJ-fOueee-7nLjGg4u8jmvFWS6cqWTMuN8htlapqFwE0bPI1Wwbrmj-nzl1NaClidGWd59iWy6wr-GkBwdkY_47igVfStkspGT2UPkAkgYtiQGAKsDdyXWoQKYeDCJijDmuYiCLoW93wAvF0UN39fUHH-YvpnksRC06xttZIiKGtoJiV7T4W9ZzNem5WqjTLXtgb9N3rYsGOCIvYJ_CmohkdjekWitqPz6Wb8HTSDtKSgp106G6y0mi4vaZ31KaQU11nyQPJsSuQcTXAdXVKwPjiEGbXCef702VszurY91ZyDUNqPJ7KHv3c3XMM-PmVS4fdpgD31fb_6hWffmd5vPLEtOxCZetV51P-U4S9nHzy736K567EH99bZzywDFajqazaJn8ucPuB9CRapWqHfYdLy1LC58q0W3eP_RZmvDeG3WM7K0qGH-bGg-aEeOTLLj9oG7A37qEPRteDov-fspVNtqlBOA0j5-2vesp7HlEuaiAUek3kVIHHgurKmVMlP6H6G0mOEih8n4Ya_ROW4gQXD76Lmk5CHHQqowdMx_85AlbYPFL2oGbOm5IaUB65prNEdibvouaStElRh5qlg0XhqmFOvMLpbFQ4sfoLwQrMLhQr6ZHt_FvGuo93uSR_2e6qcbfA0FHq_P3L-jzlVDhVmI7uFeatMDOyzi5fTZ3mmDE7OVug3NjrYzqeTZ4PaFbrrMCKQ2nCpYnNM4wrtra1LD1eOy6T32F1AGhUcFyw3RiEiKG8_oqOcZGMNuJzJgyg4_wv6qkuXAUm7pyfsQXjS2GLcE0Sk0cIWZ9KaCofEAOgsquwlG-GUHU9oUVE0_LVFUdOCON7iWpGHqhSPBHYQRUk3qk50uIfYRNwzQvQqpCKlTEI350oZNYi83Q3WtA7QnNr9iFyU_yjWJWC77MPy3fD8wzRke5TYz7xnXPLgIu8_7v8DEaI2TxoGAAA) — prefilled every 12 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(12h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 ### Query 8: Suspicious Teams Chat — External User One-on-One with Impersonation Keywords (Sentinel)
 
 Sentinel-compatible version using CloudAppEvents to detect phishing and social engineering via Teams.
@@ -700,6 +708,8 @@ CloudAppEvents
     AccountObjectId, IPAddress, CountryCode
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVVTW_bOBD9KwOdbMBx47a72DWQBQwnbYStmyBWT1EQMORIYkORWn7YFbz-7zuU7ERpLl30UB8saGb43nzxaZdoVmMyT9bBNZJLExxkyGoHy4p5yMPb09l7uPjm0Wqm4ItDC1caT4w-oQdspa8grRu0zmjmpdHwN7ZbY4WD0Rq1lxrVOJkk_wS0bYbfPFG9eXOgWBsuCfRClxSGVupy_kxlehZ6AKdUXM8lh1y5JqhrxXxhbD2HIx-cM8_gE3tEGBkLC7FhmqOAyxD95bg7tkqzm4s5ZLPf3r2fxMeff-R6qUwQi6a52BCUy_W_sK3QItApdJHx3ssaR2P4C1hpRrNq_BxDx5TkfQ_OziBPVpJb40zh-2rzZBDLY1jWNtiHxl4vLTKPYhjmjfOxK6OGWYf3X6nu0Q3bdtnFGsfTa2Y9Ta1h2qe6MNNL5j4Yi7LUGWoyxnm5cU_ibcD_h740dR30oaiY7QGJJn-l6e-nc_0YqK3DHAum3AGWdgW1iEMVaM-laxRrP9OuwtkPcK2wfiDU29O76eDoeICbMVui_3L9ucNTZot29OO4s7spHR0Pxv86z4q5e6ZbGA1XYY08WOnbPJm8WJGhI9dAvzy5RNXAObrHPvjptdun721p1lvSDNahaYz1AyQyLkQtdR-SIa8GQWQ5kg-QTVFITqPoSmys-YqcFpm2_yNqtHFTJ69rnjy3lTA68gXnhu7d1UMESOlQer0QwqJzE1hGj22XRiBJhA0KqRRuZRP3LWrS4UKfcFM3tIQPCmFD7Y9XLDgaFLy8sDRIEOhjpk0lXRUjGM3a9TqDzzoDG8n6azklZqbQ-kx6FYXwSYB6jXohOJ0Sge9qjCi73VO9-z0U1tRketWV_f7I8WvKKyyS_GrepnoldfDokvnvp5NEaqp0w9SlCZZMs-npIc01Uhq0DpRjjUKG-pj_kuZeGhsdqZaeWGm8NEry19JbjJulJZER3O0djRSptDr2Q_SSR3YSO-SPIAvwVVTWQ7dD_LJQCawkpe6kPrrxOAzXNXUKn4x5BJJ74BZF7B_5KmY3UZ51OYFCUhOF2WplmKAVo8ib1Yo6ZxRxOc-U6iYZ-xKP-_YcCxlr6ZK73R2sUe0o16hNT5Gp-CBRCQrbJQsmoi8VFPTdiid7aq1bOIf0sYuiu7_b_wcilBgYZwcAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
 
 ### Query 9: Quick Assist and RMM Tool Usage Following Teams Activity
 
@@ -747,6 +757,8 @@ DeviceProcessEvents
     TimeDelta = Timestamp - LastTeamsActivity
 | order by RMMTimestamp desc
 ```
+
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1V227bRhD9lQGfKFRVLKMoEBUuIFg2LCAKUplxCphGsFkOzY33ou4uKTGK-u2Z5cWUYj_0sXqxPDp7ds6Zy-4jzRRGs-ivUvAnmDsnnAemM1ivVpAYI-GjY48I10ZKsxX6ERJkysGce1EJX0fj6J8SbZ3gzhPNmzdwJ1wRcAv0SCCjZw2XD1ySlZoXwHKPtiNiHVGq6ewHyXxurJrR6Rx1Rqi_F2uYZxXTHDO4KbUn7ga7Wibrqxkk0_PpW4jXqIxHSoujc3Brcr9lFkeplujBlW4juDCl-2ANd3ABWU26BY_vUw30SVv9rfwJ7jCNxhSc63qB7mkIhJTvBG7RdrH--C23iPrSaE2aB3wX-CQcDsF16fwRbU-hnGVt6GH0R6oXWAmOIV8SdFWh9i7V32FboEUgD9AFbz97oTAewZ_AHk08LUYD5lpIfE_FJfC_EP9kwai91Vjobrg0SlHZ3wmNUDD3meka4hNbTixp_mko2uQHY1rYiR-nstOoSfKrERqehM4uJObelKEj4paylf4e_dbYp156-OG_yD_GtU3x0cogiVLwoeMmVHdrHHXIhBuVRoMMcuP1E1JUeAz-Th1FdlnxDeEdc77p5H4iqLsU28UJZeY8U5sRfKl7SVSOVI_A6JPAsyyn6XK18XX8gvWosM_M8IUsIpvhJRwmk9eiv8B5MWqoNtZ8pdKE0Rz4Lgbu8VGGfan7jhq_0jRdGy-18IKFGe0gNJCGhrY51kJeZNXFw9ULlJ4dpwG_vsTTyrGlJKzjVmxCG9DiabeN-3nVoANfMA-G89LCVnhaTcDAFcZ6CM2T2zAiJu-2EWdSutAICjGooB4oz8-mvxELQtVtNgpN3543VwlNaUraWpQF8IIJPaH0mETrE-Fl2KzPGe33vYGHQ59e9uouDA2y3w8FOBx60v-x6NwivQSa10u9Eprm2UWz38_GkdAksGLyxpSWQtPJWaflFiu0oZ6zSGEmStWLvGQeH40NP1ztkJeN2nGkhLeYIC-0oIuI6v6BOgFpLlV4KrJ589pQPLoj3rxucu1enC1NMys9OUAzm01gmUOpcbch-zAb0-QZkoOQNZY375-lr7gNc9K8KME2GZYjPU8QsJZJUKZCutsH-fSHtNCzJcIINHnc77toUm9CJ6wYJyvxGbzMrgXKjJD76Ma4ZkiaqvZ1jw5kn6P1i_S2elvi4eHwA0iSt52yBwAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
 
 ### Query 10: Teams File Uploads and Access Summary (Sentinel)
 
@@ -1003,6 +1015,8 @@ UrlClickEvents
 | order by ClickCount desc
 ```
 
+**Detection Wizard:** [Open Query 16 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCrVUUW_aQAz-K15eBhKlYZr2gNRJiHZqpFJVLGiTSlXdEkNuJHfs7gLNGP99311gsE3a23hBsf3Z_uzPt4uUqDgaRimLytJsekfjUmari7Qwul4W5DRNBCxS15Y-Ssc26kXfajZNyi8OwMtLarEPhbSFVMvhGcDny0I-1-azcwXAQyncQptqSNe8YJWzoc_XUxrlG6Eyzum2Vg6ZQuwkSac3Q0oHb-K3_TgeUGdmEX_zwlntpFbn5e6kWnXnambKQOJmw8qh4g_aFmyYkJKtxzw7WXGnS-9JLHVnUHRPMaPMB6TNmunqiuZRSDQqS73lfB6RNpTYYOP8OKJXPi6eR6ck8LBwPomlQli4w3Ba_N9OENgKw-cZPmmzKrXI2ybCgFs0uB1QrjV6jK2rShj5ndvljTXmR1eU-f9OtzdXhB-QFsZKrPjZsuvgu0eD-Oi-Z7dF0QlbKzCm88jfXUkeYC3qS4OJhTqztfKtrI3-ypk7s_bOmuqFLnp_FoOkTF3yNdvMyLVfAISV5NieXEj0UmPjFpPRrZigkIOc0OOZ1CzZAnPMseiDJqtDgT4qiJKNS6Urvdz_IdETGuR2uxOR_Z46u92JDL4D0HaP2f8vgYVhHJ7KmkRNpKr9KQ7fxb1IKsdmI8pbXRuYBv340M5H3rCRrkEvFeeyro59joXjpTbekSjppCjBEpXgr6QznHJWKIliSPf4hOVwpqvKH2re3gfs0bjgbEVyASocCL62lPNGZkxbCBQIaKGSFnTW2rqLwLxPU4TwlpBsrdE5-VMspWLCg0Br0QTV8_G6PW8_RdfgpZC-11D8cXew-jNCL_5J-BWZ5B8klznCdtHs4R7u0w6jPeZlRxayjobO1Lx_2v8EYujXbQQFAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`, `Timestamp`.**
+
 ### Query 17: Teams ZAP Events — Retroactive Message Removal
 
 Monitors Zero-hour Auto Purge (ZAP) activity in Teams to see what threats were caught after delivery.
@@ -1057,6 +1071,8 @@ DeviceImageLoadEvents
     InitiatingProcessAccountName
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 18 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUUW_aMBD-Kyc_USmlwNpN4mESKq1AKlNVIm1SU01eciReYzuzL1DG2G_fGRJKN23TnhbxYOzvu7vv7rM3wkiNYijmta9UqmztYWazukS4sTLDDJZKQoxSe7h1NkXvRSS-1OjWMT4RE8_OmuPxzQ3MVYYl84ZwFE_v4nko9wE_rfeExDD1tpS0sE4PYYwLNBk6-DC-g1G2lCZl8KQ2pEy-w86m8d3VEOL-xZvzbq83gE6b8jTUyrCTxIxxqVKcaplj2LxaoiFO9Q1WBToEBqEnZc1HUho7J_AWZG47_eLkGTM1ipQMaRvF16rEd9wmZn-HTiK0P6WgoItPmIgIEhG__Kv90flRZGOpc21LVnkrqQBP0pFfKV4m4nKY8McZcyc1hJT-H7nvlcnsyoflfM0V6FeDP0UopGdqQxpVlf87eKZSZ71dUMixH-Ix59AnHmRbWjcry0QETOXsZ0wJYm48V6-rCPbDCpToQObVIW2UGOBvPhkNLl5Hvx9Mg_vlfJSmlg0UIOxaxy4co0-dqoID2LtjJK5ob13fWJfZYB2POhTLMF6RBSqwsXm1Dw1JPej1z0HCo7ErEyRXlqEgiWT6CBy4MIovSpczyxIdxYrKn25ayLvZtCq22_aKPN85zr_ZPLdpu22j_R8hC4e8Mul6ambK1IReDF_3IsF4dEtZTmzteKvf7TVlznGJTtGaa9SYqVq39V9Kwty6cHD1hGm9ExIJrchh3KbkUPcPPDhMrdbhdchGOym8L6ZmGW5yznF2ooJ061SuDEiTcRdyEzrATqPad-GyQBajFo34FfuZ2JDSqK_c8NCnBYdRHvgnX_SQ-4C6oiCf3xLWwi-VCk7b1XG_aXbjdRWmO5NpoQwewNPsWmGZMXIjJtbvvRgG1o5UbLl9fuQ98mtKrsbtw_YHdgYU15YFAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 19: Cross-Tenant Teams Communication Anomalies
 
@@ -1144,6 +1160,8 @@ EntraIdSignInEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 20 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VbU_bMBD-K6d8arUAbbeJqRKTKtqJSMAqGqZJFE0hvrQGx85sJxB1_e8756WNCtL4uH6g5nwvzz3ne7rxZJSiN_amWPAY4VwxhPmamzWXK1jmo8HwEyzyOEZjklxA122S2zU8c_pzw80T2bRGEVmuJPQmrIhkjAwucmkpVd_zvd856jLEF0vlTk5gYZVOj0YfT0fjNm3s0kYuralLwgfQLne8z72UFDunc0LhLjJByVDDz-kNHFatfK-C8GY2hnD4efQFeguLkYBJlgke11gndaVQPaHsL-VMWh0FbMFXMpCzAqU1S_kHnteoESgnGhf1y_IUe334CtFK9YajdX_vNNNa6YqhszMY7O2XaqVkWGaVfemxqmfnt_ScU6bVI8YWQspsbJRmvoOmqJPbTO7O3x-cU8D8pQT6dBrxu__sHIL5hDFNDfo0IIrXJR24LZvrmvhregM-LMirG-qmeokFimmuqfGaEb8yL2xk0YF-VFzCE5fsTGBiVW5pEr0GmkBtZwVnSCOpTe-isetIwyCse85uDWrHVu3DOCWRRNkhN3XtgLWOFcraJhMFSh46tNy_nSjkVhAAqL4b24KI0YSNzO1xKftQv6dujveMtjvEd43tX6PxOyN4CzVto84FTtHEmmeucCUBlkCadvfcurODvaRtaICa3U7SulUiUC0qVgvTCgcFdNYcMmXsEb5kQnFb7162jgweE5poh3SvRa_V4KGEzWbP3HYLiVYp2RqOyNBUdmDGdPEmUdttW_H_ISDRSPoo4zKQV1zSHhlvfDoa-B6XtFNFJC5Ursk2HB0PGvC7YY69FBnP07arc8K0UtpdnGtkDnMkapkjl5RbjSHGa8mpIqW8u6fXgLFKU6ekbBJX7VHwD0qflK84gOfIgMAVp-WlSscQJJBLaovIQ9oZjQVpKURCgKklxQBPHUTyFiVEkpECFE4BVmQBEnKwTn0dXYl1bGC196TtXPIGzd2msTo1IHBOCnaeAfvGUTBy23i382u63r8Sb0skmokxSD88Vue4vd_-BfZiPID3BgAA) — prefilled every 12 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(12h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ### Query 21: Teams C2 Channel Detection — Adaptive Card / Webhook Abuse
 
 Detects potential C2 activity using Teams Adaptive Cards or incoming webhooks (ConvoC2 pattern).
@@ -1176,6 +1194,8 @@ CloudAppEvents
     IPAddress, CountryCode, IsExternalUser
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 21 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1U72vbMBD9Vw5_GAmEJiljg0AHmdPRwLqV1vsBdSmKdWnUypInyelMlv99T47TpoV9XT45unfvvTudbpMYUXIySTIWpaf0mNKVMIY1zThwEZQ1lNfHo_FbmkpRBbVmSoWTNKQfvFhZ-0DTRe05GSS_anZNxr8D2IbDSPVEMaGr2leqULb2tFN67LKFkVRYKBbBOhKAr1VocgOGCy3C0rpyAqIlG8mOfs4u4WMtTMGSzmoTlLlrsefz7PJ0Qtl49H5MvWlVaVWI1v1n0SDxwtlgC6v7A8qmo9EYoPRN2s9Nqm0tgT9dswk-N3_occWOCcTsI8FtUCX3-vSBxJ3tjVf9Z8yhzMkJ5cm5Kpz1dhl2RebJAbZtRNZUkZp6eZLui55KyTJPBsj_aEP7L7OIrtn5lhux3BB-eQLFufFBaL1PycSiI2iNof3oFF2Kx5kIgk6oEs7z7b23pofDtsoYOQQ_OWndnVCwPjjU3-tYjiDwtbV-mAUrXzA6_8THYIuvnL0HPWXoI6yX1eCgGfG7sLjImfKVFk3M6qrtAl8XMXsuB3vFwUvDHXp-AVXH3scw0lyTWgns3J_CrzNCf_PsMKau1jxjXzhVRRMY1t2YeqosCgtK6Di7-0mk2qO0bmhfPAFPGFhlCltGQDfPHnOFq7NgqESIwv0jiArNLmQq6Oen9jT0w4UNT3IT2myeu7Pd7h8fTnfV42jRtKDXbdtu90L_vbylY7x-UzRzc65MHdgnk3ejQaIMIGuhz2ztcDQ-GnUOrxjTDXnYK1mqutxbT0XgO-tiILVlie0wNRKSwVkNTKmC44yLlVEQBOX1DW6UYbKMC0LuWofz5Dv4lw2FFb_s9FBUFSlPmu8UXjbkjrDyuHggrBraF6eMjA_bOt8uqJerT8SFF8uO7QwNlpMyqtO93nSn8fpgoxu63dlcflKsJWCbZCpkjM0lQK8mPdmic37qPWOVBlfz9mb7F_4zAtyoBQAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
 
 ### Query 22: Comprehensive Teams Threat Activity Dashboard
 

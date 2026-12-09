@@ -143,6 +143,8 @@ DisruptionAndResponseEvents
 | sort by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVUXW_aMBT9K1aeWiljUE176MMkBEON1FZVy_ZSqsmzL4lXx2b2DRRl_PcdJ2HQnzAegn197tc5124zJ2vKrrOZdyyNq8mx-LpN3znBYMWquRpPPolFY61Y-EAuGiWWpiZrHGV59ruhsF_SGyPI3MTQbNh4N3X6keLGu0hdtLhyf8SuokDCuJJiwvxgRLm4FF-ELP3FpLo8YaYqAZb7DYnIMnDcGa7E6lgl6VWWwJvgf5Hirhzg6k1-5pmLR9r4wP36icLWKMpXTuD35Jug6FukcI_287P93NdIcG4tNlOtA8U4-M4pBeoRSxlK4nPLEL-SYTAsjB1Wt74cKutBhTNsJIOPh-AVEvyDnicq9LGRQoPu0FiaU1TBdDyD9Ee5E5Q4_mDxZ4XudVv7ICQ0U2fCyo6cOBLotAMYp4xOJzwIKgLBIXJoOqiQTovGaQqg12mUKugNUeweQkkWOxnFT-vVK6FKSOfyzgOOu8qoCrWkFkaoW1qCFIZtGrYps1Sv4jQu16JtT8odDsepa9v3SuFkSJdytO2J-cPhmOR_ZGcdCPfIqX3h7oxrmGJ2_XmcZ8Yx5lbaG7AA02Q0Hpp8QjPB8B4dVqasjr3PJFPpQzLfYhmkvfNbSt0BURsOtCRVOYNkCPecLSfjKwQdX-H4uJ5kLxgzNFrDT5PudQE8K9w23dwSkQVXdCQPYjTQ52PxMBKziiDsNNVSuLXvaExQDqYsUTEo6godie_YrffvBDARt91AlaTEljqyZIy4GYk9hOljpWSAKN_AxxHpKFSgJJSRFhJF4sRp2vN-TmuT7lnXwXM7WNOUoaE7qar-FevNhV4YshrINrvxke_7t_E0ZdkBmsQpasJzhzGgw8vhL1NVBwBDBQAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do.
+
 **Expected results:** Each row is a single containment action. Key fields: `ActionType` (what was blocked), `Service` (SMB/RDP/RPC), `SourceUserName` (the contained user), `DeviceName` (where the block was enforced), `ShareName`/`FileName` (for SMB blocks — what file access was denied).
 
 ---
@@ -384,6 +386,8 @@ DeviceLogonEvents
 | where FailedAttempts >= 10
 | sort by FailedAttempts desc
 ```
+
+**Detection Wizard:** [Open Query 10 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVU227aQBD9lZFfSiSKcFv1AYlIFEqDlERR4zyFKNrYY3uFvevujiHU5d87u7ahpP2B8mIze3Yu5xxPEyhRYjAJbqPrG_hiakJYahMjLJAwJqkVrOsP4_ATLIUsMIFbpJ02G7jWmVYWXvZwr2u-EAyDHzWafYSvxPkWuJUxetDXLSqya_ULdjkaBKkytC7zM8kSBxdwCSLTgzC_OGHujCYd6wKmU1j75tYBCJXAzPcU7Stsj3yFtrUO4SMnQNfvOnDJbV2WwsifCGsF_GsvzoiwrMjCFGJdKxpcDNvjByV5pkiYDOnBonGIpIXMYv-8ZfZ69DmuFBt8tniGHEI4Pke3NJ3h29Bb-FIaS12jDi3VIGL2LImy6jHX4gwiXv-AtAhW6zuWmnB1d-L6DQmXUy7Lapq6wAXa2MjKUc6arhIWUqZ7sF5xCxWaVBvuJQPvnxfvn9T7RxuohLXMfQK2MmIPgkjEG8tiC6ksAaqk0pKtMYJvRteVhbSzmMulOp8VR5-1VWF1B6QhlSx1m5H5HnG_okBDkaTiX3aeQNP0kx8OvaWb5nx2PnEt1AZPXTbNXy5gWO2efdH_iaXUIA-j4v1K3UjFjdhg8nk8DLgCmq0orvg6h8LRuBvuHrdoJO15slxmeT_zXBBm2rjw3KAfWRRsdbSOllKSwQjj3FPH-R6DKAzD8Wg8Dvm4f_8YPLHPMNZlyWOyDv7jto5EtXU7IuMqQDmephrBPMd4AzIFSe-YJtgovVPg-1eigMR_Po5YoYB3URvtORix_7cSdz4peUm9llBI5po1ATfkeyaiRhDtl8vMz7krmTDspdDxxinp7jPHbuGwW5DIBUWa8s5kbeIjJZ5090r7BbIcspvwsemiblPxwDcizqXCI3iVLCUWCSOb4Epbvz6Oa9X_ObBodma5djAhU-Ph6fAbPwn4jM4FAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `DeviceName`, `Timestamp`.**
 
 **Expected results:** Source IPs with 10+ NTLM failures. Sources targeting many unique users suggest password spray. Sources targeting one user suggest brute force. Cross-reference with `DisruptionAndResponseEvents` to check if containment was triggered.
 

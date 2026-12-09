@@ -541,6 +541,8 @@ CloudAppEvents
   by AccountDisplayName, IPAddress
 | where EventCount > 0
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1TTWvbQBD9K4NONqiuXUoPBgeEnFJDa0zi5BKHsFmNpMHSrrofilXX_72zip06-FKqgyRm37w382Z2HylRYzSNkgqNgxtfIUymkCitulp7Cyujdx3cWVFgFEc_PZpujTvHGWmlfZY0zXWLytmN-g0vJRoEUgVaR1o9OapxMIQrEIUeTMrhX8zCvim8Csxm4IzHgLC-roWhXwg9c6q9cjADGb6DYQwbBWcPF1CRFEHPMqoWW3yy6AZn8WH8PqVnNITv8K_BLtUZDgP8uYNE9ppzsk0luiX7FMNilWSZQXvW71mVVzBmkwybOEcrDTVB_p_NFQG1Jlfhyd3QXSiD9aAlcZG58Z_Gk8-w31-WejicGP-nlNwgj1rJbqF-kPIObTT9Mo4jUg5NK6pv2hsOTUbjo8gttmjIdaxQUlGetFPhsNAmhOeYo7J43QobKomjmpzBNcpSEWsx28Mje4dS1zWqDLNE9kPl1Humzrtgt2PHgV_gLf-UwkKFBfGesQ48e0sqWKUQM8i1gfvV8mMTGhvBDbaEL2D5nFlBMHnL9fawTDgBuMupcqbfGOCg1CqnAmQpwj6PIC1RbuGWCkXquy5snym1MVixeAaG7LYDy-cfSAH2l2LEbfKXdbh7UnRs6GF_jK67Jsz6jpt5Qy6yr4RVxrB9tDzezYvpRgeehU0sb240DRfn8Hj4A4OEMOrLAwAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`, `Timestamp`.** (entity mapped to the query's own column)
 **Severity:** High  
 **Frequency:** Every 5 minutes  
 **Description:** Detects any cloud app access via anonymous proxy/VPN
@@ -565,6 +567,8 @@ CloudAppEvents
 | where IsExternalUser == true and IsAdminOperation == true
 | project TimeGenerated, AccountDisplayName, Application, ActionType, CountryCode
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTUW_TQAz-K1aeNqmq2grxUGlIWVugEowJAi_bhE45NzFc7oLvLiyU_Hd8aTvE9jTxdJL92d_nz759ZlWD2TLLDXKAj9EgLJawuQ_IVhn47JEh1w1Z-NAiq0DO-myS_YjIfYH3QUpXxkWdt-2mQxv8rf0NP2tkBLIV-lTwNVCDZ-fwClTlzub1-V_M1p-oRqaLCwgcEZTVkhp5H2hPyVTcsvuGZYBCGr9BmxCoJ5CXpYs2rMm3RvVXMpnE2tZQOXZIgPQWfSuJVYJyv3IaZSCWydfoS6Y2QZ7viErwgoJJbv6LvkbeOW5QP66D27iYzV_Afv9U-TCcmv6XrB2j7MqW_da-JxsD-mz5cjbJyEphp8xbF1lC8-nsyPYJO2QKvVDVVNUnEStxuHKcwtdMHRmscONLZUYmQTUUGAssa0tCKC1v7sRVLF3ToNWoD9ZLPPsi_Xc9hBoBT_Jjkk9aDkiox_XLfQiCQY0zaRTCg2fkQcVQO6ZfqKewqrH8DnnUFN65yoM4DZeLS7m-jsKhIrVjJ4Yp76myoidATT7IOFNRfiBd444sHTXe7I_RdCoiObn7gNzq14RGC2yfXR1_z5P1ZYN47HPvUb5IOtvhbvgDu8nTXG0DAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
 **Severity:** High  
 **Frequency:** Every 5 minutes  
 **Description:** External users performing admin operations (potential privilege abuse)
@@ -590,6 +594,8 @@ CloudAppEvents
 | summarize PolicyChanges = count() by AccountDisplayName, bin(TimeGenerated, 5m)
 | where PolicyChanges >= 5
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTTW8TMRD9KyOfUimNEqAcIqXSkhTogQq14dRUlWPPZkfx2os_Niwh_52xsqGtKi5w2x2_mffmPXsvrKxRTEVh0Ee4TQbh7RQ-JLOFubOaIjkrDRRKYQgwr6TdYBBD8T2h75b4I3Lv3Liki6a5atHGsLK_YFehR6CMzQMeI9U4OINLkBs3mFRnT5hCZcCyaxBmM1iJO4znz4iPvF-dIdWtRG4Lqa6lp58Ix2ovCWagXLKRWdZdlpt_FhQaI7sbXnEIa7KDJev4hBa9jKiHcFE_U_Jy3OUMLnhNz4YsMChPTRb0D0bJjF9SNNnlv8GP3KcuWKU348k72O9f73E4nGb-n6zSI0doVXdtv5BNkYvT9-OhIBvRt9J8dslzaTIa93R32KKn2DFXjZpSfdIxZy83zueDBZZoA161MmRVQ1FT9LhEVVliNp53_8CeonJ1jVajPqbPdXGLLeGOoyBVwbyAJjtC7MUuZ1M7TSWhBml1jityYqB6t3Yot2ghoEpZILeGmDyO2ADv0bA82FGsINDGnpOFUpLh8wCxkhH4w5k2jy7j01BurlBtoXT-KKUD74xZS7UNI16MLzpT8b5kqV_hft9X82Xmjb4F9H-Q1_ojodEM24ub_sW9ylYc2P9QhID8qqJPeHg4_AaOgn0joQMAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
 **Severity:** Medium  
 **Frequency:** Every 15 minutes  
 **Description:** ≥5 CA policy changes in 5 minutes (potential policy manipulation)
@@ -614,6 +620,8 @@ CloudAppEvents
 | where IsImpersonated == true
 | project TimeGenerated, AccountDisplayName, Application, ActionType, ObjectType
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1TXW8TMRD8K5afEimKElTxEKlIUcJHHihSCby0FTJ3k9win23Wdspx5L-zvqQU6Avi7bye3Zmd8fXamRZ6oZcWnNR1tlAXC7VpAzh6ZxJ5p5ZVogOlTk_01wzutviWpGVlfa6XIbw8wKV4636o-wYMRW6PWBo_JWoxGqsXyuz9aN6MHzGb-EiBWl1eqsQZ5T6w_4Iqqa30voYDF8BENFQ-u7SmGKzprkS01EKwVA0aJ4NI77ZdkIt3n8uI8i2SWXZaI1ZMoSD-fVdTYFtKtvjzIYL_gq6RhEXU3-Zns_mF6vunIo_Hh0H_JWHHEMdd1W3cW3I5IerF89lEk0vgg7FvfGYpzaezM8t7HMCld6Eb2jcP5Csxce-5lFeMWvIiY0UtYhRIS4mxRdU4EjaZd3MntqHybQtXoz5ZK3X9UYbvupJhkhgV_aGbojI5NZ7pu5gyqmGxH9I1dUuSUMwheNk6VnCGycfxVF3jQLj_bVCBn-jUzrOqTTJSKEKVHAOLMzIWStw0duCdygZlodStsSNHZ603_bk6PINTgL-Qm_oVwdYC6_XV-Qd4kp0-itFxGSPktZfnebw7_gToBW9xMAMAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
 **Severity:** High  
 **Frequency:** Every 5 minutes  
 **Description:** Any user impersonation detected

@@ -123,6 +123,8 @@ AuditLogs
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1W62_jRBD_V0b-gGzJStNrQXcVRTKtDiKud1GaItClqhbvJNnD3jW76wYrhL-dWT_izaMHQXygqqJkdp6_ea4DyXIMroIky-BGI0dpBaOvSyYXaGBWvhqeX8Lbkp5v0TKRQTiejO6Syc-QPNyOplEQB7-VqKsp_m5Jz9kZOFVJUWQiZVYoCV_APepnkSKMtZCpKNhRU-E7Ziy8GcItq0w0k6TpfqlWBlhqlY7BMr1AG0Pai9qqwBiY5LBaMgsrRsycIz_TmKtn5DOZlFzYd2phZvIPYkKNIJw159iTFTmGEXwDbKHC82XU89wwiwulK7i-hlngBXPHJFtgTvZnQc_-oUBdP78nMMnAnxDOJNDfLHgoOOkC5uFRY3oBN6itmDsiBe9iMEihWQP51gbJx50iQuy_UZRwx9EkpNgmpEfVeLyTGse_Y3fcNXhUAkj2R1LQi0X-bfVAonANVhlLsouwYNrg0yejZLileexRNChJov7YFosD9QX1lJnTtBN8Ay5MkbHq82pH_HTFzIn5KhNXuaRHzOehMFJZzAtbhXv4RPE-YjGQDcpnuOtTTBmBsHbuymX0wGXHENG_78O0bhty4lgMzeMEjSp1iiaKPg4fD2TrovbAaKgvwdi87sLXSgh-yDilFj7C6jrbZ75TnEoc-Virwnw2mEHusbrOcGF5mn7A6hZNqkVR95BnescGATGQuPqRZeWOIx8yfoIGlfEDDf3oo_JoFKTMYDsxdkfJkiZa14Uu4dRrJX99wemTX1zCpB1zXcMeE27mxp7wHF9B89ALM61Z9ZShXNilX_C74Ub1vHyB9QCcKDowm7gBfbrRr_-10WNA-c_Dy211ue45lqi2SL007dVAA3ViqjxHKoX0py-Hb9xYbmD3BvTWg6MKxsyYldK8FcuEG9339TTvc3xQgKcbf0nHP7FPK03-KtVKtmAVWn3C1DaPU9qo36F0VYj8WFG2NJo4ZWbbH_WUbL_3E2eH4BLQEvbb54Ds8XazqONRWmNW-zLidLfoMkMPBLpeblReZGjdDn8mbe4CUHPAZ7pv2q16lvZ4umMjhrLe8DHQpK_PDtqOLNXK0C6mQ8jb191y3tulZkCusIzUToXN6luMttrBgXQF6_V-7JvNDtFFTiRK53rdA0mUX6oG5M7Q_yTouUY6HWVajeSdkCWdL8HVV8M4ENISP8u-p61EpPPBsPX73jklbEVO58hFmXcBdfcaPYxRG2GogVOk11xYjVNMl1KQKVL28TEOHFqWyn8u3P4kH4m8bqkOQ9LitnDQcY74W4EZJ7Z18DB-7zJUo7khV01iDNLha3WJm8fNX0BlWVxQCwAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 **Expected Results:**
 - `Actor`: Human UPN or system app name that performed the change
 - `TargetName`: Application or Service Principal name affected
@@ -236,6 +238,8 @@ AuditLogs
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UXWvbMBT9Kxc9xZCl6RiDBTLIGroZ2i506VNdimrdJLfIkibJ7Uya_fZd5aNxQ1fYy_xgrPt5zrXOXQojKxQDcYGPMHJOUykjWQOXOKcQ_foQ4JHiAk5rreHEmoi_ouiKnzX6Zpq-B-LoCN4u0DmTIcKnPoxlE7LCcEJuSl0r5OILC6VHGVFBXGAF0ig2yggOfUUhpApHHKHQRJKaM9AjBIxQu8KMakXxzM5DYZ44LbnIzDGkxreRKuxk8Bnk3HaOF9k-5oT7za1vYDiEQrSQn0sj51hxr0Lsw78zlrX7gucFw98pRymQ-7xNNM8DGX5uiKEyoy_NVUAPQ4iWp8HAOk76gLf3wZrOs60VnmW9mjPWrwk7S3JSp6bZ6-UZ-b9VZ8g9RcFp2RyWHZXRJqw0m3UoGBuxcrHpHJDJuof0ugeA2jWn0s_5Tw3hNWQb5yUGW_sSQ5Zd92_aeJzbjBsOMv5KwLlcvRJOqh11bhXNCNXEWxfeRNarWqHoIyWMqZLz9h7LWBjgZ8qX7CuadEFQdTe29Sh33xsa-1O-i2LmtY7bw4n1HvX6LuWKBeZrjWMMpSeXbCyzMUZuCoal1rp44F9Irajf948_JCXBjDyrLkR0LAlgScg7TWHB_FL-uzsZWHLMK3A6mhJ73FVq5jmlqFtb4YWYB7BcbhmtVs_CvWuSOZFerXZV_j_4mUdeS6ZscnNOpo4YxOBjvyuIl5Z_kPob3zM2Hff6W4g_8AE9xYbxVaiornbYd-uBHZN9D_ZWFD1OsVwY4lZc7PqmK9Jiis0YZ5R0wETYvNxap41Lo0w6EbvIXJ0SasVhS3E1uWD3enRixVDDKPBqE4Poa1zdrP4AxUOxm6IFAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 **Follow-Up:** After identifying new apps, check if credentials were immediately provisioned by correlating the `CorrelationId` with credential management operations:
 
 <!-- cd-metadata
@@ -271,6 +275,8 @@ AuditLogs
     CorrelationId
 | order by CreatedTime desc
 ```
+
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UTU_bQBD9KyNfiCUXQtX2kDaVoiDaSC1FkJ4wQot3bA-s1-7uGohc97d31o6TABWXVs3F8Xx45r15M02gRYHBJDjBe5hVlaJEOCo1nGFG1pnuxcI9uRyOa6VgXmqHDy6Igh81mtXS_58EBwcwzzG5BUpB85dEVVkwmCDdoYTEoETtSCgLwvnXvoajAmOt0AFXn_mUKcxqSe5LmdlY_4T7HA0C6QytT7jyCaMQPoLIytFhHm5jvlXY93rCcGD6C-JgJqXvY0AUBz6a20UtYSlMxmWnUAlj8erGlnrkSsbLtUa98wxtWZsEbRhejC99bmXKG0ycp2khOfdJwj7JMPLOvoVnbkm2UmLlvRw39ySgXFIX6x-fUHsMKNlZGoOqa3sh38f6n5CSC8uszNE4Sj0nyMNgKizyPJyFQmiRYcFz-num1rkvEOWjbkrScEtaTkkz9I0IWBld5haIuLYjyR17qFeS0nS0V5CuHe5Fz6jb8hqG8GEKb3dGF2vg305I1FvWQ4s2_rVcNwQyiEdkPov84xz7IG87QuUE-5-AYO5LLV8GMZTalQRvn6kVf9Umhipv4x08QufVuV6_zSKbR4sc16_Hh2_A5QgpGevAOqxYTMBiEteKbM5z8vmvroXl1WXQltNRJ7jPVYVi-SzJqZ2T0R-HRVGgJO56h5QJNM2a2rYdSm-PAQgpuUTTbBhqW9Zk6lgLw40Yav5_qKlBvnA6WS30105rNpi8G0cB8f0zd0J9Zs2z6XB_vG7xHO_QkFtxf56Kuhh6nzMrWWm843Rbg70FOYNLTHJNXIo_dnEZBZ4btzrClDR1QNjcrK3LVeWJ_27RBEPkQh4TKslhTXDS3_JzbpASPOWdS6gSqjO33LqdWYt8r52psb1sfwNSnfAF_QUAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ServicePrincipalName`, `Timestamp`.**
 
 **Indicators of Suspicious App Creation:**
 - **App created by non-admin user** — may indicate compromised account or insider threat
@@ -320,6 +326,8 @@ AuditLogs
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1V22rbQBD9lUEPRQLhOKUUGkjBjXsx5GIapy9RCFvt2J5UWqm7KztCVb-9s7rEipMU-lY_GOvs2bPnjHbGladEit6RN8nzhGJhKVNwsVWozZpyOFkLtULjhd7PAnW5wHvL3IMDGNJfwSXqDcUIc00qplwkTyXAPxXGwrsxTEVpgkhNCkn2NFuZSP2C7Ro1Ajmik7y1lKIfwHsQq8w_XAc7zomwuMp0CcfHEA1dnwklVpiispG3o1_kqJvlc47JB_wGn3dJCZkzCDYDsZOIvBD2Vk2XLO-TRV5jhguBSsJMkSV2JD-UV0yFY95jLHNXfi60wds7kyn_ARvQg2BU8I7m66FszuQL8pz039Q510iSyRNR7stOYps5r7Rc-mRUZjHNbenvhQnC_XjhnqGh5kLoFVoWfc5Zu_gVTVboGE0QXI9vnuxt3tAgYou-lKFdXZT5c3ssw0PyWSZpSSjnOsvNXz2O0gEVtSXndqB0jtvmag8PfaTOyUYKt99EUrQWcp3dYWwjBfxZ8L3-jMrdSZRhiz26oh3WvKHu9646jwAXvQN6U90j17lIbPdwkmmNSaM_k9zHukhwiibWlDuMu3mKlv25flHtvTcguHOElCj3GsRAVLweH77pebFQkDZ9B7FGyb1HIjEhYz-4MGDXxFqudzaUIJP4XNF6gQ26iCN2JBKu84Js0o2hJ7PjCKqqj1jXO2NVtSsN499LRprC1XUv-38lXWrkMaricqbOSBWWB-vR23HokbI8ZkTyhduDocPRuLN_iRvUZEv2nqKkIu1z9VOQF-b9mR8fjmRWSlbjAuO1Ij6SRa9vQs-5tuUUl-TamEMyXHWou06s5trc65kz-YkwkUyrvKv5uXs9LopXs2UzMQb5z8DqAuub-g-5CpvSSAYAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 **Why This Matters:**
 - App owners can add credentials, modify redirect URIs, and manage permissions
 - Attacker adds themselves as owner → adds credential → gains persistent access
@@ -368,6 +376,8 @@ AuditLogs
 | order by OwnerAddedTime desc
 ```
 
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1VUW_aMBD-Kye_lEhRS9tJW7sxiYK2VeraaqNPTVV58RGuC3ZmO3QRY799Z0hKoDxNfZjGA0i-z3ff3Xf-mAstpyhORb8ockqlJ6Ph6lGjdRMqYDCROkMnYvGjRFuN8Kdn7MFBC5IuITA2eW4eUcG3ClKLCrUnmTdRTuq4DsiigM6FdB5OujCUlYsSnaNfpauLQQ_6pSJ_YTKX6F_wOEGLQCEU2N17mmIngvcgM9M5nkRrzFWBdtnBZahF-jd0EtFXCkxID96E-k2XiYhhK-rQzihFKCzplAqZJ2KZnbtGrWAkbcZce1BI6_D-wRnd8cZ5RmedVfALOlPaFF0U3Xbvnt1d8urB1qV9Ra7IZRWi7XrnmniGHtVZdcPU2hd3MWjBo2i_5BvLr-ummaf0hTUPmNZD5wGgGtGSV_j5iDoMEVXc4hy3sGcVI7eovU30i0g2kY41GaD1NA4y8TJIHoRD3ijvYCq1zHDKq5UIMHbn5fXuuUT8h-I9GNLwnbTqkQ5ru_Fy-Jmtua6HvKErq7Ap_BqnOB6kulc0Hnf2lKz24u2l2LwbwbsevG4tVaKBP5ugeHXYWqdt1FlVHw2e1Fu1tHMxd0N37WVTqL0n9Vkwn_7Yo20NkBP8xQjYHG2Z4xBdaqkIZdgih-jDE-O56pW_8CbzhGW4tWVEvLXlUffwVYNLpa43vWWkLuYzlj0DPyHOFTxqRjkyiOvKfGXcM65p7D4zkjk_ohH5PHj7k1lzocOTo_Xkgr-TPoX5fC3OYrHBp6bMrj6ftwVbLOLnPl_jnkvDSXcNXAETR9vw_bdGOLbIf3o6rc71Z9Ilm5E4PXzTjQVp5jyT-Sd2Cz473u_W_L_iDC35islPUVE5bRobcJeZsSFwzfzIsUWkyNEpeYsjTCeauBYnu72LRaDrqyGOKWwzd8fH8_p0VBVB0bDcokGeqw-EuWLYXNxcXzaC10KJBTN2feeQ_7q9LXERv2Syu8UfdhHuDEMIAAA) — prefilled every 3 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.** (entity mapped to the query's own column)
+
 ---
 
 ## Query 5: Consent Grants & Permission Changes
@@ -413,6 +423,8 @@ AuditLogs
     CorrelationId
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VUW_aQAz-K1YeJiIhSqtp0ip1EgOtQyot2uhTqapbzgR3yV1253SLGPvt84UwUmin7m08VNT3ffbn785mFRmVY3QaDa3xaBjOnTLs4RVM0eXkPVkDw6UyKfqoG30r0VUz_MHCODqCF5Cgc6E8w9s-jFTl47kZlJr4wqZ-bn7C9yU6BApAFtIdU46dGN6BSm3neBnvMEPFmFpXwdkZzKNBUWSUqMCZKKNSzEXGPNrBrwp09fGltCcFfkFnbkA-wtUaNGaYSkYNxU5xGrqYR90t8BPm9gFfht06wRbUTlsLEKrKCTibIShJkpq8IXh0D5QgFI5MQoXKDjU8xVw4mz_FDdTaOLkmNBrGhpiC_vfVtcDhTGp6FnzaKZTzeHfvren8ibXgcdwrhVH_mW4LBEOfSS-38m_Zpa2eJl9kqtpPO0jYBq20WHTIG8uYF1x19pqJu_vtdfcEtXPOlEuRJelTyjaHn9Db0iXo4_imf3vArV9Tq8VN9LkeJlbTglBPnS38X8v28hYUHVMQ0Mq0m6sRsqLMt0U8KlOzCmfvMeHNI5rJTJ2jCfOAunlYj8ajidWON9933TYB8aXMuPnnQE0TH1rnMKvzjrVsC1dmOEKfOCpCTHbGxMrlyL1eDUpenkDSTE262R_KPDOZSbNL5uVJ__g1KGaVfEXnQV4mUCbjRryfLExiIhfpQStWPZGjMnF2Rpy19t3RwcY6hdXqkT3rNcjharXzRCJfKonUjq3X29T_UasLh7KqTVKNzYRMybK8T9_0uxEZloWhso_yyCV03Os32j_jAzriSoTnqKnMt01t926wzKGWqqSyQV1NIDmxwxkmS0NSTzLe3HajgOFqhAsKkyhSJbxqorOqCO6HSY22yLH-QJhpga2i6-mlHNfGRmvR6wfeo_zasCtxfbv-DYsfKAKvBgAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 **Indicators of Illicit Consent Grant (T1550.001):**
 - **Consent granted to unknown/external application** — phishing-based consent attack

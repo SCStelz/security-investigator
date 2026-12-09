@@ -74,7 +74,7 @@ The following SHA-256 hashes and filename indicator are published in the [Micros
 <!-- cd-metadata
 cd_ready: true
 cd_table: DeviceFileEvents
-cd_frequency: NRT
+cd_frequency: 1H
 cd_severity: High
 cd_mitre: ["T1027.002"]
 cd_entities: ["device", "file"]
@@ -104,6 +104,8 @@ union
         | extend Surface = "ProcessLaunch"
         | project TimeGenerated, Surface, DeviceName, ActionType, FileName, FolderPath, SHA256, InitiatingProcessFileName, InitiatingProcessAccountName=AccountName)
 ```
+
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1WTW_cNhD9KwOd1oC8oSiJklK4gGvXtRGnCeoFesgaBUWOVmy11JaknDqu_3uH--HYza2XtBUWWGk482bm8Wmoh8TKNSavkzfy0yQd_IQdOrQK4erdGdx8RNzAcuIsK-DCDAiX0vfokzT5fUJ3v8A_AsUOGGAXv1uGE9D3hGvU7MPSAl3LRDQNqztWtkUuWt1UrZRYCt6ItmvaBqu8KGpRZoKe2qbJa8Xbuio5ZiXPs1IXyyQFePUK-k27cVab63dncz0MMIxSoztkUVnHq7qra16VyCqlWN7qvGEdZqpF1LosmzzPMqZEpzOhscjqqitUIWVX8LY5ZHmDzuIA61FPAz61gG2eMSaUzLNa8gxbkTWasZpz0bEaOUFVZS5RNawgW8NZzulWcJSSMX0A_84ZvcK_gRMtqlNYZRSheEc_rnLByyLTragValEXlRJCVnlblkVdYYmlogcmKLIulwlswX8e3W_onsBvj75Z2sma0cIu0-wc74zCuJnf36ENfmeO15_wsafNB2NX6AOF_BLMGmdH8C3I1TjL-qMvfW8uT3kpKARmzxXwwpNEglbDzeQ6ScI6oW6f0i-T554bN_6KKsCC8v6AFp0MqNNDZAq72n8kxaZwqmKJi_sN3Ue4nfViHEgO72Xo031tKVxZE4wM1NZ7Nyr0_rP7F0unSo2TDXH1KH3B2NVarvCa1PYVaXuqIUrpMwEv11D_d0jdO3xFSvcVXMvJqv5fTNzJcxJp_jp6vc_RK2c2MTNN4djvcSs9atAYcFsQdKOD0CP9Tw42UzsYIkXvp3Ws6TiSRrPeg1Ru9B46KicFE9V0HIdrCpIo2-wKAr9r3s_h3LhITjwm1jKo_nBMfEI3gkM_DcET4RtyooS0LWpAaQHtnXGjXccN3yIbvy1QoydADeMU1LjGObUoB3RhYcLwT86nbfD_nKDOIR3DVt1f2bfGToEafy1Ymhgb0N3J4ZJ6IlM2Z3s-bvAOnQn3REZvVv2BpjMS9mp00XxO_FpPs1n6SFqarE1wuEDVW0O5CO1DssgYr-aM8eQ2TahMAqQwE8U72ujxsLfG14Ew30rVG4vJwflKXxgcNHk-JJej30p6m_rwOiWP1IM_9R7p6yK4CR9vH_8CakxocKkIAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** Zero rows in uncompromised environments. Any hit = high-confidence Kazuar indicator. Refresh hash list periodically from current MS TI / VirusTotal — these are sample hashes only.
 
 ---
@@ -116,7 +118,7 @@ union
 <!-- cd-metadata
 cd_ready: true
 cd_table: DeviceFileEvents
-cd_frequency: NRT
+cd_frequency: 1H
 cd_severity: High
 cd_mitre: ["T1027.002", "T1129"]
 cd_entities: ["device", "file"]
@@ -142,6 +144,8 @@ union
         | project TimeGenerated, Surface, DeviceName, ActionType, FileName, FolderPath, SHA256, InitiatingProcessFileName, InitiatingProcessAccountName=AccountName)
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1VXW8TMRD8Kys_JdIRJREUUVSkqKE0IkCl3htXIde3iY0c-1jbKaGU3876cikpFS8VEh_3EFm7M7uzk_PetXByheJQvJZfkiSYe1kjwYmxmBNQpfFw9Bh0c9mQq8383fGgtlYU4lNC2pT4OTLXYuyIbzPnCCrxE6ESzyuXnPEOKgf89Ka4Ngpzn5drdDFsw_n5ClcaCcG4JYbIlA_RrLDXhxcgl7430v372Fxn2_vbnpJ9HCtFV8N5ooVUW423zSuxj2zIf0QVoeSur9AhyYh1sWMWsFWe6xcwUVlguWn4vNPAJ29ZwZmMmmmnk_GTgwJmzkQjIw91Rl5hCD_g91ITpXxyMWf7xR2_Ziu5xDzgHzPtVkEl9se_m8P637G0A_wOQ38p6K7D4Olh3ndV5zI5pf9ih4_23eZdQcniFIMi0-TOvDF2--WR5Ek8YQ2a8bBgZ6JGaNKlNUFzuFtLdruWpvP5AI79GimAtJaxhAhhO2SA3oLLwhWZyAJNfhlbYpHdyRL5z2xFe-rzEZQM2LbTMuj8A-Rj9g0uU2wTvslGsijCFDieY4tO-oAHkxYplibah2zQlvxf2rIg5M-DU5uZe2NcihjE4cGwEMZFpLW0pz4Rh0aDYefCObJ2EzdsgTZLvTPnmLsuPeXwFBfoAq9rGbJVhViZSFii0s5wL672XpSj4fjpYDgcc7ocjcbPxEUh-FZzYaa3Q3qXkdddNF8Brv1GKm0cih14Vp8YtDUjr8WpD-1r3ErYXSFxw7OESQjIX79ICW8ubr4D6qnUkEkHAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** Zero rows expected. Pair with Query 1 — any single hit warrants immediate device isolation and forensic image.
 
 ---
@@ -211,6 +215,8 @@ DeviceImageLoadEvents
 | project TimeGenerated, DeviceName, FileName, FolderPath, SHA256, InitiatingProcessFileName, InitiatingProcessFolderPath, InitiatingProcessAccountName
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1V207bQBD9ldG-NJFMSChBKoi2KSklgiAkgnioEdrYE3uKvevuJSEF-u2dzb0UHnlrpESbmZ3bOWfsB6FkiWJf2MQkWtkG3iN0ht4ixH6n2dqF634Pvo5ROThivy_RwIRcDlfKWy8LOEc30eYOtIG-Tn2B8AVzOSZtRCR-ejTTAd47rrC9DQPi6NYy82bJQsuUVAblLIWFkdElcBdma2LIySGnraTLbawKdHDFjuuF_YLN_HVoFBzC51jUPlE95k-ItuHwGH4qozMjy1Q6ubLJqvrrv8OyWgf4YUFJOMXiIFZdHFOCvVJmeMa9zhDhbh5hkqNB4N7ROtLq1lGJtTp8BJnpWiuvr-_0FDmSjq9eGJ2gtcdU4DnDD4e_Id5kIBbrqGNdpGjClFBKl-QMjsEM718DIUTysD8wcYx3id9QoZEO0wjmM4SKESxrRxsFIrg86ey096LXW33JtRH_j7OTJNorF0JZDoa57SIPSlXA6pnsyILLcSa4SydVKk36XHm5tm4pn1P5y0vzzkJBY7wldbvIBQ6TXBFLb6Yqu9IUqa1q3lVjqcRRITP7ohC7Z2evqxBqOWU5jCjFgty0fjDPt_NCvlLehXTauyEDkQLvApPEe8M3FHNEoeNaiSn5cpUwgkQq4C3ifjBjSJl5BEYCTWXIzjGyfrhC0tYbDK8s0LgBueLtFnpW4j-Fb0bhyCBPrZJpT_VJeYdW7O81I0EhcCyLE-0Nm1qN5oKLSxwjDzZlIsJAS4qOuFqmTTBf8GOQrOOkYQVLcgYHS3g51XcxaLV39xrN5nt2D1rN9gc-t2dntoubSHDXXKGLIwrrza1y1MPCOphWQW19meSkQoG5uZceExYp33wQJ8z4-fwts34CiSceynasRX43OOPx6ebpDyCjhCWNBgAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 ```kql
 // Tier 2 — scrcons.exe initiating external network connections
 DeviceNetworkEvents
@@ -294,6 +300,8 @@ DeviceEvents
 | project TimeGenerated, DeviceName, ActionType, FileName, FolderPath, InitiatingProcessFileName, InitiatingProcessFolderPath, InitiatingProcessCommandLine, InitiatingProcessAccountName
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UTU_bQBD9K6M9gWQgQS0HbikJEJXQiFjKoeGwrMfx0vWuuztOcFP62ztrJ4SKqpf22Bwiaz7ezLw3OxthZYniXAwmszGcwCid8__8ZjiFD00lQwBpMxhijjZDD6ksK_TaLmGml1aaIBLxtUbfpPhEjDLElVY4WqGlsLDfYV2gRxgo0s6mTYWg7Q84WFjg30IMyqC7KkMkVITZQiRb-0xJ2_n2tq76gAjLiti8wxnR-qWxvbdzzDCEWHznbx3bvLnJql9qWNKlNGvpcWSX2uJQB_lgXtpi90r7Orwy76B2DN2hNKkucepdnChWrr3F7FOedyBvGz2MRFXePXI8xNwrtOgls5FAx-ctS5S8YjGBS2221ktnuOxUUpHA2GrSkhicyysefB_21vWnvAtXlqz7DVPwG-9AKVdbisAsv68NDjEor6vYHy_BR_mtlh6onTTAWlMBcb2SuF1Ju1Dtgh3Mtc3cOsCNU1_4w8LUGa2aQ5AEvo5iIJADXMkMIfBCWG7imDniTeyDkqQKDIBPFWdpgslwdJQbuVxiBg-trCddDyBb6gIcFHpZQK4zNJqaBFa8ueBZ7sMt6ikoZwwLEWAwuzuKsx3J7FEqXmgI3coDFdyfywkthNrn7OS1hge07IcLjxkHa2ngilnI-DWFlSpcIA4i1nXbyqI-7fXfsS13vpTRxhnOmuaYOZUGPaWazN-9zBbmvzb_VpvcI188q5qxnWhbEwZx3ktEC7CS5trVvrO07M-Q5-B5mPo4306UC37eS-eb9mSygoFvpox3igNKTR5TVIXVXIixPou0__7s9LjX67N7930m7hMRp6GGIXR8pNw7R2-21ngpGH8iVcHvWOyCx9mlRpNx5EZc8-i33f3fXxrxzNOEQQjIF518jc_3zz8BRs-oDycGAAA) — prefilled NRT rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
 ```kql
 // Tier 2 — ASR ancillary signals (informational; baseline before alerting)
 DeviceEvents

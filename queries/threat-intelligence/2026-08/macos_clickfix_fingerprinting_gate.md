@@ -79,7 +79,7 @@ This campaign is **macOS endpoint execution** plus **network delivery**. The **n
 **MITRE:** T1189, T1204.004, T1071.001
 <!-- cd-metadata
 cd_ready: true
-schedule: "NRT"
+schedule: "1H"
 category: "InitialAccess"
 title: "macOS ClickFix delivery domain contacted from {{DeviceName}}"
 impactedAssets:
@@ -102,6 +102,8 @@ DeviceNetworkEvents
     InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountName, ReportId
 | sort by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1W224bNxD9lcE-SYCuqdu0SRtAsGpEQBy7tvJkGQHFHe2y5pJbkit54frfe8jVBXbTAn0v9ELMcC48c85onzIjKs7eZZWQV7d0rpV8uFCPtHHWhCGbnMaUs1Zbdi3lthLKkN8x19TLlWMZaHF13s8G2R8Nbiz5MSCX5kDzfdA8xXj6hfIWpZTs3a0M0SoTda15ozRvRaPDSNpqlQ2i2SlpQ3TUVpmTYy0Mfhvhk-9olto2ebSsncqLoz2ViGbJuXA7odHTyBqtDKew5LJ1zW4t_AN8fu1PDqcqb41XhRH6dVQl3FpzIVzO5hB1rGYlC1OKqmL3IqNr1u3G6vyVect6yyE4IYM9eVDDmujeie3LB2lVJcg8Wj9BUAlT2CMOR7N1sLNHvy8R862RuQjiJe4p3mPgZbPujPf99ysz562S_JnDzrqHX7dsgl-ZP2lXsmNSMX9Q1nwNaKzXpw8kCtublv3TnRs8JvAXp6kU_qswLfVeUSNdrp39PbJpiUQ-iKoe0L406Hk4L_IBzWQsuGxrWI-5D8fF9eF0bV1IoBEtjApKBDR77TAf7y-ARpf2b65zWwHN_BMG_g3vTErbmNDF3oCfLixycN81mucYilN1bA4KmCdtDCsRZEmmQ2-vm411FEqmullr5UvO_01rfkRXt0NRGAucJa2aN5PpGW2Q3ZM1FOFEXBIKkopAEqnAJp9KKLNx0ItrZGgcWvaWVCDlKXYuwGIKliLcAel2KpS2CdQtgjwBjvIzkhqc3l8jx0gFOU_ep-Jll08QqlhTHNsfvix9aAsd5UqKSHbAJqCLsFRBf2P_vN45-wQdWhU9PZ3Y8fx8yPX_DP7zDDaOsbmNbBfmUpkGTWTvfpgMMjyG3Vboj7ZxME1Hkz3Gt1haToUWAJeqKA_Qn6Oxwrpo7mSjIRZIBv5KBcdLlqVRKIVkd9lyOv3xJ7iW0zeTs9FkcpbOk7coM5lm91AUljOWqMk57wSPsGxmTkCf-CDowdidoX8g0FjHt3eTHNECSzuoTbsfzUHftHZ259mN607owDWnBoYBKKJ1ur2Jhy83n6gnS5YPiUOCxrJxevxzyY9DlX_ACEQR89UilP0BmgCKFZZJXIZIEiOWySL02HrR0ZVkt3VoJzz5Zu3TSIJuyTWGer_hn1WBHN8Nv0fKeC84JQpOXXUcSc1cCnmL1T6eXQIHHzjOhYCR2mJc1HvgVpZRSjHD_r1D6TghIjRuxpf3R1hsIIUvu_Sd-iCS0AkPz3WciO5YRC4F1loVYBDTmtFGpKduIwbQxv4TIUkQRMaUY7HQzvEvFsFPc7172lvjUseY8Y4SkB0vL_ILxTrHzafsIzT4uftgOS2A7Bl89TPvGR8foDs_3z__BUNUJnTYCAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** 0 in an unaffected environment. Any match is a high-confidence delivery-infrastructure contact warranting immediate triage.
 

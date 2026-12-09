@@ -121,6 +121,8 @@ DeviceLogonEvents
 | take 20
 ```
 
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr2US2_aQBDHv8poTyC5CUT0gkQkGkqDFKo-6KlE0cYezDb2rrs7JnGpv3tn_QCD2kNVqZzwzM8z_3l5L7RMUYzFDHcqRAfPirawzBNSWYIwlyrBCO5MbDRMiTDNyIlAfM_RFit8IX7z8hI--kcYjuEvokBvOIJIFq6_1hxihoQhWzNDqEnJBB5tTggbY0MESSTDJwfGQmgxaog4R-eUjr27irnWtYAq09sdY2z6Cc9btAgMoiNl9AOpFHt9uAYZm97VaNs_QtPQE6siQ5hMYC2qSLX-tfCYy9NUWvUDYa2Bf7XvUNQEQpNr6vWD2v1FK-7VNKys3h3V_sbynpvfoh0olU_44PAEC2A4aNG5so6arjKtdG_FJb1DjVYSRi12J7uUfPkD5Uv0FZ9kPlj7NfVYNMOttXzClAe1-HDs3Fkjrifw2jt5R1BHMMs5J3eWU3RUvepW4unMmm-8Br9NFZylCM6aG8DxXyds0EkYHHQEnbJ5n22e4AxdaFXmvdU9-H38t3UEkjZG8qbC5Bai-jouOKFM0NJKUeJv700Veu5Dj2G_Py2zLGFTdyvxijmpZubYIO-3JmVb26iybBP815I2FnkaOiwWeqk0R3ZiPByNBoFQmtDuZHLLb7DxanQxaAR-xh1aRQWrSzFSedoqv-ENjY31jpuDHJ4vy2EkVWRxheG2WgAO-fU-EJ6hYoYbpZWv2Jv3jdXPmUMtZbhVGkULL6K5wiRici9ujavu7PAtrB5KVu-mji9CjMnmWN6XvwCMD4OAMwUAAA) — prefilled every 24 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+
 **Expected Results:**
 - **DeviceName**: Target device name
 - **RemoteIP**: Attacking IP address

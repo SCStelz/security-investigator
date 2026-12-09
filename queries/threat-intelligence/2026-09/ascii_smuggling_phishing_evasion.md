@@ -118,7 +118,7 @@ Additional lure vocabulary named in the narrative: `lend`, `solutions`, `hedge`,
 
 <!-- cd-metadata
 cd_ready: true
-schedule: "0"
+schedule: "1H"
 category: "InitialAccess"
 title: "ASCII-smuggling finance phishing sender domain delivered to {{RecipientEmailAddress}}"
 impactedAssets:
@@ -146,6 +146,8 @@ EmailEvents
     ThreatTypes, DetectionMethods, ConfidenceLevel, BulkComplaintLevel, AuthenticationDetails, UrlCount, ReportId
 | sort by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1W224bNxD9lcE-SYCkym4SFAlaQJUSVICduLX6UssIKHK0OxWX3PIieeH43zvcXcmWLRfte5-s5dzOnDkc-j4zosTsfTYVZSUoN-DRKHRDZUtB_LVDrKCnyKEMMP8y7WeD7K-Irl7gXeA4jQH2sddN6KyJ9PAjqJqTk-zdLA3AMsujcIqEyZ3dhWIdjSKTj6Qtl9lgmSnKKQgtRZX-rKz14WALBa6iJ4PeaysM3lWOfx7MtY1OW_ksY1NTqK0wEjvTcdY9nq7kTtQHUyHcyrrj4IMxGgqoutOd2OJRxZaqk21Yo7mH1mFNJuU-2KRg99rvA1sAB6uzcoOhyXaqy447F33Rxb9okvn5J1Nh6QkY5vMp3_71Bquo_csmTgHNUONWBOwCE9aDqXPt5nqE87b_YWk-sqL0xy2a4JfmG-wKdAgpwAey5mugEnt9-AlEbntnRf_Rp1XkJ2fLVpVQCP9VmBp6JzXbTx0CWNcFXnLZ_xL8DSpn_0w3ZcGQfGC3AXzGsLNuc8mdiRznagBzE9AZDE-OHoFOlEokDF5gH7TgTiHbO8_IV1rUn_lK74_mV9s3A_gNJVXE_DVMPpaIq4S2y9zYZs10mdUBzFDTlm_65Nn3heU5NycXPE8fnvsdnx682yKLwqEIi7pCnzKGttglhsIqPplasyaFfDMucIt6AD9HvZnaktsiE7qzSeSFYAK1iTkJ4-bY352e2mhCareyLswV7yoXNc7QS0dVcuaN1XY4LEWQRbff1jxxTgnnY6jiSpMvUEF3Q4dsKPlTHi9IUN2aE9JZ72FlQ9HkKFAkc-_qvA_CKEDDmG2FfHLWfxY8YimwE0Qj1msGhY07OWtK7o_TkQeHITquM_4ASXsFBUgEBVoTJms3WM-Kt-kTmfUnaNNMGxwJm-pmAoqFYj0lRkBUlSZUIyZLaHRhQUGnF2FyPZ3Ph76Mec5rK9_zARWjKtLBUS_73Fw7WLi_P6m4h4d9kf9H8i9HsnbIz62R9dxckol8s7L378aDjNIO2Qr9C-9qPjobjTtmr_mOOAo108ocUSz3lE_5WubWJcOcXzASeiIlD4XtJQWHC5SFIS7G6W6yxdnbd-9G4_E5m_n3D9_z77Psli8U8l4uE2eqvfA-aQXKdpfBmpcSiCcze0VGw1dktBMe7Mpzb9x_uw5c-SpTAy7kuGoawx7BkRBTIJmVvYMtCfhjcvVdKUwUmseS2On2WBqGLFBu0rPBIa30DoMEqYnfX8V9BSfkJqHmXjbQq2hrQ6rza_qXCN70R7zg0OMLRfJb1MIWK41NPWcDDwSkZd2YaKPXNQy5Jg_ct7LtGGEeQ0urjM4lOJeUBG7XodumzYOiNeVpbzbJWWgOdtTpf8sreBW1YIQFRsf5SEKvhfy2n-DL5ua1kBQTtnbCBxcl6xyTCpO4Qz1DHh51M7-5707TLmcJpBeJeT44z9UnQq3Y835vu3JUMohuGXDMySWRPbC6_cR75P8vGQQ-3D78DYGf8N-nCgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** 0 in an unaffected environment. Because the published domains belong to a phase that ran **2026-02-09 to ~2026-05-15**, a 30-day Advanced Hunting run today cannot reach that period — but **Sentinel Data Lake can**, since its retention is configurable up to 12 years. To actually confirm whether the campaign reached your users, re-run this sweep in Data Lake scoped to the campaign window rather than a relative `ago()`:
 
@@ -194,6 +196,8 @@ EmailEvents
     ConfidenceLevel, BulkComplaintLevel, AuthenticationDetails, UrlCount, ReportId
 | sort by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WXW_bNhT9K4Re5qBO6qRZAxQYMC-2MQNNESwONiDOA01eS2woUiMp25rn_75DSkqcrh0wYI8zDFi-5P06535onxleUvYhuzdKWElswXN_utJWPDFRcMdFIOeZMszXq88kAhsI64gFEoVRv9fEJOE5WHeSDTP8d82CdgEGpyVXerohE_zS_Mm2BUFNeWMDlVVoBnetvZOXw07CSh5EQZ45ymnHflxmD8vlbj8d4XM47R6vZofHZfaiC7ODb-pHnfPZu9nlYZklf4iQjIy5XiPHa1ubwH5gIv7adW9n-I-uh2yZJQedycrZ5HyhSvKBl9WQfaKwte7phrznOc3lkM0N0DQUjkR3CITczNlyLKWD_Fg0sQDRDJeG4dOKb4Dq0VEnnShfad58Ape9aH67uRyyX0ioSoGERMeLiz7FYwg6P-nmRDmcKwsPE9JqA17HX_z_aAVvJYvCEQ-LpiIfj0OreUOhsNJ3Vq-tWStJRtBH2pAesp9q_XRtS4StTOhk4zoUiFW1hmEJkcDkvdNtgEinsi7MJWrN1Zom5IVTVbyMims9ewYbTIABrnLznUeBrpVRJj-q2WV9MTq_PC7wNSBNisd9wNo-GNy_SRWQtN6lP1ezEzBOHsHG3uCGUUTtuUk6B9tCaUK1CV3LFAEcWEPM2Too_GrKVVCoV2K1B3PxfGpyzY18eydsSA-_co1ihmWpNsojVbbWPIdD-1l5NoAPUTCOHgC4iFwyDghwwRNSBd5IzmpttzGAFffUqqckKwvs2f2b1BwnZ0AVvlxYqKDjTJib6HClX1CJdl-Phdd5B8v2-6_W3OHQW_-ftP-atLVrtZq5uVGmDuSzD6NhpuK02XD9s61dK0n436HXnAoNwC9JqrrsiblGSrl1TWJlTcbTdMNj7LhQquBo0XMBaw_Z4nx0cYWjxfn379-fjUYX2SO6koQtyziAZDsvcDUbG-C9QgfLLxAX1qDFjf-3pJ4-88nXUDoi6xuIn2FGAXd8I-s75FKSbpiLDCAIH1wtUlEckZsiBZcQyziRwAkpBObYEzUY7PJtsE9k1B8xgBYoZl10wEPacbEbfFnnOcqpUBLDD6ZaVxGYeIzL4zm49wo7A6yGgscwcqyQtiUc37Ky3RZs8NvtfHxyhi3iq9Rs3XmPZox1ZWWD0nEM-0AFpmsk2IXrY3R_jwMdtsNkdbRRtE02fdofaEL-ahwn-7Ib_kxi41iv2gUQT6raIUa1Bm5aCWVrgD7dxUBR3SvglOMdApUYazsVfsT31JOoYzGyHABveYNpH-Uru4sbdYON4Xxr__lm7GDusOFjsVi35a5tU2DWQ-XZKVvVSsvERuwjDYCZXSM_6_sM8YbAE59A3cCs5ru-3-NyiZ0Vsw_NJA2jrpof9p007jsU900b7vPluZwp0hI39_3ZrUNFYYG2kxA6X52Q2QEt68feE16fwA4dHg9_Afj2S0OfCQAA) — prefilled NRT rule; review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** Near-zero in a healthy environment — this is a deliberately high-precision, low-noise detector. Residual benign hits, if any, are typically email-security gateways, mailbox providers, or security/AI researchers forwarding messages that contain tag characters; allowlist those specific senders rather than weakening the rule. Any *unexplained* hit is high-signal and warrants raw-message inspection for both split lure keywords and hidden AI-directed instructions.
 
