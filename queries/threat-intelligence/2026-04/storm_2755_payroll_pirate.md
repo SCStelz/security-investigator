@@ -82,6 +82,8 @@ EntraIdSignInEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVUTW_bMAz9K4QvSzAnbYp1xXIYECQdYqAbisbFDk0xqBZra5Elj5LdGln--yjnoynW247zwZBp8ol870nryIgSo3E0eVbWwa1DGkxyNB6UgYXKzSAxcGVzB72JbITJUMK8Nl6ZvB_F0a8aqU3x2TPCyQksvKVycHZxfj6GGXrMPGxx64Ar9rjKeCSRedUgvAdjzeA44sKuyrilYcS0wB3EPE2vIdMqYPTQVZgpoXULzWh4MfzUB-WOtn_noCJVCmrB2xUaIKy0CB9Wd7iXxpNIZJgwMZcNgzrIbIPk4MH64lWLwsi_muQprEHw4kHj0ryBtjS_4alACqk5Oq-s-eFVib0-fAaR296o6L_kBN63tBfCwTISYeRlFBIqsj8DkSkXOy_KKoZJllnW4LYyvK4qrTIR8GNIridSEjoXLw3wc4CNYRoqqOWF8vy-JLI0tRLjoK41aVvhrmjB9YyWyBhukAV2vlsqt7rCBvWsJp5oO-o2vPDCI5uBao0zdBmpKrTDlth5YK8o24BLwb-p6ZFFlvXZ6ehDl_eiotXwGKgkDnHOo6UjvV-pPPxndQ8Ns8wCQtOaW54PjOh-d6oPeWKhkXyqvA4n6Kibvw7T_iTtJluvXyTcbPZA_xd3jxTMZbI2MV-VqT26aPzxNI46rEboua2JQ6Ph6Y6eBbuP2LzMTYlS1eWetynbL7cUfkwJJXfMNwMTzD7mlFJ5whSzwqhg5mh8d89WxcyWJRqJcpIFwjke3WDDTHRkMhvcnyu23PAsZdiS99HMUGKacKBz_uQhH-wzBOe7jtZKtGS1hhW2T5YkFEoyA0OYFpit4LullRTtyT5rIcSiK5OKgtgSK-uUh6wQ4dIINIVpfDtD1k_tGr1b76Lh0HLfwWeHzER-Uaglp62j2-tv4WY_WC3aML1u4hzyfe2pxs395g9NtsZgAQYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 **Tested:** Returns results — legitimate Axios usage found from VS Code (`axios/0.21.4`) and Verifiable Credentials Service (`axios/1.13.2`). Volume is low (3 hits/30d in test tenant). Storm-2755 uses `axios/1.7.9` specifically.
 
 **Tuning:**
@@ -157,6 +159,8 @@ EntraIdSignInEvents
     AxiosReplay, SessionId, RequestId
 | order by SuccessTime desc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1WwW7bRhD9lSlPEiorclKjjQoVIGQX4SGBEMmnKCjW5JDcmNxld5e2CVX_3rcUJdKWg_bQU3WRMJydmffm7aN2gRIlB_Pganb5_j3dGKMNrQzHnEiV0bqOY7Y2rQsKa5ezcjIWTmpFozB5EApp9KFGVGXjYBL8WbNpNvzkUPDNG1o7bcqLtz9fXc3pmh3Hjg5trMzUhVQklWNj6spRqotCP6LaXUO2byrQdKtQapNLS5VwyPfHEj8GWwrl5iNVRj81h1oxV34Wwqjt2cHAKepvVcGOomNXTtYYJFKWFnSjnBFRF7h5wEG7VX_RY86GUTtj66v84WTJozH9RiLTo3f5uM9pqVvqhGmxOMD0zzDbN4_71HODAmjnv6wTZTWhMI41KLyt1GSrCJ9TbrRCZrQKk8SAjwl9ZhBsXZS8TLy1bMIMMyP_9PvXrfpvQc2GgDpl_As4XeY_genSXoWCqlVVdJuc0Bp5-BElfqBvGkK6hyQWUik2r20X2x9M1XfucQ7R3LF7ZIbCn-9sOn0Z-ZEur8pxyxYkzyoBvGUuQGuC4UfDNf6w6GkYHjghfO1cT0V__BQbVgmfpLafuSpE4wucMZkLS9tA-KxtMP7OFp9t7hnfZ6qc9GAmPebvinJyNvzkDHh3eIBksObBymAypi74mm1sZOXHg9UcXCv2Mj34y-jMYMYkyxKeBtcoGqw41di6eGk1A7uA3QgQVxSlMPek09etRqsprImpgj3l3ngqkXHf1bZGVHAmccXQujUhcppiUbkaE_jH9gAT4XtWUwAUBRsozBXel9u2XsgXkeq5ndNu169rv6dt_XZ2-VMHn1s-PJwjQEqNLimRaQq1QxHR6tjnf81karxuVNxE6qNUNd4Ywfzyl9kkaOs-iOKDrg1i76azjo41P7CRrgEXHmRdHnlaommmjX8QKQwhirAFjOeldIY3HOdKepUG8y9foVKONXhSCSdh7OEhHixzju-95WBacxi5p-3INOzisKhuaz7tsIxoNaWlNoYLz8CjdHl_jyhuL5LFi9nfofEUYnnw_p61bGGrUt3pJ_K3BwuBa1SiMXjrHg96vvzWXHPNqfQQ25m_7Lropqm8Hn3DU2aU_C65SJC2C25Xn7xcT6IM9qDZhtYy_g04U_P-6_5vkgFQSG4IAAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`, `Timestamp`.**
 
 **Tested:** Strict `RequestId` join returns 0 results (expected — the 50199 and success often have different RequestIds in AiTM flows). The time-relaxed variant (Query 2b) returns results but requires additional filtering to avoid false positives from legitimate 50199 interrupts (Azure CLI, Authentication Broker).
 
@@ -292,6 +296,8 @@ OfficeActivity
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1VUW_iRhD-KyO_HEiEJKdeK1FdVZTkGtSSQ4GoDxhFi3eALfauu7uGWJT77f0W24Fwp957eQA8nvlm5tuZb3eRFhlHvWgkSmvS9OJ3LrfGShrouXmhxyJlR3Hx_ur6B7rlBWvHdLcRThlNrTFrrzSndCu8oD_EmttRJ_q7YFtO-MUD9fKSxt7Y7OL9Tx8-9GpQewD1wi4Z4UvKq9SXc6HX4XldleBijfCqAr8SnlZKMnEmVOpIzE3hSSrLCX44N055R8ZSA7KwJkMY00YlXmWxTtlT3WTdo6OPJEv0r5LWNI7egsVRh-IooFX_6iKrh41RkpIVo1UYYk34HK1JHWJRYihFF9mcbWUTSWIK7d_YAJ2BSeIU-UFsHM3aP8f682KhEu7DtFG-jPU_tF2xZQIku-D3jL641aZfSCxN63rVPvpUsX8au06NkPTxC9LcvSQrgdg4OvHL2YqABdQv1IqjB95eHE4p8F6VN2Z_bnrKpfD8anRxdJJ7JCxGyrN1tBLuWeiSWmfEf8c7jm7BhechOyeWdc6h2fDEfDKpbHgbCrvuu0cW8uQQMG75yJoEoSCqri543xi9QZaq23vlMJZlXTdmlbWkm1ThGAajvpQW4ZiORDhuVcjNy1Al0LoB1BvnLbK0XJ4q32pcQrYeoKdXs3bnm9HTN9H4zp4d9sG3fn0Xx9N3_4k8q5Hb59inrdxtYAodeNNM-JHog2NuzV9h3CeYod9YhzFg2aEnx3aA39fB6JycENK_yVgT1WkMemHGh7I79QB-noccAwlVCEt_yy6xKg-w0IajMFBiGekdhvBEHwxlOPJLeRiFZu8To71QOqzV1xsb9r_Z2RB_EIz7RwRZ1JkbLVknfC4NXZqsFHK7gy3HYQhbArQSO67FznOy0goL30UzImXrJ8qnJ8pJXytnj3a7VyL3e5qXMFQM7_cNzP-GlIUNeqiTcqCHShcoPer9eNWJlMbsbER6bwoL03X3qu58zFhISBvazliqImsouUHfS6wnXtR3Tn3lwCFT3vKkyQu86QzDxYnJoKGSZf8gobBHgyygAiotyfJG8ZYEVsNyYPDQ1pHZLt0E3Sa1OLtTTq-USj4dbYNuZUIGgObyorEQ4y49GK8WZaAXTIfuFiF3EtQdjvDHWheHChu0wFy4Rn2JVnGGdfXTXW2dlHkYsjA1r54D-UlxKuG2i55GD3jdr66Vp1xHezDu-s4x7l8k433nDGqImUHf30Sr342q8673-zv4s_2_rUp2rkUIAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`.**
+
 **Expected Results:** Very low volume. Legitimate inbox rules mentioning "bank" or "direct deposit" are rare. Any match warrants immediate investigation.
 
 **Tuning:**
@@ -337,6 +343,8 @@ CloudAppEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1V227bMAz9FcJPCeCmF6wbEKADsqbFgqGXNdn2sAwFYzGJVkvyJNmpl-XfR8lOm172vgABbIo8PDwi6XWiUVHST66xtibP9z5RvTJWwEjPzD3clDk5mJZHB4dv4DQ3pRgUxVlF2jvoDESFOiMBH0vtpV50kzT5VZKtJ3TvGXJ_H8beWLV39O74uN8i2ojo0S4oxEDR5N2fob4L73dN_tfgp_opg6n-A6slWQI-Jeel0bdeKup04T3gwnQOl91HHw7LZYbBC05OYJpcyMwaZ-Yezu6zJTIEXOlcapomO1FZCJjURUgCnWlySau9WEmQZpqkDDQmv2uKOVkB0gKu0aJycAI3uIqkh-ixF63kye6U0Hou0d2irkMmIS1lHgQVxknfpAoqNU-tbs1LZaSAbEmsPhumGvj3aM3aEGvKKLku1YxsS_Rf2YeUM8MLcg4XbZ0XpqKJOTe5CNGxcm-Ka2sy9mLg2CwtrKr2kAWvt8gmiBd57SbsXbIOrbDjcvaT6z012qPU7ltogibLByPq5-YGq6mzjbyyrzny-bk1qnkK6SLBEPj0kiKTE_DGecu1dHYIdneyRfNXzMvXnKO9G-t3pVJo5W-KI_TQBgrv6HaGiw7_bwvM7joPydMd7G5LcVbDhBvaeVRFyr2YGR6FoXRFjnUT09quogIj0TJ97NoURtcDISzfUApfHNnBgruQBzXM4ZBcZmURfHlcx0EBwZcegwEdfA7DDG9SQIGF50mcG_t8C_DlPR_UXkg0L_PoTrqS1mgVnVfSL7kJ4Wo-lxkFlpX0dcAYUwilvMfUMCfrJ9LnO3sJXu4l6GypdPuwXr9UZ7PZgv2nhc5tmFid1SN9IXXpySX9twdpIjXvhgrzj6a0bDrsHbR1jKkiy0BchCIhS7Ut8BQ9LYwNB0Oak3Z0VqEL5aaJkt7ShLKllpyN8b7_4OunzCjmKkg0zcL2ZKQCKkPx3FqqJK0AeT4sKZ588Mswqtsd3oPTsFlAzuHpogLWYrvMm7XKcoSRVyjirLebC8aI46BCEMTXTFtq2TL5vm6toYWZWGjcB8-ROJeUC3ZbJwMU4Wwk2OnZKCQbFtINnCP-Fnlb0ubH5i-D1DDp7gYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ---
 
 ## Query 6: Workday Payment Election Changes (Advanced Hunting)
@@ -367,6 +375,8 @@ CloudAppEvents
     ActionType, Descriptor, IPAddress, UserAgent, CountryCode, City
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1UXW_aMBT9K1d5GUgBStWuElInRdCpPLB1Ldsemmoy8U3i1bEz24FGjP--63zQCm1_YLwA9x4f33N87H2gWIHBLPiuzTNnNdyxukDl4EZi4oRWMM-ZytDCIOJbphLkcFspJ1Q2DMLgV4WmXuOLI4bJBB6cNsXo_OrycgY9YdkRYk84gQ1Tz8CSRBMRJC1_rOZSVzwqy5stwen_b9jlaBCEb_uVP5wocDCED8AyPZjmw1cMLZMiYQ3_9TXEvZw4eINptl_XpaeEQRy0ymBVU6uZJQ5CWrpiilH51AhL3VgBff4NgRFZgCWct0zdBqewOGgmJ9dQcVigTYwoyTm4BqetMyR4cM92jQ8L5tjYMZOhG_MjsllfGv2TCGFNrljHijLsdSyELSWrP9HJHmufNx685J2GVzPCNxOEsLyLODdobQhfLZoooxlCmHsGU881J_hcuJqO3lQS-5VERQFYoPPzcGH8l1AODWuPfCdcfgyE092ZH6PRRcFCXJ2fTS_exOidhZRJuWHJsz9FBVYngklAlQmF6K0CncLtPcGEtGOIOCsdZTQ1uoCVSIy2OnVEU1YbKWxOrbyNLzTZHZMSJtG4tXDyb_egPcMZ7Pevlh0OsKmbyqndh0PP939Ykxqk3yqpl2olVOXQBrP3Z2HQKNgyeasrQ6Xp-KyT_YBb2poCMgsK5KIqej_mzGGmjW8si5LEU6MQzuAak1wJ2oV4Hp8oV5jogrRz5K3jVA--EWlat2a5HAGLUuoa0Sun_6Yp9p51Fu6YbZxWnoTJMcxJsR0ZTOk1oIesZRNqo1_AhxkSg-0LMvji9cPF5HIIjK5o9CK0BSsyNRJ0ybv2dOgd8vSuXmAqlOimfdx3VZ8VGt5fpCNyyT8KlJxg-yBi3PeWnEAn1zQ4kMk2shbpaXWmwsPT4Q-B8uvprAUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
 
 **Expected Results:** Volume depends on payroll cycles. Correlate with Query 1 (Axios user-agent) or Query 4/5 (inbox rules) for the same user.
 
@@ -412,6 +422,8 @@ CloudAppEvents
 | order by Timestamp desc
 ```
 
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVVTW_aQBD9K6O9FCSHfKhpJaRURYEoHEiqhLaHEFUb7xhvWe-6u2sTi_LfO2tj4qRpD72WE8zOvJn35oMN0zxDNmRfjV0JXsFUP5hHuCkUOlgUJ0fHb2FSSoE6RriUQuol9Eai5PRbwGWhPVn6LGI_CrTVHB89YR0ewq03Njs4eX96OtxB2hoybSDabNp4mciYe2k0YMalcgt9rkwhRnk-KVF7-v0T1ilaBApEFzy_eZlhrw8fgC9N7zjtP_lQmGrxzs5gwWYytsaZxMPkMU45QcC1VlLjgnWi4hAwr_KQBHoLdoXrg7rsIMSCRQR0i75rqnMSXdQCPnHLMwdncMPXddFj7vmgtqJH26Gw80w5icsurMkWDPgTQmP_mFXrRp9BHDz-ED5GRegzdI4vqSAw9vn7zJQ4NxdGCbQNSFYecNKnav1M4KqBPl34wRWV3YjXVNi47NkG_uGB-HrjvKW29HaRX7gqsN__p1zh26u5Gpe_5cqt-Y6xhzmNhfM8yyPqaGxoOMfS5YpXAWJvu34IzlMRNbnaFNGeWATTTyMhLCkbwWeHdrSknkadKaF5D-M8RhdbmQcrTf2YukFFyM60uxzjer4VCZFIRcMQpr8ZdEiCiO0m9J53vd8u39Mihd0hzNdWx5E6pAKG2QOfIpSSas2aDA4xJM15lYXn3RLERifSZk34AEaC5542uo7Y78wbB3nxoKRL6ane8AFR5wqtn0uvunfjxZHobn2H-XOSLcfN5vd2bbdtpv9U5cQifddxNdUzqQuPjg3fHUVMauJXcnVpCkum48HRTqdbKsxKX5FIGQpZZK2A59zj0tiqVi9B7XBSchfkjFgmvcU5xqmWlI3w7u5ptpG0IRoCRTPzZGfnKcarvS4JXRtyC1RbynSOaudwiB64XgU5GhmI-Q2WEteQFEp1ekex7Y2sEbkQMkBwFdpA8wQrDP0SLihCSYgeUZBa7qq62-ys9VYOWdjWvedUXEhUgtw2bMRFeJsKcnpxB9iWRHUj55D-u7wtcHu__QVkkSMdFwcAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+
 ---
 
 ## Query 8: Social Engineering Email — Direct Deposit Subject (Advanced Hunting)
@@ -442,6 +454,8 @@ EmailEvents
     DeliveryAction, DeliveryLocation, ThreatTypes
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1U227bMAz9FUIvTYCk92FDgA4ImhYtsA5dk-6lLgrFpmOuNuVJclIjy7-Psp02HbYfmJ9kiuQhDw-1VqwLVCM1NTHpHC54QYxoiRdwUWjKIaqOD49OYUIWYw8TLI0jD9Nq_iP898bJUnOMCVxV7CWqrwbqZ4W2nuGLl7wHBzD1xhbD448fPoygg8EdGAwwDvTcVB6SFibpYA6g1LU1eR5xU83FEtm7iH_BKkOLIPHoPBl-8lRgrw-fQS9M7yTrv_k0gW354ghnZxCpa_ZWD41dROrNcdtTpt2T5hp6kXpfTqQGErs0lECcoXT53hA_y3_EIF-k4kxLbTDX_Nx6SSOFFC-5fOi3NYbrwAFxKhzpUOBODsZVkwB0HBuht42pykR7hC5fpJpWS2ua2mdCg_O6KAcwRU7QXlpTjJPEonMDuMOYSpKohpOtuYXrut_GXd8uT7fnG3EOeSZGwrjzn2BOS5nzuKF18Pr_xcS6tcwyi9rP6hKdiMJWOU7QxZbKcB0k96oLcILjtkpYkc_AZwiuG0ikvlXtmP-qkkiBN3B1d5ASBy2CEJCmA6CiROsM66DLJmFsCiGqICd6xaLMTY24L3WSg0azkAnLDmQW4m4cgoAJICddafvSh87R-hn5PGzNbatO-Nf2jGBvve6Y3Wz2IBV0EMufo9lstpn_B4pSG5aD4_qab4grL_MfHX06HChij3ap8ytTWbGd7B92XU9RpEO-lpYLTKgqtnSci9QXxoaLcyG63WG5LMhbnGGcMQmU5Hp4FImhVF8EbpNWlWJX3yVxWu8w1nAvR2uqRQaaQwdDkw5l08Iaa2bMoVdmhrEfXgYJCu5Yh1AvJ-rGsA_nYemB0t3E3a6Cy8zKwfiFjANHCx4SOxDWiOfmBcI2QPtGNJRJZml_gjIf6ip_WHfWsEHSyL1D--p5nVwS5om4rdX97Ve5Hre49yWrjTDtxs6hPMDeVrh53PwGqss6y-gFAAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountUpn`, `ReportId`.**
 
 **Expected Results:** Some legitimate direct deposit inquiries will appear. Look for:
 - Compromised accounts (cross-reference with Query 1 Axios detections)
