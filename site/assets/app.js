@@ -274,11 +274,17 @@ function skillCard(s) {
 }
 
 /* ── Queries ──────────────────────────────────────────────────── */
-const FQ = { q: '', folder: '', dom: '', mitre: '', table: '' };
+const FQ = { q: '', folder: '', dom: '', mitre: '', table: '', sort: 'newest' };
+const QSORTS = {
+  newest: ['Newest first', (a, b) => (b.created || '').localeCompare(a.created || '') || a.title.localeCompare(b.title)],
+  oldest: ['Oldest first', (a, b) => (a.created || '9999').localeCompare(b.created || '9999') || a.title.localeCompare(b.title)],
+  title: ['Title A–Z', (a, b) => a.title.localeCompare(b.title)],
+  count: ['Most queries', (a, b) => b.queryCount - a.queryCount || a.title.localeCompare(b.title)],
+};
 const qIndex = () => { if (!S._qi) S._qi = new Map(S.queries.map((q) => [q.id, [q.title, q.tables.join(' '), q.keywords.join(' '), q.mitre.join(' '), q.domains.join(' '), q.overview, q.queries.map((x) => x.title + ' ' + x.purpose).join(' ')].join(' ').toLowerCase()])); return S._qi; };
 VIEWS.queries = {
   render(main, params) {
-    if (params.mitre || params.table) { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: params.mitre || '', table: params.table || '' }); }
+    if (params.mitre || params.table) { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: params.mitre || '', table: params.table || '', sort: 'newest' }); }
     const list = h('div', { class: 'cards' }); const count = h('div', { class: 'count' });
     const folders = [...new Set(S.queries.map((q) => q.folder))].sort();
     const tableCounts = {}; S.queries.forEach((q) => q.tables.forEach((t) => { tableCounts[t] = (tableCounts[t] || 0) + 1; }));
@@ -287,18 +293,20 @@ VIEWS.queries = {
     const mkChips = (host, label, values, key) => host.replaceChildren(h('span', { class: 'count', style: 'margin:0 4px 0 0' }, label), ...values.map((v) => h('button', { class: 'chip-btn' + (FQ[key] === v ? ' on' : ''), onclick: () => { FQ[key] = FQ[key] === v ? '' : v; refresh(); } }, v)));
     const search = h('input', { type: 'search', placeholder: 'Search queries, tables, techniques, keywords…', 'aria-label': 'Search queries', value: FQ.q, oninput: (e) => { FQ.q = e.target.value; refresh(); } });
     const tsel = h('select', { 'aria-label': 'Filter by table', onchange: (e) => { FQ.table = e.target.value; refresh(); } }, h('option', { value: '' }, 'Any table'), ...tables.map(([t, n]) => h('option', { value: t }, `${t} (${n})`)));
+    const ssel = h('select', { 'aria-label': 'Sort queries', onchange: (e) => { FQ.sort = e.target.value; refresh(); } }, ...Object.entries(QSORTS).map(([k, [label]]) => h('option', { value: k }, label)));
     const mitreChip = h('span');
     function refresh() {
+      ssel.value = FQ.sort;
       mkChips(fChips, 'Folder', folders, 'folder'); mkChips(dChips, 'Domain', S.meta.domains.filter((d) => S.queries.some((q) => q.domains.includes(d))), 'dom'); tsel.value = FQ.table;
       mitreChip.replaceChildren(FQ.mitre ? h('button', { class: 'chip-btn on', onclick: () => { FQ.mitre = ''; refresh(); } }, `MITRE ${FQ.mitre} ✕`) : '');
       const terms = FQ.q.trim().toLowerCase().split(/\s+/).filter(Boolean); const idx = qIndex();
       const rows = S.queries.filter((q) => (!FQ.folder || q.folder === FQ.folder) && (!FQ.dom || q.domains.includes(FQ.dom)) && (!FQ.table || q.tables.includes(FQ.table)) &&
-        (!FQ.mitre || q.mitre.some((m) => m === FQ.mitre || m.startsWith(FQ.mitre + '.'))) && terms.every((t) => idx.get(q.id).includes(t)));
+        (!FQ.mitre || q.mitre.some((m) => m === FQ.mitre || m.startsWith(FQ.mitre + '.'))) && terms.every((t) => idx.get(q.id).includes(t))).sort(QSORTS[FQ.sort][1]);
       count.textContent = `${plural(rows.length, 'file')} · ${plural(rows.reduce((n, q) => n + q.queryCount, 0), 'query')}`;
       list.replaceChildren(...(rows.length ? rows.map(queryCard) : [h('div', { class: 'empty' }, 'No query files match these filters.')]));
     }
     main.append(h('div', { class: 'page-head' }, h('h1', null, 'Query library'), h('p', null, 'Verified KQL grouped by scenario. Each file documents its tables, MITRE techniques and known pitfalls. Open a file to read and copy individual queries.')),
-      h('div', { class: 'toolbar' }, search, tsel, mitreChip, h('button', { class: 'btn', onclick: () => { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: '', table: '' }); search.value = ''; refresh(); } }, 'Reset')), fChips, dChips, count, list);
+      h('div', { class: 'toolbar' }, search, tsel, ssel, mitreChip, h('button', { class: 'btn', onclick: () => { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: '', table: '', sort: 'newest' }); search.value = ''; refresh(); } }, 'Reset')), fChips, dChips, count, list);
     refresh();
   },
   async detail(id) {
@@ -332,7 +340,7 @@ VIEWS.queries = {
 function queryCard(q) {
   return h('div', { class: 'card click', tabindex: 0, role: 'button', onclick: () => { location.hash = `#/queries/${q.id}`; }, onkeydown: (e) => { if (e.key === 'Enter') location.hash = `#/queries/${q.id}`; } },
     h('span', { class: 'layer-tag' }, q.folder), h('h3', null, q.title), h('p', null, q.overview.slice(0, 150) + (q.overview.length > 150 ? '…' : '')),
-    h('div', { class: 'foot' }, h('span', null, plural(q.queryCount, 'query')), q.cdReadyCount ? h('span', { class: 'tag good' }, `${q.cdReadyCount} CD`) : null, q.tables.slice(0, 2).map((t) => h('span', { class: 'tag tbl' }, t)), q.tables.length > 2 ? `+${q.tables.length - 2}` : null));
+    h('div', { class: 'foot' }, q.created ? h('span', null, q.created) : null, h('span', null, plural(q.queryCount, 'query')), q.cdReadyCount ? h('span', { class: 'tag good' }, `${q.cdReadyCount} CD`) : null, q.tables.slice(0, 2).map((t) => h('span', { class: 'tag tbl' }, t)), q.tables.length > 2 ? `+${q.tables.length - 2}` : null));
 }
 
 /* ── MCP ──────────────────────────────────────────────────────── */
