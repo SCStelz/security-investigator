@@ -1,0 +1,84 @@
+{
+  "layers": [
+    {
+      "id": "analyst",
+      "name": "You",
+      "tagline": "Ask in plain English",
+      "detail": "Type a question such as 'Investigate this user for 7 days' or 'Is this IP malicious?'. No query language required.",
+      "items": []
+    },
+    {
+      "id": "copilot",
+      "name": "GitHub Copilot",
+      "tagline": "VS Code agent mode, Copilot app or CLI",
+      "detail": "The agent reads the repository instructions, picks the matching skill from your wording, and calls MCP tools. The Copilot desktop app adds scheduled, unattended runs (for example a daily Threat Pulse).",
+      "items": [
+        {"name": "VS Code agent mode", "detail": "Interactive investigations in chat."},
+        {"name": "GitHub Copilot app", "detail": "Worktree-per-session, scheduled automations, Mission Control canvas."},
+        {"name": "Copilot CLI", "detail": "Terminal-based sessions using the same skills."}
+      ]
+    },
+    {
+      "id": "instructions",
+      "name": "Instructions and guardrails",
+      "tagline": ".github/copilot-instructions.md",
+      "detail": "Global rules every skill inherits. They are what make the agent safe and consistent for security work.",
+      "items": [
+        {"name": "Skill detection", "detail": "Maps trigger keywords to the right SKILL.md before any investigation starts."},
+        {"name": "KQL pre-flight", "detail": "Check the verified query library first, validate schemas, avoid known table pitfalls, sanity-check zero-result queries."},
+        {"name": "Evidence-based analysis", "detail": "Findings must come from tool output; absence is stated explicitly; risk ratings cite evidence."},
+        {"name": "Workspace selection", "detail": "Never guess which Sentinel workspace to query."},
+        {"name": "Remediation policy", "detail": "No executable state-changing commands; admins are routed to audited portal paths."},
+        {"name": "PII-free content", "detail": "Committed docs and queries use placeholders, never real tenant identifiers."}
+      ]
+    },
+    {
+      "id": "skills",
+      "name": "Agent Skills",
+      "tagline": ".github/skills/*/SKILL.md",
+      "detail": "Reusable investigation workflows: a description with trigger phrases, step-by-step instructions, required queries and reporting format. Loaded on demand so context stays small.",
+      "items": []
+    },
+    {
+      "id": "queries",
+      "name": "Verified query library",
+      "tagline": "queries/** + discovery manifest",
+      "detail": "Schema-checked, pitfall-aware KQL with metadata headers (tables, MITRE, domains) and custom-detection readiness blocks. The generated discovery manifest lets skills find the right query by domain or technique.",
+      "items": []
+    },
+    {
+      "id": "mcp",
+      "name": "MCP servers",
+      "tagline": "Model Context Protocol",
+      "detail": "Standard tool interfaces that give the agent controlled access to Microsoft security data and knowledge.",
+      "items": []
+    },
+    {
+      "id": "data",
+      "name": "Data and intel",
+      "tagline": "Your tenant + public knowledge",
+      "detail": "Telemetry stays in your Microsoft security stack; the agent queries it through authenticated MCP calls.",
+      "items": []
+    },
+    {
+      "id": "outputs",
+      "name": "Outputs",
+      "tagline": "What you get back",
+      "detail": "Answers with cited evidence, plus artifacts you can share or act on.",
+      "items": [
+        {"name": "Inline verdicts", "detail": "Color-coded findings with evidence and next steps."},
+        {"name": "Markdown / HTML reports", "detail": "Structured reports saved locally."},
+        {"name": "SVG dashboards, heatmaps, maps", "detail": "Visual summaries rendered from your data."},
+        {"name": "Detections", "detail": "Prefilled Detection Wizard links or deployed custom detections."},
+        {"name": "Portal handoffs", "detail": "Deep links into Defender XDR, Entra and Purview for human-approved action."}
+      ]
+    }
+  ],
+  "flow": [
+    "You ask a question in plain English.",
+    "Copilot reads the instructions and matches your wording to a skill.",
+    "The skill selects verified queries and the right MCP tools.",
+    "MCP servers fetch data from Sentinel, Defender XDR, Entra and enrichment sources.",
+    "Copilot analyzes results under the evidence-based rules and returns a verdict plus next steps."
+  ]
+}

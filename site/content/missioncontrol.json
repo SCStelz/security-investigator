@@ -1,0 +1,150 @@
+{
+  "tagline": "A control plane for investigations: the human launches work, the agent reports back to the same surface.",
+  "intro": "Mission Control is a canvas extension for the GitHub Copilot app. It renders beside the chat as an interactive dashboard of every skill and query in this project, then records what the agent finds so you can chase the next lead with one click. It is a launcher and a visual layer, not a new execution path: every click becomes an ordinary chat prompt, so all the global rules and skill workflows apply unchanged.",
+  "start": {
+    "prompt": "Start Mission Control",
+    "note": "Self-registers from .github/extensions/skills-canvas/. No build step, no install. Requires the GitHub Copilot app (canvas extensions)."
+  },
+  "tabs": [
+    {
+      "id": "skills",
+      "label": "Skills",
+      "icon": "🚀",
+      "headline": "Every skill as a launchable card",
+      "image": "assets/img/mission-control-skills.png",
+      "alt": "Mission Control Skills tab: a Threat Pulse hero card and a grid of skill cards with domain tags, cost chips, scope and output selectors and Run buttons.",
+      "caption": "Skills tab: Threat Pulse is pinned as the recommended starting point; the left rail filters by domain; each card has scope, output and Run controls.",
+      "points": [
+        "Cards are built from the discovery manifest, so a new skill appears automatically after you regenerate it.",
+        "Per-card options: default or fleet-wide scope, and inline or markdown-file output.",
+        "An entity box on cards that take a target (UPN, IP, device, incident number) fills the prompt for you.",
+        "A cost chip per run shows the estimated spend of a launch, so a billable run is never a surprise.",
+        "Favorites, view mode (cards or list) and a recently launched list persist across relaunches.",
+        "The quick-launch bar at the bottom routes any UPN, IP, hash, device or incident number to the right investigation, or sends a free-form question."
+      ]
+    },
+    {
+      "id": "queries",
+      "label": "Queries",
+      "icon": "🔎",
+      "headline": "The query library, one click from context",
+      "image": "assets/img/mission-control-queries.png",
+      "alt": "Mission Control Queries tab in list view: query files with domain tags, creation date and a MITRE technique count, with Cards, List and MITRE view toggles and a sort selector.",
+      "caption": "Queries tab (list view): creation date, domain tags and MITRE technique count per file. Switch between Cards, List and MITRE views and change the sort.",
+      "points": [
+        "Every KQL query file, filtered by the same domain rail as the Skills tab, with a count badge.",
+        "Three views: Cards, a sortable List (created date, domains, MITRE technique count) and a MITRE view.",
+        "Star favorites to keep your go-to hunts at the top.",
+        "Open any file to read the rendered markdown, or hand it to the agent as context for a targeted hunt."
+      ]
+    },
+    {
+      "id": "findings",
+      "label": "Findings",
+      "icon": "📌",
+      "headline": "The agent reports back to the canvas",
+      "image": "assets/img/mission-control-findings.png",
+      "alt": "Mission Control Findings tab: a timeline of findings with severity, summary, evidence chips, linked reports and recommended one-click follow-ups.",
+      "caption": "Findings tab: each result has a summary, evidence chips, linked reports and tailored follow-ups the analyst can launch with one click.",
+      "points": [
+        "When a run finishes, the agent calls the canvas record_finding action with a severity, summary, key metrics, entities and recommended follow-ups.",
+        "Every follow-up carries a skill, an entity, a one-line reason and a prompt built from that finding's own evidence, not a bare skill name.",
+        "Reports written during the run are linked automatically and open in the built-in preview.",
+        "Click a severity pill to filter; dismiss, archive or prune findings when you are done.",
+        "Findings from other sessions running in parallel show up too, through a shared activity ledger."
+      ]
+    },
+    {
+      "id": "costing",
+      "label": "Costing",
+      "icon": "💰",
+      "headline": "Know what investigations cost",
+      "image": "assets/img/mission-control-costing.png",
+      "alt": "Mission Control Costing tab: Today, This week, This month and All-time spend cards, a monthly AI credit usage bar chart with projected months, and a by-skill average cost per run breakdown.",
+      "caption": "Costing tab: period toggle (Daily, Weekly, Monthly), spend KPIs, a usage chart with projected months, and the average cost per run for each skill.",
+      "points": [
+        "AI-credit usage is attributed to each finding and kept in a persistent ledger, so history survives clearing the Findings tab.",
+        "KPI cards for today, this week, this month and all-time, plus the average cost per finding.",
+        "Daily, weekly or monthly usage chart; future months are projected and drawn as dashed bars.",
+        "A by-skill breakdown, switchable between total spend and average per run, shows which skills are expensive.",
+        "Choose the display currency and model; the conversion rate used is shown next to the numbers."
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "icon": "📄",
+      "headline": "Browse and preview what was generated",
+      "image": "assets/img/mission-control-reports.png",
+      "alt": "Mission Control Reports tab: a folder tree of report folders on the left and a rendered markdown report preview with headings, bold text, inline code and a table on the right.",
+      "caption": "Reports tab: browse the reports folder as a tree (or most-recent-first), filter by name or type, and preview the rendered report in place.",
+      "points": [
+        "A browsable view of the reports folder as a folder tree or most-recent-first list, with a name filter, a type filter and a refresh button.",
+        "Markdown, SVG, HTML and code files preview in place, with Raw and Expand buttons. Markdown rendering supports tables, collapsible sections and anchor links.",
+        "Mermaid flowcharts, sequence diagrams, pie charts and bar/line charts in reports are rendered server-side to inline SVG: no CDN, no client script, works offline."
+      ]
+    }
+  ],
+  "loop": {
+    "title": "The hunt loop",
+    "steps": [
+      {"title": "Launch", "detail": "You click a skill card, use quick-launch, or ask in chat. The canvas composes the prompt from the discovery manifest and your options.", "where": "canvas"},
+      {"title": "Inject", "detail": "The prompt is sent into the current chat session. From here it is a normal Copilot run: skill detection, query library, MCP tools, evidence rules.", "where": "chat"},
+      {"title": "Investigate", "detail": "The agent executes the skill workflow and writes any reports. The activity strip shows the run live and tracks tool calls and credits.", "where": "agent"},
+      {"title": "Record", "detail": "The agent calls record_finding with severity, summary, entities and tailored follow-ups. Skill, reports and cost are auto-filled from the run.", "where": "canvas"},
+      {"title": "Follow up", "detail": "You review the finding and click a follow-up (or let Autopilot do it). That launches the next skill with the evidence already in the prompt.", "where": "canvas"},
+      {"title": "Remember", "detail": "Compact distills accumulated findings into proposed additions to your tenant context memory, for human approval. The next investigation reads that memory first.", "where": "memory"}
+    ]
+  },
+  "features": [
+    {
+      "title": "Autopilot",
+      "icon": "🛰️",
+      "detail": "Optional, off by default. Autopilot performs the one manual step in the loop, clicking a recommended follow-up, under hard governors. It uses the same launch path as a click, so runs queue one at a time.",
+      "bullets": [
+        "Defaults: up to 8 runs, 2000 AI credits (about $20), 3 hops deep, only findings at medium severity or above, inline output.",
+        "Absolute ceilings (25 runs, 20000 credits, depth 6) apply on top of whatever you configure.",
+        "A critical finding stops the chain and waits for a human to approve or stop it.",
+        "Scope is the owning session only: one session never spends credits because of another session's findings.",
+        "Every hop is recorded in a trail you can review."
+      ]
+    },
+    {
+      "title": "One run at a time",
+      "icon": "🚦",
+      "detail": "Launches that arrive while a run is active are queued and dispatched when it closes, with cancel buttons. Parallel sessions each have their own queue and share a ledger so you can see all of them."
+    },
+    {
+      "title": "Tenant memory loop",
+      "icon": "🧠",
+      "detail": "Use memory prepends a directive telling the agent to consult your context file for the entities in the task before giving a verdict. Compact proposes ADD / MODIFY / FLAG changes through the context-memory-review skill. It never edits the file itself."
+    },
+    {
+      "title": "Agent-invokable actions",
+      "icon": "🤖",
+      "detail": "The agent can drive the same surface: launch_skill opens and launches a skill (for example after a Threat Pulse recommends a drill-down), and record_finding writes a result back."
+    },
+    {
+      "title": "Customizable prompts",
+      "icon": "⚙️",
+      "detail": "Settings expose the launch, memory and compact prompt templates, currency and model for costing, and autopilot limits. Preferences are stored server-side so they survive the canvas restarting on a new port."
+    }
+  ],
+  "internals": {
+    "title": "How it is built",
+    "points": [
+      "A canvas extension in .github/extensions/skills-canvas/: plain ES modules, no dependencies, no build step.",
+      "The extension runs a small HTTP server bound to 127.0.0.1 on a random port and renders the UI in the canvas panel.",
+      "Launching a skill uses the session API to send the composed prompt into chat, so nothing bypasses the instructions, guardrails or MCP permissions.",
+      "Runtime state (findings, costing ledger, activity, preferences) lives in a gitignored .mission-control/ folder, not in the extension folder, so writing state never disturbs the extension's trust hash.",
+      "Each Copilot session forks its own extension process and writes only its own activity file, so there is no locking; any session's canvas merges the folder to show all sessions.",
+      "Markdown and Mermaid rendering are built in and server-side: no CDN calls and no client-side script in report previews."
+    ]
+  },
+  "safety": [
+    "Canvas bound to localhost only; no external requests for rendering.",
+    "No new permissions: it can only do what the chat session can already do, with the same MCP authentication.",
+    "Findings and costing data stay local and gitignored.",
+    "Autopilot is opt-in, budget-capped, depth-capped and stops at critical findings."
+  ]
+}

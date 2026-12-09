@@ -1,0 +1,144 @@
+{
+  "intro": "Each walkthrough shows what you type, which skills Copilot loads, which MCP tools it calls, and what the answer looks like. All names, IPs and numbers below are synthetic.",
+  "useCases": [
+    {
+      "id": "morning-triage",
+      "title": "Start the day: Threat Pulse",
+      "persona": "SOC analyst, shift start",
+      "summary": "A 15-minute broad scan across incidents, identity, endpoint, email, admin ops and exposure, ending with ranked drill-down recommendations.",
+      "prompt": "Run a threat pulse scan",
+      "skills": ["threat-pulse"],
+      "steps": [
+        {"title": "Pick the workspace", "detail": "Copilot lists Sentinel workspaces and confirms which one to use before any query runs.", "mcp": "sentinel-data-mcp", "tool": "list_sentinel_workspaces"},
+        {"title": "Fan out the domain queries", "detail": "About a dozen verified queries run in parallel: open incidents, risky users, SPN drift, process rarity, phishing delivery, admin changes, exposed critical assets.", "mcp": "sentinel-triage-mcp", "tool": "RunAdvancedHuntingQuery", "skill": "threat-pulse"},
+        {"title": "Score and rank", "detail": "Each finding gets a verdict: Escalate, Investigate, Monitor or Clear, with the evidence that drove it.", "skill": "threat-pulse"},
+        {"title": "Hand off", "detail": "Every finding carries a ready-to-run prompt for the specialized skill that goes deeper.", "skill": "threat-pulse"}
+      ],
+      "sample": {
+        "label": "Sample dashboard excerpt (synthetic)",
+        "rows": [
+          ["🔴 Escalate", "Incident #1042 - password spray followed by successful sign-in", "Next: investigate user alex@contoso.com"],
+          ["🟠 Investigate", "Service principal 'ci-deploy' touched 14 new resources vs 90-day baseline", "Next: scope drift on the SPN"],
+          ["🟡 Monitor", "3 delivered phishing messages, all ZAP-remediated", "Next: email threat posture"],
+          ["✅ Clear", "No internet-facing critical assets with RCE CVEs", "-"]
+        ]
+      },
+      "takeaway": "You never start from a blank query window: the scan tells you where to look first."
+    },
+    {
+      "id": "compromised-user",
+      "title": "Is this user compromised?",
+      "persona": "Identity / IR analyst",
+      "summary": "Sign-in forensics, MFA and device context, anomalies, incidents and Identity Protection signals for one account, with IP reputation enrichment.",
+      "prompt": "Investigate alex@contoso.com for the last 7 days",
+      "skills": ["user-investigation", "authentication-tracing", "ca-policy-investigation"],
+      "steps": [
+        {"title": "Resolve the identity", "detail": "Graph looks up the user object, roles (permanent and PIM-eligible) and registered auth methods.", "mcp": "Graph-mcp-server", "tool": "microsoft_graph_get"},
+        {"title": "Pull sign-in evidence", "detail": "Interactive and non-interactive sign-ins, risk detections and the anomaly table are queried together.", "mcp": "sentinel-data-mcp", "tool": "query_lake", "skill": "user-investigation"},
+        {"title": "Enrich the IPs", "detail": "Unfamiliar IPs are checked for VPN/proxy/Tor, abuse reports and open ports.", "skill": "user-investigation"},
+        {"title": "Trace the session", "detail": "If a foreign IP appears, authentication-tracing follows the SessionId back to the interactive MFA that minted the token.", "skill": "authentication-tracing"},
+        {"title": "Check Conditional Access", "detail": "If the user was blocked then unblocked, ca-policy-investigation correlates policy changes with the failures.", "skill": "ca-policy-investigation"}
+      ],
+      "sample": {
+        "label": "Sample verdict table (synthetic)",
+        "rows": [
+          ["🟢 Auth method", "Phishing-resistant passkey, device-bound"],
+          ["🟠 IP reputation", "203.0.113.42 is a VPN exit node, 14 abuse reports, low confidence"],
+          ["🔴 Unresolved risk", "unfamiliarFeatures detection still atRisk"],
+          ["⚠️ CA gap", "'Require MFA for risky sign-ins' is report-only"]
+        ]
+      },
+      "takeaway": "Every risk rating cites the evidence behind it, and mitigating factors are shown next to the red flags."
+    },
+    {
+      "id": "incident-triage",
+      "title": "Triage a Defender incident",
+      "persona": "Tier 1 / Tier 2 analyst",
+      "summary": "Pull an incident by ID, list its alerts and assets, then recursively investigate the entities that matter.",
+      "prompt": "Investigate incident 1042",
+      "skills": ["incident-investigation", "user-investigation", "computer-investigation", "ioc-investigation"],
+      "steps": [
+        {"title": "Fetch the incident", "detail": "The Defender XDR incident ID (not the Sentinel number) goes to the Triage MCP with alerts included.", "mcp": "sentinel-triage-mcp", "tool": "GetIncidentById", "skill": "incident-investigation"},
+        {"title": "Filter the evidence", "detail": "Entities are classified: users, devices, IPs, files, URLs. Noise is dropped.", "skill": "incident-investigation"},
+        {"title": "Drill into entities", "detail": "Each relevant entity is handed to the matching skill (user, device or IoC investigation).", "skill": "ioc-investigation"},
+        {"title": "Write it up", "detail": "A timeline, verdict and portal links come back as a report you can paste into the ticket.", "skill": "incident-investigation"}
+      ],
+      "sample": {
+        "label": "Sample entity routing (synthetic)",
+        "rows": [
+          ["user", "alex@contoso.com", "user-investigation"],
+          ["device", "wks-0231", "computer-investigation"],
+          ["ip", "198.51.100.10", "ioc-investigation"]
+        ]
+      },
+      "takeaway": "One prompt fans out into the same checks a senior analyst would run, consistently."
+    },
+    {
+      "id": "suspicious-ioc",
+      "title": "Is this IP / domain / hash malicious?",
+      "persona": "Any analyst",
+      "summary": "Combine Defender Threat Intelligence, your own telemetry and third-party enrichment to answer 'are we exposed?'.",
+      "prompt": "Is this IP malicious? 203.0.113.42",
+      "skills": ["ioc-investigation"],
+      "steps": [
+        {"title": "Check reputation", "detail": "Third-party enrichment scores the IP: geolocation, ISP, VPN/Tor, abuse reports, Shodan ports and tags.", "skill": "ioc-investigation"},
+        {"title": "Search your tenant", "detail": "Network, sign-in and alert tables are searched for any contact with the indicator.", "mcp": "sentinel-triage-mcp", "tool": "RunAdvancedHuntingQuery"},
+        {"title": "Assess exposure", "detail": "Affected devices are listed and related CVEs correlated.", "skill": "ioc-investigation"}
+      ],
+      "sample": {
+        "label": "Sample answer (synthetic)",
+        "rows": [
+          ["Reputation", "AbuseIPDB 87/100, hosting provider, no VPN"],
+          ["Your tenant", "2 devices connected in the last 7 days"],
+          ["Verdict", "🔴 Investigate those devices now"]
+        ]
+      },
+      "takeaway": "'Is it bad?' and 'did it touch us?' are answered together."
+    },
+    {
+      "id": "posture-audit",
+      "title": "Audit posture: apps, identities, email, exposure",
+      "persona": "Security engineer / architect",
+      "summary": "Posture skills turn a vague 'how are we doing?' into scored, evidence-backed reports.",
+      "prompt": "Run an app registration posture audit",
+      "skills": ["app-registration-posture", "identity-posture", "email-threat-posture", "exposure-investigation", "ai-agent-posture"],
+      "steps": [
+        {"title": "Inventory the current state", "detail": "Graph and Advanced Hunting enumerate apps, permissions, credentials, accounts, mail flow or CVEs.", "mcp": "Graph-mcp-server", "tool": "microsoft_graph_get"},
+        {"title": "Chain detection", "detail": "KQL checks for abuse chains such as credential add followed by sign-in from a new IP.", "mcp": "sentinel-data-mcp", "tool": "query_lake", "skill": "app-registration-posture"},
+        {"title": "Score and report", "detail": "A risk score per dimension plus prioritized findings, inline or as a markdown report.", "skill": "app-registration-posture"}
+      ],
+      "sample": {
+        "label": "Sample findings (synthetic)",
+        "rows": [
+          ["🔴 High", "3 apps hold Mail.ReadWrite application permission, 1 with an expired owner"],
+          ["🟠 Medium", "11 secrets older than 2 years"],
+          ["🟢 Good", "No cross-tenant service principals with write permissions"]
+        ]
+      },
+      "takeaway": "Posture reviews become repeatable: same questions, comparable scores each time."
+    },
+    {
+      "id": "threat-intel-campaign",
+      "title": "From a threat-intel article to tested hunts",
+      "persona": "Detection engineer / threat hunter",
+      "summary": "Feed an article or RSS entry in; get relevance-gated, schema-validated, tenant-tested hunting queries and optional custom detection rules out.",
+      "prompt": "Write hunts from this threat intelligence article: <URL>",
+      "skills": ["threat-intel-campaign", "kql-query-authoring", "detection-authoring"],
+      "steps": [
+        {"title": "Relevance gate", "detail": "Extract TTPs and decide whether they apply to the products and telemetry you actually have.", "skill": "threat-intel-campaign"},
+        {"title": "Author and validate", "detail": "Queries are checked against real table schemas and community examples before they are run.", "mcp": "kql-search", "tool": "validate_kql_query", "skill": "kql-query-authoring"},
+        {"title": "Test against the tenant", "detail": "Each hunt is executed; zero-result queries are sanity-checked, noisy ones tuned.", "mcp": "sentinel-triage-mcp", "tool": "RunAdvancedHuntingQuery"},
+        {"title": "Publish or deploy", "detail": "Tested hunts land in the query library with metadata; promising ones get a Detection Wizard link or a deployed custom detection.", "skill": "detection-authoring"}
+      ],
+      "sample": {
+        "label": "Sample output (synthetic)",
+        "rows": [
+          ["Article", "Info-stealer campaign abusing signed installers"],
+          ["Hunts written", "9 (6 tested with results, 3 tuned to cut noise)"],
+          ["CD-ready", "4 queries with deployment metadata"]
+        ]
+      },
+      "takeaway": "Threat intel becomes validated detection content instead of a bookmark."
+    }
+  ]
+}
