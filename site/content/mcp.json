@@ -1,0 +1,123 @@
+{
+  "repo": "SCStelz/security-investigator",
+  "branch": "main",
+  "servers": [
+    {
+      "id": "sentinel-data-mcp",
+      "name": "Sentinel Data Lake MCP",
+      "kind": "Microsoft-hosted (remote)",
+      "layer": "data",
+      "summary": "KQL against the Sentinel data lake and Log Analytics workspace (90+ days), table discovery, plus the Exposure Graph tools for blast-radius and attack-path questions.",
+      "auth": "Browser-based Entra ID sign-in",
+      "permissions": "Log Analytics Reader (minimum), Sentinel Reader (recommended)",
+      "docs": "https://learn.microsoft.com/en-us/copilot/security/developer/mcp-get-started",
+      "tools": ["query_lake", "search_tables", "list_sentinel_workspaces", "find_blastradius", "find_exposure_perimeter", "find_walkable_paths", "find_connected_nodes", "find_nodes", "get_graph_context", "analyze_user_entity", "analyze_url_entity", "analyze_application_entity"],
+      "signals": ["query_lake", "sentinel-data", "find_blastradius", "find_walkable_paths", "analyze_user_entity"],
+      "sources": ["sentinel", "xdr"]
+    },
+    {
+      "id": "sentinel-triage-mcp",
+      "name": "Sentinel Triage MCP",
+      "kind": "Microsoft-hosted (remote)",
+      "layer": "data",
+      "summary": "Defender XDR Advanced Hunting (30 days, free for Analytics-tier tables), incidents, alerts, device and file entity lookups, vulnerabilities and remediation.",
+      "auth": "Browser-based Entra ID sign-in",
+      "permissions": "Security Reader in Defender",
+      "docs": "https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-triage-tool",
+      "tools": ["RunAdvancedHuntingQuery", "GetIncidentById", "ListIncidents", "ListAlerts", "GetAlertById", "GetDefenderMachine", "GetDefenderFileInfo", "GetDefenderIpStatistics", "ListUserRelatedAlerts", "ListDefenderMachinesByVulnerability"],
+      "signals": ["RunAdvancedHuntingQuery", "GetIncidentById", "ListIncidents", "GetDefenderMachine", "sentinel-triage"],
+      "sources": ["xdr", "sentinel"]
+    },
+    {
+      "id": "Graph-mcp-server",
+      "name": "Microsoft Graph MCP",
+      "kind": "Microsoft-hosted (remote)",
+      "layer": "data",
+      "summary": "Current-state Entra ID data: users, roles and PIM, devices, app registrations, risk detections. Complements log-based KQL with point-in-time truth.",
+      "auth": "Browser-based Entra ID sign-in",
+      "permissions": "User.Read.All, Device.Read.All, IdentityRiskEvent.Read.All (and others per skill)",
+      "docs": "https://learn.microsoft.com/en-us/graph/mcp-server/get-started",
+      "tools": ["microsoft_graph_suggest_queries", "microsoft_graph_get", "microsoft_graph_list_properties"],
+      "signals": ["microsoft_graph_get", "microsoft_graph_suggest_queries", "microsoft_graph_list_properties", "Graph MCP"],
+      "sources": ["entra"]
+    },
+    {
+      "id": "kql-search",
+      "name": "KQL Search MCP",
+      "kind": "Local (npx, stdio)",
+      "layer": "knowledge",
+      "summary": "Schema intelligence for 331+ tables, community KQL discovery on GitHub, query validation and ASIM schema support. Used to avoid column-name hallucinations.",
+      "auth": "GitHub PAT (public_repo scope)",
+      "permissions": "Read-only public GitHub search",
+      "docs": "https://www.npmjs.com/package/kql-search-mcp",
+      "tools": ["search_tables", "get_table_schema", "validate_kql_query", "search_github_examples_fallback", "find_column", "generate_kql_query"],
+      "signals": ["validate_kql_query", "get_table_schema", "kql-search", "search_github_examples_fallback"],
+      "sources": ["docs"]
+    },
+    {
+      "id": "microsoft-learn",
+      "name": "Microsoft Learn MCP",
+      "kind": "Microsoft-hosted (remote)",
+      "layer": "knowledge",
+      "summary": "Official Microsoft documentation search, page fetch and code samples. Grounds explanations of error codes, attack techniques and product behaviour in citations.",
+      "auth": "None",
+      "permissions": "Public documentation",
+      "docs": "https://github.com/MicrosoftDocs/mcp",
+      "tools": ["microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search"],
+      "signals": ["microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search", "Microsoft Learn"],
+      "sources": ["docs"]
+    },
+    {
+      "id": "azure-mcp-server",
+      "name": "Azure MCP Server",
+      "kind": "Local or Microsoft-provided",
+      "layer": "data",
+      "summary": "Azure Resource Manager and Azure Monitor access: workspace log queries, activity logs, resource listing. Fast ad-hoc path for control-plane questions.",
+      "auth": "Azure CLI / DefaultAzureCredential (tenant and subscription passed explicitly)",
+      "permissions": "Reader on the target subscription/workspace",
+      "docs": "https://learn.microsoft.com/en-us/azure/developer/azure-mcp-server/overview",
+      "tools": ["monitor_workspace_log_query", "monitor_activitylog_list", "group_list", "subscription_list"],
+      "signals": ["azure-mcp-server", "mcp_azure-mcp-ser", "workspace_log_query", "Azure MCP"],
+      "sources": ["azure"]
+    },
+    {
+      "id": "perception-mcp",
+      "name": "Perception MCP (optional)",
+      "kind": "Microsoft-hosted (remote, preview)",
+      "layer": "agentic",
+      "summary": "Microsoft Perception agentic security in the Defender portal: incident investigation, alert triage, threat-intel analysis and detection proposals. Read-only playbooks only; every session is confirmed first.",
+      "auth": "Browser-based Entra ID sign-in",
+      "permissions": "Perception enabled in tenant, Security Reader or higher",
+      "docs": "https://learn.microsoft.com/en-us/security/agentic-security/agentic-security-mcp",
+      "tools": ["list_playbooks", "start_session", "get_session", "read_output", "list_outputs"],
+      "signals": ["perception-mcp", "start_session", "Perception MCP"],
+      "sources": ["xdr"]
+    },
+    {
+      "id": "mcp-apps",
+      "name": "Custom MCP Apps",
+      "kind": "Local (Node, stdio) in mcp-apps/",
+      "layer": "visual",
+      "summary": "Inline visualizations rendered in chat: interactive attack geomap and activity heatmap with threat-intel drill-down, plus a Sentinel incident-comment writer (Logic App webhook).",
+      "auth": "None (incident-comment needs a webhook URL)",
+      "permissions": "Local only",
+      "docs": "https://github.com/SCStelz/security-investigator/tree/main/mcp-apps",
+      "tools": ["show-signin-heatmap", "show-attack-map", "add-incident-comment"],
+      "signals": ["sentinel-heat", "sentinel-geomap", "show-signin-heatmap", "mcp-apps"],
+      "sources": []
+    }
+  ],
+  "dataSources": [
+    {"id": "sentinel", "name": "Microsoft Sentinel / Log Analytics", "detail": "SigninLogs, AuditLogs, SecurityAlert, SecurityIncident, OfficeActivity, custom _CL tables"},
+    {"id": "xdr", "name": "Microsoft Defender XDR", "detail": "Device*, Email*, Cloud*, Identity*, Alert* tables, Exposure Graph"},
+    {"id": "entra", "name": "Microsoft Entra ID (Graph)", "detail": "Users, roles, PIM, apps, devices, risk detections"},
+    {"id": "azure", "name": "Azure Resource Manager", "detail": "Activity logs, resources, RBAC"},
+    {"id": "docs", "name": "Docs and community KQL", "detail": "Microsoft Learn, Azure-Sentinel and Defender hunting-query repos"}
+  ],
+  "enrichment": [
+    {"id": "ipinfo", "name": "ipinfo.io", "detail": "Geolocation, ISP/ASN, hosting"},
+    {"id": "abuseipdb", "name": "AbuseIPDB", "detail": "Abuse confidence score and community reports"},
+    {"id": "vpnapi", "name": "vpnapi.io", "detail": "VPN / proxy / Tor detection"},
+    {"id": "shodan", "name": "Shodan", "detail": "Open ports, banners, CVEs, tags"}
+  ]
+}

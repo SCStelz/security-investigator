@@ -30,6 +30,9 @@ reports/**
 !reports/**/*example*
 archive/
 
+# Generated GitHub Pages explorer data (rebuilt by scripts/build_site_data.py)
+site/data/
+
 # Authoring (blog drafts and style guides)
 authoring/
 

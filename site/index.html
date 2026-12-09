@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security Investigator with GitHub Copilot - Explorer</title>
+  <meta name="description" content="Explore the architecture, agent skills, MCP servers, KQL query library and use cases behind security investigations with GitHub Copilot.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Security Investigator with GitHub Copilot - Explorer">
+  <meta property="og:description" content="Explore the architecture, agent skills, MCP servers, KQL query library and use cases behind security investigations with GitHub Copilot.">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (!t) t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Home">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2 3 6v6c0 5 3.8 9.4 9 10 5.2-.6 9-5 9-10V6l-9-4Zm0 2.2 7 3.1V12c0 4-3 7.5-7 8-4-.5-7-4-7-8V7.3l7-3.1Zm-1 4.3v5.2l-2.2-2.2-1.4 1.4L11 16.5l4.6-4.6-1.4-1.4L13 11.7V8.5h-2Z"/></svg>
+      <span>Security Investigator</span>
+    </a>
+    <nav id="nav" aria-label="Sections"></nav>
+    <div class="top-actions">
+      <button id="searchBtn" class="btn ghost" title="Search (press /)" aria-label="Search">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z"/></svg>
+        <span class="hide-sm">Search</span> <kbd class="hide-sm">/</kbd>
+      </button>
+      <button id="themeBtn" class="btn ghost" aria-label="Toggle theme" title="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1"><p class="loading">Loading…</p></main>
+
+  <footer class="footer">
+    <div id="footMeta"></div>
+    <p>Community project, not an official Microsoft product. MITRE ATT&amp;CK&reg; is a registered trademark of The MITRE Corporation.</p>
+  </footer>
+
+  <div id="drawerMask" class="mask" hidden></div>
+  <aside id="drawer" class="drawer" hidden role="dialog" aria-modal="true" aria-label="Details"></aside>
+  <div id="searchModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Search">
+    <div class="modal-box">
+      <input id="searchInput" type="search" placeholder="Search skills, queries, tables, techniques…" autocomplete="off" aria-label="Search">
+      <div id="searchResults" class="results"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+name: Pages (Explorer site)
+
+# Builds the static explorer in site/ and, only when the repo variable PAGES_ENABLED is 'true',
+# deploys it to GitHub Pages. Pull requests build and upload an artifact only (no deploy).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "queries/**"
+      - ".github/skills/**"
+      - ".github/copilot-instructions.md"
+      - "scripts/build_site_data.py"
+      - "scripts/check_site.py"
+      - "scripts/fetch_attack_lite.py"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "site/**"
+      - "queries/**"
+      - ".github/skills/**"
+      - ".github/copilot-instructions.md"
+      - "scripts/build_site_data.py"
+      - "scripts/check_site.py"
+      - "scripts/fetch_attack_lite.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pyyaml==6.0.3
+
+      - name: Generate site data
+        run: python scripts/build_site_data.py
+
+      - name: Validate (links, cross-references, sensitive-content scan)
+        run: python scripts/check_site.py
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
