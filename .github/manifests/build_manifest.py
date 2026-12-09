@@ -97,7 +97,7 @@ def parse_query_file(path: Path) -> dict | None:
         if match:
             raw = match.group(1).strip()
             # Split comma-separated values into a list
-            values = [v.strip() for v in raw.split(",") if v.strip()]
+            values = [v.strip().strip("`").strip() for v in raw.split(",") if v.strip()]
             result[yaml_key] = values
 
     return result

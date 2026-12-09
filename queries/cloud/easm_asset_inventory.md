@@ -2,7 +2,7 @@
 
 **Created:** 2026-05-27  
 **Platform:** Microsoft Sentinel (Log Analytics — custom `_CL` tables ingested by the Defender EASM → Log Analytics data connection)  
-**Tables:** `EasmAsset_CL`, `EasmAssetBanner_CL`, `EasmAssetWebComponent_CL`, `EasmContactAsset_CL`, `EasmDomainAsset_CL`, `EasmHostAsset_CL`, `EasmIpAddressAsset_CL`, `EasmPageAsset_CL`, `EasmRisk_CL`, `EasmSslCertAsset_CL`  
+**Tables:** EasmAsset_CL, EasmAssetBanner_CL, EasmAssetWebComponent_CL, EasmContactAsset_CL, EasmDomainAsset_CL, EasmHostAsset_CL, EasmIpAddressAsset_CL, EasmPageAsset_CL, EasmRisk_CL, EasmSslCertAsset_CL  
 **Keywords:** EASM, external attack surface, attack surface management, asset inventory, web components, CVE exposure, SSL certificate, WHOIS, domain, port exposure, banner, security policy, CSP, HSTS, perimeter, internet-facing  
 **MITRE:** T1595 (Active Scanning), T1592 (Gather Victim Host Information), T1590 (Gather Victim Network Information), T1589 (Gather Victim Identity Information)  
 **Domains:** exposure, cloud  

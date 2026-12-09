@@ -89,7 +89,7 @@ def slugify(text: str) -> str:
 
 
 def split_csv(raw: str) -> list[str]:
-    return [v.strip() for v in raw.split(",") if v.strip()]
+    return [v.strip().strip("`").strip() for v in raw.split(",") if v.strip()]
 
 
 def write_json(path: Path, data) -> None:
