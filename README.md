@@ -2,6 +2,8 @@
 
 **Comprehensive, automated security investigations powered by Microsoft Sentinel, Defender XDR, Graph API, and threat intelligence — with 33 specialized Agent Skills**
 
+> 🌐 **Explore it interactively:** [scstelz.github.io/security-investigator](https://scstelz.github.io/security-investigator/) — browse the architecture, skills, KQL query library, MCP servers, MITRE coverage, Mission Control and guided use cases, plus a Copilot-guided setup prompt.
+
 > 🎛️ **Walkthrough using GitHub Copilot (15 min):** See the new Mission Control canvas app in action — [Watch on LinkedIn](https://lnkd.in/p/gm4yB-9Y). A guided tour of the launchable skills dashboard: filter investigation skills by domain, search, and one-click launch skills or route an entity to the right investigation.
 
 > 📺 **Walkthrough using VS Code:** See this project in action — [Watch on YouTube](https://youtu.be/3UFqWA4cmoE?t=1470) (starts at the Security Investigator demo). Covers the end-to-end workflow: natural language investigations, MCP server integration, KQL query execution, threat intelligence enrichment, and automated report generation.
