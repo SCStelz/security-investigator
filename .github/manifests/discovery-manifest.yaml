@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-09T16:44:32Z'
+generated: '2026-12-09T18:48:58Z'
 valid_domains:
 - admin
 - cloud
@@ -1308,6 +1308,26 @@ queries:
   - T1105
   - T1021.006
   - T1547.001
+- title: LiteLLM 1.107.0 Supply Chain Compromise (PRIVCOLLECT) — Threat Hunts
+  path: queries/threat-intelligence/2026-10/litellm_1_107_0_privcollect_supply_chain.md
+  domains:
+  - endpoint
+  - cloud
+  mitre:
+  - T1195.002
+  - T1195.001
+  - T1546.018
+  - T1059.006
+  - T1552.005
+  - T1552.001
+  - T1213.006
+  - T1560
+  - T1020
+  - T1074.001
+  - T1082
+  - T1016
+  - T1102.001
+  - T1105
 - title: ARTEX — AI-Agent-Driven Offensive Framework — Threat Hunts
   path: queries/threat-intelligence/2026-12/artex_ai_agent_pentest_framework.md
   domains:
@@ -1354,6 +1374,23 @@ queries:
   - T1649
   - T1567.004
   - T1041
+- title: Onyx Sleet (APT45 / Andariel) — Intrusion Tradecraft and Indicator Hunts
+  path: queries/threat-intelligence/2026-12/onyx_sleet_apt45_intrusion_tradecraft.md
+  domains:
+  - endpoint
+  mitre:
+  - T1190
+  - T1059.001
+  - T1059.003
+  - T1547.001
+  - T1562.001
+  - T1553.002
+  - T1560.001
+  - T1486
+  - T1105
+  - T1090
+  - T1041
+  - T1204.002
 - title: Persistence by Design — Teams Lure, Renamed AutoHotkey, Edge Extension and Python Native Messaging Backdoor — Threat
     Hunts
   path: queries/threat-intelligence/2026-12/persistence_by_design_teams_autohotkey_edge_native_messaging.md
@@ -1376,3 +1413,22 @@ queries:
   - T1564.006
   - T1090.001
   - T1102
+- title: Storm-2838 — ClickFix, ModeloRAT and Ransomware Affiliate Tradecraft Hunts
+  path: queries/threat-intelligence/2026-12/storm_2838_clickfix_modelorat_ransomware_affiliate.md
+  domains:
+  - endpoint
+  mitre:
+  - T1059.001
+  - T1059.003
+  - T1059.006
+  - T1027.010
+  - T1204.004
+  - T1547.001
+  - T1053.005
+  - T1105
+  - T1219.002
+  - T1003.003
+  - T1005
+  - T1074
+  - T1567.002
+  - T1486
