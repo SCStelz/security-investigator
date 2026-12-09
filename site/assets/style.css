@@ -117,7 +117,8 @@ pre.code { background: var(--bg2); border: 1px solid var(--line); border-radius:
 [data-theme="light"] .tk-s { color: #0a7a2f; } [data-theme="light"] .tk-k { color: #0550ae; } [data-theme="light"] .tk-n { color: #953800; } [data-theme="light"] .tk-p { color: #cf222e; }
 
 /* architecture */
-.arch { display: grid; grid-template-columns: 1fr 1.1fr; gap: 24px; align-items: start; }
+.arch { display: grid; grid-template-columns: 1fr 1.1fr; gap: 24px; align-items: stretch; }
+.arch-side { min-width: 0; }
 .stack { display: flex; flex-direction: column; align-items: stretch; }
 .layer { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; cursor: pointer; transition: all .2s; position: relative; }
 .layer:hover { border-color: var(--accent); }
@@ -127,7 +128,7 @@ pre.code { background: var(--bg2); border: 1px solid var(--line); border-radius:
 .layer b { display: block; } .layer small { color: var(--muted); }
 .layer .n { position: absolute; right: 12px; top: 12px; }
 .arrow { text-align: center; color: var(--muted); line-height: 1; height: 20px; font-size: 1.1rem; }
-.panel { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; position: sticky; top: 70px; }
+.panel { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow-y: auto; }
 .panel .items { display: grid; gap: 10px; margin-top: 12px; }
 .panel .item { border-left: 3px solid var(--accent); padding-left: 10px; }
 .panel .item b { display: block; font-size: .92rem; }
@@ -235,7 +236,7 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
 @media (max-width: 900px) {
   .hero, .arch, .uc { grid-template-columns: 1fr; }
   .uc-list { position: static; flex-direction: row; overflow-x: auto; }
-  .panel { position: static; }
+  .panel { position: static; max-height: none; }
   .hero h1 { font-size: 2rem; }
   .hide-sm { display: none; }
   .toolbar { top: 50px; }

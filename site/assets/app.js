@@ -215,9 +215,10 @@ VIEWS.architecture = {
     }
     main.append(
       h('div', { class: 'page-head' }, h('h1', null, 'Architecture'), h('p', null, 'Click any layer to see what it does and what it contains, or follow a single request end to end.')),
-      h('div', { class: 'arch' }, h('div', null, stack),
-        h('div', null, panel, h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', null, 'Follow a request'), h('ol', { class: 'flowlist' }, flowEls),
-          h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn primary', id: 'playFlow', onclick: play }, '▶ Play'))))));
+      h('div', { class: 'arch' }, h('div', null, stack,
+          h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', null, 'Follow a request'), h('ol', { class: 'flowlist' }, flowEls),
+            h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn primary', id: 'playFlow', onclick: play }, '▶ Play')))),
+        h('div', { class: 'arch-side' }, panel)));
     select('copilot');
   },
 };
