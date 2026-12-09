@@ -124,7 +124,7 @@ function playExample(box, i) {
   clearTimers(); exIdx = i; const ex = EXAMPLES[i]; box.replaceChildren();
   const add = (cls, tag, text, delay) => later(() => box.append(h('div', { class: `bubble ${cls}` }, h('span', { class: 'tag' }, tag), text)), delay);
   add('you', 'You', ex.prompt, 100);
-  ex.steps.forEach((s, n) => add('sys', 'Copilot works', s, 700 + n * 650));
+  ex.steps.forEach((s, n) => add('sys', 'GitHub Copilot works', s, 700 + n * 650));
   add('sys', 'Answer', ex.answer, 700 + ex.steps.length * 650);
 }
 const VIEWS = {};
@@ -149,11 +149,11 @@ VIEWS[''] = {
       h('div', { class: 'stats' }, stats.map(([k, label, href]) => h('a', { class: 'stat card', href }, h('b', { 'data-n': c[k] }, '0'), h('span', null, label)))),
       h('div', { class: 'section' }, h('h2', null, 'Explore'),
         h('div', { class: 'cards' }, [
-          ['Architecture', 'How a question flows from you to Copilot, skills, MCP servers and data, and back.', '#/architecture'],
+          ['Architecture', 'How a question flows from you to GitHub Copilot, skills, MCP servers and data, and back.', '#/architecture'],
           ['Skills explorer', 'Filter investigation, posture, visualization and tooling skills. Copy ready-made prompts.', '#/skills'],
           ['Query library', 'Browse verified, pitfall-aware KQL with tables, MITRE mapping and detection readiness.', '#/queries'],
           ['MCP & integrations', 'Which servers provide data and knowledge, what they can do and which skills use them.', '#/mcp'],
-          ['Mission Control', 'The Copilot app canvas that launches skills, collects findings and tracks cost.', '#/mission-control'],
+          ['Mission Control', 'The GitHub Copilot app canvas that launches skills, collects findings and tracks cost.', '#/mission-control'],
           ['MITRE coverage', 'A heatmap of ATT&CK techniques covered by the query library.', '#/mitre'],
           ['Use cases', 'Guided walkthroughs: triage, compromised user, IoC, posture, threat-intel campaigns.', '#/usecases'],
         ].map(([t, d, href]) => h('a', { class: 'card', href }, h('h3', null, t), h('p', null, d))))),
@@ -244,7 +244,7 @@ VIEWS.skills = {
       count.textContent = `${plural(rows.length, 'skill')} shown`;
       list.replaceChildren(...(rows.length ? rows.map(skillCard) : [h('div', { class: 'empty' }, 'No skills match these filters.')]));
     }
-    main.append(h('div', { class: 'page-head' }, h('h1', null, 'Skills explorer'), h('p', null, 'Each skill is a reusable investigation workflow. Copilot picks one from your wording, or you can ask for it by name.')),
+    main.append(h('div', { class: 'page-head' }, h('h1', null, 'Skills explorer'), h('p', null, 'Each skill is a reusable investigation workflow. GitHub Copilot picks one from your wording, or you can ask for it by name.')),
       h('div', { class: 'toolbar' }, search, sel, h('button', { class: 'btn', onclick: () => { Object.assign(FS, { q: '', cat: '', dom: '', mcp: '' }); search.value = ''; refresh(); } }, 'Reset')),
       catChips, domChips, count, list);
     refresh();
@@ -342,7 +342,7 @@ VIEWS.mcp = {
       h('dl', { class: 'kv' }, h('dt', null, 'Auth'), h('dd', null, s.auth), h('dt', null, 'Permissions'), h('dd', null, s.permissions), h('dt', null, 'Docs'), h('dd', null, h('a', { href: s.docs, target: '_blank', rel: 'noopener' }, 'Documentation'))),
       h('div', { class: 'tools' }, s.tools.map((t) => h('span', { class: 'pill tool' }, t))),
       h('div', { class: 'foot' }, h('a', { href: `#/skills?mcp=${s.id}` }, `Used by ${plural(s.usedBy.length, 'skill')} →`)));
-    main.append(h('div', { class: 'page-head' }, h('h1', null, 'MCP servers & integrations'), h('p', null, 'The Model Context Protocol gives Copilot controlled, authenticated access to data and knowledge. Skills declare which tools they need; nothing here changes tenant state.')),
+    main.append(h('div', { class: 'page-head' }, h('h1', null, 'MCP servers & integrations'), h('p', null, 'The Model Context     protocol gives GitHub Copilot controlled, authenticated access to data and knowledge. Skills declare which tools they need; nothing here changes tenant state.')),
       h('div', { class: 'mcp-grid' }, S.mcp.servers.map(card)),
       h('div', { class: 'section' }, h('h2', null, 'Data sources behind the servers'), h('div', { class: 'cards' }, S.mcp.dataSources.map((d) => h('div', { class: 'card' }, h('h3', null, d.name), h('p', null, d.detail))))),
       h('div', { class: 'section' }, h('h2', null, 'IP enrichment (enrich_ips.py)'), h('p', { class: 'count' }, `Local Python utility; API keys stay in a gitignored .env. Referenced by ${plural(S.mcp.enrichmentUsedBy.length, 'skill')}.`),
