@@ -113,6 +113,8 @@ DeviceInfo
 | order by InternetFacingLastSeen desc
 ```
 
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1W0W7bNhT9lQthD9agOGnghyFAChhJ2hpYgqAx9lIXBU1dSewkUiMpJ5rnf9-hLNlI6zTpurfN8INl3Xsu77mHh1xHWlQcnUXXl1c0056tZn_0Rkilc7rklZLsaLT9MdOZiaMk-qNh2875wSPt-JiQeSSNzpStOCU1YGRbjHTAEI0vjFVeeLVicqaxkuOF3kMv9F90X7BlYOTsvDL6k1cVj2J6TSI3o9NJEe-DZm5Ybr_a83PytuEQ4ZqqElb9ySRs_qkSD6M5gJwXVZ3QzzEt2763WRrC0QrrlB7jvWfhjKbz8NYK6T_jabSIfhofCltECU3TVIVFi_KN4jJ1Cfm2ZpONnLcIjONkoQmfx_m_GinKW2P9s5V2kd8sBv6fqHQnhdac3jbLUskXVdyGDnn_UuVZ_X11Z_UPkvuCgn3cPy80t0K7GgzdWuONNOWzJb_K-IEuhfN3zM9rdQj8ZqlUeA7bLu72Wm3NZ5a-3y438Irk4D5JDjOfPKX2l-gkeU7ALxtF8gRdcDLblHzJTlpVBy7gZ9NHLvWlmclSOKcyJUUIp8yaiq6VtMaZLHCUwUbYUmYsXem0NsgfB3-krBS523mhcF8hL4WDeQIzeJHFVMihW9jmHh6jWHIA8RhIyLEsZCGWJVNo18UkYGJm6diuOiNemgZ_wJp1SDABDdpogK20NFWAgFoytLPtpO6Ipdmti8c0L5i8yAm2bY74oVY2LDzD4mjyCxWwb0cmI20ImGqlfEuL5vTk1YRgs1gSZCRIuS6_Al2Ye9mCQBYYYYDHO3w9yuQ2LPQI5u2L_mDoKBw4Aie1cQ08PzToULtMackkC5a_c_iJaKarPuqtFXVB3tSmNHlL4bRS7MYYN9Zl_Vz5Mhx4s4MHFa3Xe6lvNj3bKLJSAu8OSX-zGaD_l9J_RkqZZTxp2c70tdKNZxedvZpMTpKoK7US5bvQV3R2Ohmf9PK44xXyfQtt4KakmmrQzQUsNze27VQJVxblVGK4Du8r5S3PWRZaoR7wPnyEbTE4r4JA0ul2HMj8DdhZO8h439oX8hjTe0Tw_ZYJtBwG3rFR9345povABt3cvT3GpY7vQTcFp3RjOOkq3MxyLLjj--CVqR_e_hSn0SDFst3tqJhWDvmdsi52wqLRTnW9oOJAN2sP4rArlFZ9wx_W_b9znFvhAgsFK8274Fm6Pdiis3X0zjh_s73n7nd3tMGw3NQ5xkU23Bw3Hzd_A7yxdfgPCwAA) — prefilled every 24 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `DeviceId`, `ReportId`, `Timestamp`.**
+
 **Key fields:**
 - `IsInternetFacing`: Boolean on DeviceInfo — set by MDE when device is confirmed reachable from the internet
 - `InternetFacingReason`: `PublicScan` (Microsoft's external scanner detected the device) or `InboundConnection` (device received external incoming communication)
@@ -267,6 +269,8 @@ DeviceNetworkEvents
 | order by InboundConnections desc
 ```
 
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VTW_bOBD9KwOdbEB24qwPuwGygJGsWwONm421vVRFQVMjaWqJ1JKUHdXr_75DfdgBsofeu4YvIt88zrx5HB4DJUoMboOV2upaJXCvlULpSCsLCymxcphAXN9cz-bwgHuSCM9C7UhlQRj8XaNpInxxTHB11e9bMCiR9gwB6lnlK9bU6BJcjrzp0Ch0seoC1-gO2uz-2KNyNlb_wCFH42EZWh_61VGJozH8DiLTo5t5Pr6AFi151FQId3cQD-VcqhlqiYNL0DOW2uHqqQ0jBaM4eKq3Bck4CJljqWsT6Q29PIqq4izioD3Q1mUpDH1HiBXw781RFu644Fq50TjsIH8pYqk2zCf5OL-fdIAhgwEYCZOhe9LGeVApdvjVoht90FIUfjWEm-sB-0CsipJndE95xg64JRnrNojKM5IaRayidaKsBsAHcdkXL6_2u-1t0zd27Z0SBqYu8AGtNFT5arn1m1wfLGtKMoek94BgfX_AB0qrSWVoLxwCKxOCYXOx4_jQvS7qEkFwmG2VYwAktEdjyTVTiHKywP-I0MAvMPq4tWj2mIwhEU4MniUHieZ81h8jf3pKpjwbD_Cl0rY2OB2aCM6INCV5Se55eT_7bfarT47jZFEnTLb4zkEslhIZluxWqAqhMIRPT-urvNkaSibfNBuqZwvbIjR73kCBGbGPfb0dy1bI3VYr7Iu0U7g32tqJwZQ9qrjsA7kc_vRXDWYw6nqxUqmeruyqr2QpJMs8BqdZIW-LrCabQ4aqJoVvC-7q4y9uBqvdZUIqNWwFU0vnP_vkp9xyUaBxEbmimxQd2aQl4-iu5XA8XmxyOoEYhsfx-PaG8P5_WGI46X93_VTuSg3ydFSyWalHUrVDG9zO5vPrMGiZ96J4z8nz4s18et1bZIPcKW4U-6PEhOpy8M49155p07RGZS1E4Se_9d4qyRmMUObtNGa-z194mqHUJaucYLLoXXgbPLMKeID15t0VtxQPoijAjz22lTb8drEvOidO4ROnkTa8JtzZh94pZ5v6GpQnZpIG-jvDbchR7oDS9iXsb5DNdV2wOxFkbZ0u0UzSVnqvkidxzQOm5Mtq8_x87Ff9A8ZpPwqZc0PO4FWyJCwSRh6D99q6dffUv5rmJ9bYLiy_McEttwZPX07_AhRIEK0SCAAA) — prefilled every 24 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+
 ---
 
 ## Query 5: Inbound Connections by Port
@@ -347,6 +351,8 @@ DeviceNetworkEvents
 | take 25
 ```
 
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1UUW_aMBD-K6c8gcQoTNMeKnUSg3ZEKhUqeWuqyjgXcsKxM9uBMsZ_3zkQoJP2Ph4i4fvu833f3XkfaVFidBslpoJYL02tMxh5L-QarYPlDhamthIhnke96GeNdpfgu-eEmxsIOa4NOyjFmvQK6MQijdYoPRntUj3BDUl8Qr81dn2_Qe358DdsC7TIGSt0AfjmqcROF76BWJnOsOheMKOGKdlVCHd3kEanWsfnS0ZSYuUxS6NL0jOWxmM8b9JIQyeN5vVSkUyjHnM8cO2JWdD7TFQVF5FGzYWuLkth6RdCqoF_lzsc3LGsWvtOt3eMJcKu0B_VhSh7gG8OfeckmM3twXDQwo-n40DB4OzIdYF-ZJ0b6z9wPhopVDi9pgz__yI841rMA1nnF4g6sJHuJGyz86KsWsCjuMTF-1X8GOYxaK3kKbC1wgk6aakKpvAsxBk3lHJiC3yBUBrnQbBjG7yeD4c6-8eAQFp_Hgy_QO0wrxXkxgJqS7IomRgEg31hUXjO9ag401pUIqT2uSCh0PqEvAqDPKVV8WljVF3i-SZxGmjY71sdhwP4xuVQ0X5_1RiOZMd-ttT_ldjcIq-hlrtYz0jXnsu8_TroRQFsN0JNuQY-GvYHp-oXuEFLfsell5hRXbayxsLjytgQiDV5EirskAuyS_IWE5SFJr6M6V5eue8oTck1Zpgdt5HPo_um8saJs3rYkDhJeqPK9asdsMYkBmXMuq76EOcgliwfHIvjNjkouGu9YJKjjPu0VEY2jwm78LT4cZOTxa1QChSLUX0YFyjXQPkHW7dh5b0BS269g6rZns7zZN6DxWLKn9n3bjAwdM_vJphTEN2oeNmfTsNDwaJmQhak8QyOswdClTFyH02530_HN_OyuNGBG-BGjrc0uvW2xsPr4Q-NU8fEWwUAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `DeviceName`, `Timestamp`.**
+
 ---
 
 ## Query 7: RDP Brute-Force Analysis
@@ -376,6 +382,8 @@ DeviceNetworkEvents
 | summarize Connections = count() by bin(Timestamp, 1h), DeviceName
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVU30_bMBD-V05-KlJaYEzThsSkjoKWaaAKIl4Imhzn0lg4dmZfClmX_33n0FL2ste9nu_u-3FfshFWNihOxc1iCV98Rzi9dF4hzK00fdBBJOJnh77P8Jm47fAQYqe2hetsCXn37uj4PdSu86YHSSTVIyhZolWY2wWutcJrpCfnHy_WaCnk9jc81eiRV6wwkHb2B-kGJwfwGeTKTY7rg33PXMWGrG8Rzs4gF-kL7LmzFsenuVLYEpa52A_dYOMI0-U4pi1McrHsCqNVLhLecclcM3ern69k2zKJXLwB_O6UNEvnKeKdnHz8FJ9C1zTS618Ie-AAZ6CYCzHxoodC20nGMgLJpk2ARSSwVR_tTYTvDC4wKK_bOM5OLhDbaanXkSO50dVJRDwAfG5d6JjNv9xNgFy7raEPCUg-B0m_QoJyRIZSB_K66CLgjDlIg54yTWZ372K8dzXeW7KstaYenIXNZs99GKDyruHaztdh2O3634Iqj5xNq_rUXmnLWoI4_XCUCMZHv5bmK-Nw6Xh2tCV8i2v0LJLZNljqrtkpOZeEK-fjQ2o1aWliskJMf6PJY4aqtprBeN39A58TlWsatCWWLxnlurjj3VU_Cg8s0ZRQjF6gt0jT0QQsZzFEQZfowWOUw-N2xdrhW5rxFSIqOA93y-ups6afwYXlpvrVGUiXvKNGdo4vx-EcR6rOjMDGrWI4K2eMe4qL_7oxETYthegdf4xsxAIrHfWOAu4322r8cljPlVS1tvjanJaXGk3JnRvx1QW6fvlzvMn5wN6HeQjIvwryHQ4Pwx-6c-joYQQAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ```kql
 // RDP inbound — top attackers (for enrichment)
@@ -437,6 +445,8 @@ DeviceNetworkEvents
 | order by Failures desc
 ```
 
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUbW_aMBD-K6d8ChK0FKjWVWultrQr2uhQYaqmpqqMcxCrjp3ZDpQx_vvOSQitxLSP40OQfM899_rcOlAsxeA0uNJKIXdCK7hhQuYGLUR5p33UgzFnSgk1PxwZPaV_6KMroUEz-JmjWU3w1RHH4WHhizEINdW5ioHXrDWbrdgg3rJEqo8LwfEO3VKbl-sFKmcj9RuWCRokrjlaj3t2IsWwAefA5jrsJo0d5qIgmqwyhLMziN5UUyYUBTvsPaba4WBUoIWCMApG-VQKHgVNcr3RuZnosXgdsiyj2FFQxLF5mjIjfiFECuhXN-mMisyVCxvN0vBdCerJmFg4BfH2uARs426BZdEekLIXfLbowqoPNJEmHLXfA688yY5tB22UqOkKvmrO5Egbtyu2TvMcjv0rDQppLmM03t0nzyyGJUPt7nvY9r0Y_7hr-elDmPnndoNatAfb6RTg8e1-c693XNiHl_vt3e7JRw-474_2A45OPpSIbxmqK8mWrc8Pe5CfqGedXhOsM5w5GusDStn6ovRStfxsnSYLTTSsXRrbFtcu11mCKRom_-rRoKU3ucQ-Wm5EVsjgNCglYWH2z_0XKhYUi0ZS9LSWgzaQVfpicyaUdcClthgfzoR0NMu4cLAHFJ9JNG4inPTKHb2jKVVF4Crcer1dgc1mm93brEjvRR7rdV3jZrMN8T9rnBkkHSm-GqihUDmRBadHJ-1mIBQhF0zeksTorXvQrrId4wKNcCtKNcVY5Om2jCtKZa6NN_SF5ZpgK7KlwhmcIE8KxRLV4xONFrlOU9IIxuVRoffgnsSGS5KU4EmZITAS1xR9Jb4ijA9gMINEzJMWpZZjhQppp5tAyqDP8LLRBJ_hbAUzYXDJpAS_SRWZ1PyF-A7gWhkfx-kMbHFGwN-RGTXPJQaZA98B6XtEh5Lq7eNMKFHl-riuXv15o9SHjCdCYQ0exDcCZUzIdXBL631Xnv_dOQk21GJ7YekeBafO5Lh52vwBYL_UOSYGAAA) — prefilled every 3 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `DeviceName`, `Timestamp`.**
+
 ---
 
 ## Query 9: Listening Ports — Service Discovery
@@ -488,6 +498,8 @@ DeviceNetworkEvents
     strcat("Port-", tostring(LocalPort)))
 | order by DeviceCount desc, LocalPort asc
 ```
+
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtWVbW_aMBDHv8opr4jEM5TSap1EYVuRRkGDri_GNHnJ0Vh1bGY7sIzx3XdOgKCNfIDxJuj8u_P_zr7zzpMsRu_W-8iNRcnlC8yUtgaWSbvZ6sIc9YYHCCNuArVBnXpV70dC3wX-tOTWaMAzClF7lWorQZyCrLMga9QQoguwlKPs-4h2q_Truw1Ka5byN2wj1AjkgsZyJb9ZHmPFh7fAXlSl3Y38AhoEjlika4S7O1gWkodKSswWhxqZxXDpFV4fVcCEy4liNoHJ8MzyBlpN-jnYJHHMNP-FsJRAv1yugTuI2St-M2grhwyoXlVoXfnVc3CoEmkJDgP35ww9YtMgSLRGmcfMKT9f-p4WkpwUqiySzGPpiWYGKzlbaKcStNtVKsN8_rD0qheW-023_LBYzC6vtzo3DqAjuR9P55eZbrdzDFJKXGUqJveX19v93k0uczRrPM1kiZhOp59hn0YlQLfTunbAdI1ygQJjtDq9jF41u1nqw9HsyaCeb4IS7qafaX_m8tOkVl6o3lWr57jBr0RjbTIZ1JylhO01W3-xZCll2_-w7cvsdS8_zuen0RTofgnuuhGma-uXOJCHc7jHVMlwoRNjG1NLLVF2WYrrUhsIW3Jl-tf5MblTGAq2rX14PpHG6oDZytJzdI3MYBXZqEErpyC-79ME0YnAEZpA87XrWpoj80htDXUss4fRgSyIDrMDImZA0YYYwkrpsynDJVBGIJixcA0hS00d3qsgIVzCtphLecjKod190gU8pAnEVymwwCZMgMm7zcCG9l5HdL00E3XSygRqu-BWuCn5iNu_hhzsdqfk9vujTNp-tyuGwH5_DPS_ZL3SSGNeBulYTrhMLBrvttWltvK4tOTExINKNBnb3XrzkNsc6Upym1JiMYY8iY9JD2kmvyjtFs7fkZhbjQsMIslpL4r15StdDQxUHNP8wzCf92T3PlNcEp1lXVRfK1JugBtgiY2UG95hHYYRBq_AVxmdnRAB-HOtDBWSSuDMWQ4SLWw4g8f5h8aKa9wyIeowlhv3Er2Q5AwdS245s7Th7LCfO4xEUkR6cijksYSuaq64Nh3hijuvTPuX3cHq3i1KZUInzCWe4HH4nqMIidx5D9Quj_lzXNwdb081NwNDL5B3a3WC-6_7P4fhTY62BwAA) — prefilled every 24 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `DeviceName`, `Timestamp`.**
 
 ---
 
