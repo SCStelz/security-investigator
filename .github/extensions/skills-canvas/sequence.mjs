@@ -22,12 +22,12 @@ const THEME = {
     text: "#c9d1d9",
     muted: "#adbac7",
     line: "#8b949e",
-    lifeline: "#3d4753",
-    boxFill: "#21262d",
-    boxStroke: "#444c56",
-    noteFill: "#1c2128",
-    noteStroke: "#4a5568",
-    bg: "#0f141a",
+    lifeline: "#42464b",
+    boxFill: "#25282b",
+    boxStroke: "#4a4e53",
+    noteFill: "#1e2124",
+    noteStroke: "#52565b",
+    bg: "#141516",
 };
 
 const FONT = 12.5;

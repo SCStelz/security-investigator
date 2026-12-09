@@ -408,11 +408,11 @@ export function codeReportPage(title, text, lang) {
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #0d1117; color: #c9d1d9; font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  .bar { position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 10px 22px; background: #161b22; border-bottom: 1px solid #21262d; }
+  body { margin: 0; background: #101112; color: #c9d1d9; font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .bar { position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 10px 22px; background: #191b1d; border-bottom: 1px solid #2c2f33; }
   .bar b { color: #e6edf3; font-weight: 620; } .bar span { color: #8b949e; font-size: 12px; flex: 1; }
-  button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 12px; }
-  button:hover { background: #30363d; }
+  button { background: #25282b; color: #c9d1d9; border: 1px solid #3a3e42; border-radius: 6px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover { background: #30343a; }
   pre { margin: 0; padding: 18px 22px 60px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4;
     font: 13px/1.55 "SF Mono", "Cascadia Code", Consolas, monospace; color: #c9d1d9; }
   a { color: #58a6ff; }
@@ -439,53 +439,53 @@ export function htmlReportPage(title, bodyHtml) {
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #0d1117; color: #c9d1d9;
+  body { margin: 0; background: #101112; color: #c9d1d9;
     font: 14px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   .wrap { max-width: none; margin: 0; padding: 28px 34px 80px; }
   h1, h2, h3, h4, h5, h6 { color: #e6edf3; line-height: 1.25; margin: 1.4em 0 .5em; font-weight: 640; }
-  h1 { font-size: 26px; border-bottom: 1px solid #21262d; padding-bottom: .3em; }
-  h2 { font-size: 21px; border-bottom: 1px solid #21262d; padding-bottom: .3em; }
+  h1 { font-size: 26px; border-bottom: 1px solid #2c2f33; padding-bottom: .3em; }
+  h2 { font-size: 21px; border-bottom: 1px solid #2c2f33; padding-bottom: .3em; }
   h3 { font-size: 17px; } h4 { font-size: 15px; }
   a { color: #58a6ff; text-decoration: none; } a:hover { text-decoration: underline; }
   p { margin: .6em 0; }
-  code { background: #161b22; border: 1px solid #21262d; border-radius: 6px; padding: .12em .4em; font-size: 85%;
+  code { background: #191b1d; border: 1px solid #2c2f33; border-radius: 6px; padding: .12em .4em; font-size: 85%;
     font-family: "SF Mono", "Cascadia Code", Consolas, monospace; color: #d2a8ff; }
-  pre.code { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 14px 16px; overflow: auto; }
+  pre.code { background: #191b1d; border: 1px solid #2c2f33; border-radius: 10px; padding: 14px 16px; overflow: auto; }
   pre.code code { background: none; border: none; padding: 0; color: #c9d1d9; }
   a code { color: #58a6ff; }
   a:hover code { text-decoration: underline; }
-  .mermaid { margin: 1.2em 0; padding: 14px 12px; background: #0f141a; border: 1px solid #21262d;
+  .mermaid { margin: 1.2em 0; padding: 14px 12px; background: #141516; border: 1px solid #2c2f33;
     border-radius: 10px; overflow-x: auto; text-align: center; }
   .mermaid svg { max-width: 100%; height: auto; }
-  blockquote { border-left: 3px solid #30363d; margin: .8em 0; padding: .2em 14px; color: #b1bac4; }
+  blockquote { border-left: 3px solid #3a3e42; margin: .8em 0; padding: .2em 14px; color: #b1bac4; }
   blockquote blockquote { margin: .4em 0; padding: .1em 10px; }
-  details { margin: .6em 0; border: 1px solid #21262d; border-radius: 8px; background: #0f141a; padding: .1em .9em; }
-  details details { background: #0d1117; }
+  details { margin: .6em 0; border: 1px solid #2c2f33; border-radius: 8px; background: #141516; padding: .1em .9em; }
+  details details { background: #101112; }
   summary { cursor: pointer; padding: .45em 0; color: #e6edf3; font-weight: 600; }
-  details[open] > summary { border-bottom: 1px solid #21262d; margin-bottom: .6em; }
+  details[open] > summary { border-bottom: 1px solid #2c2f33; margin-bottom: .6em; }
   summary strong { font-weight: 600; }
-  hr { border: none; border-top: 1px solid #21262d; margin: 1.6em 0; }
+  hr { border: none; border-top: 1px solid #2c2f33; margin: 1.6em 0; }
   ul, ol { padding-left: 1.5em; margin: .5em 0; }
   li { margin: .25em 0; }
   /* Wide tables scroll inside a wrapper capped to the viewport height, so the horizontal
      scrollbar is always on screen (not at the foot of a very tall table). The edge shadows
      hint that more columns are off-screen; the header stays pinned while scrolling. */
-  .tw { margin: 1em 0; max-width: 100%; max-height: 78vh; overflow: auto; border: 1px solid #30363d; border-radius: 8px;
-    scrollbar-width: auto; scrollbar-color: #6e7681 #161b22;
-    background: linear-gradient(90deg, #0d1117 30%, rgba(13,17,23,0)) left center / 28px 100% no-repeat local,
-      linear-gradient(270deg, #0d1117 30%, rgba(13,17,23,0)) right center / 28px 100% no-repeat local,
+  .tw { margin: 1em 0; max-width: 100%; max-height: 78vh; overflow: auto; border: 1px solid #3a3e42; border-radius: 8px;
+    scrollbar-width: auto; scrollbar-color: #6e7681 #191b1d;
+    background: linear-gradient(90deg, #101112 30%, rgba(16,17,18,0)) left center / 28px 100% no-repeat local,
+      linear-gradient(270deg, #101112 30%, rgba(16,17,18,0)) right center / 28px 100% no-repeat local,
       linear-gradient(90deg, rgba(88,166,255,.35), rgba(88,166,255,0)) left center / 10px 100% no-repeat scroll,
       linear-gradient(270deg, rgba(88,166,255,.35), rgba(88,166,255,0)) right center / 10px 100% no-repeat scroll; }
   .tw::-webkit-scrollbar { width: 12px; height: 12px; }
-  .tw::-webkit-scrollbar-track { background: #161b22; }
-  .tw::-webkit-scrollbar-thumb { background: #6e7681; border-radius: 6px; border: 2px solid #161b22; }
+  .tw::-webkit-scrollbar-track { background: #191b1d; }
+  .tw::-webkit-scrollbar-thumb { background: #6e7681; border-radius: 6px; border: 2px solid #191b1d; }
   .tw::-webkit-scrollbar-thumb:hover { background: #8b949e; }
   table { border-collapse: separate; border-spacing: 0; width: 100%; margin: 0; font-size: 13px; }
-  th, td { border-right: 1px solid #30363d; border-bottom: 1px solid #30363d; padding: 6px 11px; text-align: left; vertical-align: top; min-width: 96px; overflow-wrap: break-word; }
+  th, td { border-right: 1px solid #3a3e42; border-bottom: 1px solid #3a3e42; padding: 6px 11px; text-align: left; vertical-align: top; min-width: 96px; overflow-wrap: break-word; }
   th:last-child, td:last-child { border-right: none; }
   tr:last-child td { border-bottom: none; }
-  th { background: #161b22; color: #e6edf3; font-weight: 620; position: sticky; top: 0; z-index: 1; }
-  tr:nth-child(even) td { background: #0f141a; }
+  th { background: #191b1d; color: #e6edf3; font-weight: 620; position: sticky; top: 0; z-index: 1; }
+  tr:nth-child(even) td { background: #141516; }
   del { color: #6e7681; }
 </style></head><body><div class="wrap">${bodyHtml}</div>
 <script>

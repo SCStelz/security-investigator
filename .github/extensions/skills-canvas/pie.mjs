@@ -11,7 +11,7 @@ import { esc, textWidth, unquote, svgText } from "./svgutil.mjs";
 const THEME = {
     text: "#c9d1d9",
     muted: "#8b949e",
-    stroke: "#0f141a",
+    stroke: "#141516",
 };
 
 // Distinguishable at small sizes on the report page's dark background.
@@ -132,7 +132,7 @@ export function renderPie(src) {
             const mid = angle + sweep / 2;
             const lx = cx + RADIUS * 0.62 * Math.cos(mid);
             const ly = cy + RADIUS * 0.62 * Math.sin(mid);
-            out += svgText(e.pct.toFixed(0) + "%", lx, ly + 4, 12, "#0f141a", "middle", ' font-weight="700"');
+            out += svgText(e.pct.toFixed(0) + "%", lx, ly + 4, 12, "#141516", "middle", ' font-weight="700"');
         }
         angle += sweep;
     }

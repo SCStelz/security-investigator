@@ -17,8 +17,8 @@ import { esc, textWidth, unquote } from "./svgutil.mjs";
 const THEME = {
     text: "#c9d1d9",
     muted: "#8b949e",
-    grid: "#21262d",
-    axis: "#3d4753",
+    grid: "#2c2f33",
+    axis: "#42464b",
     bar: "#4f9ae8",
     line: "#d29922",
 };

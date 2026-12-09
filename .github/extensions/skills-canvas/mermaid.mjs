@@ -540,13 +540,13 @@ function layout(g) {
 // ---------------------------------------------------------------------------
 
 const THEME = {
-    fill: "#161b22",
-    stroke: "#3d4753",
+    fill: "#191b1d",
+    stroke: "#42464b",
     text: "#c9d1d9",
     edge: "#8b949e",
     edgeText: "#adbac7",
-    bg: "#0f141a",
-    sg: "#30363d",
+    bg: "#141516",
+    sg: "#2c2f33",
 };
 
 function nodeStyle(n, classDefs) {

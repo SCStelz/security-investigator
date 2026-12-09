@@ -391,6 +391,13 @@ export function parseQueryDoc(text) {
         if (m) { tables = m[1].split(",").map((s) => s.trim()).filter(Boolean); break; }
     }
 
+    // Created date from the standardized header, e.g. "**Created:** 2026-12-09".
+    let created = "";
+    for (const l of lines.slice(0, 40)) {
+        const m = /^\*\*Created:\*\*\s*(\d{4}-\d{2}-\d{2})/.exec(l.trim());
+        if (m) { created = m[1]; break; }
+    }
+
     // Description: first paragraph under the Executive Summary heading.
     let desc = "";
     const idx = lines.findIndex((l) => /^#{2,}\s+Executive Summary\b/i.test(l.trim()));
@@ -417,7 +424,7 @@ export function parseQueryDoc(text) {
     if (firstSentence.length > 240) desc = firstSentence.slice(0, 237).trimEnd() + "…";
     else desc = firstSentence;
 
-    return { description: desc, tables };
+    return { description: desc, tables, created };
 }
 
 /**
@@ -427,7 +434,7 @@ export function parseQueryDoc(text) {
 async function loadQueries(repoRoot, manifestQueries) {
     const out = [];
     for (const q of manifestQueries || []) {
-        let meta = { description: "", tables: [] };
+        let meta = { description: "", tables: [], created: "" };
         try {
             meta = parseQueryDoc(await readFile(path.join(repoRoot, q.path), "utf8"));
         } catch {
@@ -440,10 +447,13 @@ async function loadQueries(repoRoot, manifestQueries) {
             mitre: q.mitre || [],
             tables: meta.tables,
             description: meta.description,
+            created: meta.created || "",
         });
     }
+    // Newest first; undated files sink, ties fall back to domain then title.
     out.sort(
         (a, b) =>
+            (b.created || "").localeCompare(a.created || "") ||
             (a.domains[0] || "").localeCompare(b.domains[0] || "") ||
             a.title.localeCompare(b.title)
     );
