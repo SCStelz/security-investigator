@@ -288,7 +288,7 @@ VIEWS.queries = {
     const list = h('div', { class: 'cards' }); const count = h('div', { class: 'count' });
     const folders = [...new Set(S.queries.map((q) => q.folder))].sort();
     const tableCounts = {}; S.queries.forEach((q) => q.tables.forEach((t) => { tableCounts[t] = (tableCounts[t] || 0) + 1; }));
-    const tables = Object.entries(tableCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 80);
+    const tables = Object.entries(tableCounts).sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base' }));
     const fChips = h('div', { class: 'chips' }); const dChips = h('div', { class: 'chips' });
     const mkChips = (host, label, values, key) => host.replaceChildren(h('span', { class: 'count', style: 'margin:0 4px 0 0' }, label), ...values.map((v) => h('button', { class: 'chip-btn' + (FQ[key] === v ? ' on' : ''), onclick: () => { FQ[key] = FQ[key] === v ? '' : v; refresh(); } }, v)));
     const search = h('input', { type: 'search', placeholder: 'Search queries, tables, techniques, keywords…', 'aria-label': 'Search queries', value: FQ.q, oninput: (e) => { FQ.q = e.target.value; refresh(); } });
