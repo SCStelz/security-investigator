@@ -421,6 +421,8 @@ A validated rule (manifest entry) can leave this skill by **two paths**. Pick by
 python .github/skills/detection-authoring/wizard_link.py validate <manifest.json> [--index N]
 python .github/skills/detection-authoring/wizard_link.py from-manifest <manifest.json> --index N --out-dir temp/wizard_links
 python .github/skills/detection-authoring/wizard_link.py selftest
+# Attach a link to every cd_ready query in a queries/ file (NRT/scheduled adaptation, no tid, idempotent):
+python .github/skills/detection-authoring/query_file_wizard_links.py queries/<domain>/<file>.md [--dry-run] [--manifest-out temp/x.json]
 ```
 
 - `validate` ports the deploy script's pre-flight checks (non-empty `impactedAssets`, case-sensitive identifier enum, ≤ 3 unique `{{Column}}` across title + description, schedule/severity/category enums, no `responseActions`, NRT query rules) so **no link is produced for a rule the API would reject**.

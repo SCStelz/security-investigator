@@ -1,6 +1,6 @@
 ---
 name: threat-intel-campaign
-description: 'Turn a published threat-intelligence article into a tested threat-hunting campaign. Reads a platform-agnostic RSS/Atom feed (feed_url is a parameter — nothing vendor-specific is hardcoded), triages articles from a recent window, applies a huntability relevance gate to decide whether an article warrants a campaign, then writes/tests/tunes KQL hunts and publishes them as a campaign file under queries/threat-intelligence/YYYY-MM/. Also supports a single-article mode (pass an article URL directly). Side-effect-free: it writes campaign files and regenerates the manifest/TOCs but performs NO git commits or PRs — branch/PR orchestration belongs to the calling automation. Trigger keywords: "threat intel campaign", "ingest threat intelligence", "TI feed", "write hunts from this article", "threat intelligence blog", "build a hunting campaign".'
+description: 'Turn a published threat-intelligence article into a tested threat-hunting campaign. Reads a platform-agnostic RSS/Atom feed (feed_url is a parameter — nothing vendor-specific is hardcoded), triages articles from a recent window, applies a huntability relevance gate to decide whether an article warrants a campaign, then writes/tests/tunes KQL hunts and publishes them as a campaign file under queries/threat-intelligence/YYYY-MM/. Also supports a single-article mode (pass an article URL directly) and a Perception mode (pass a finished Microsoft Perception "Protect against a threat" session, or let the skill pick recent candidates; the Threat Intelligence and Detection Authoring reports replace the article and the hunts are re-tested in Advanced Hunting). Side-effect-free: it writes campaign files and regenerates the manifest/TOCs but performs NO git commits or PRs — branch/PR orchestration belongs to the calling automation. Trigger keywords: "threat intel campaign", "ingest threat intelligence", "TI feed", "write hunts from this article", "threat intelligence blog", "build a hunting campaign".'
 ---
 
 # Threat Intelligence Campaign Authoring — Instructions
@@ -31,8 +31,9 @@ It does the *authoring* (parse → triage → relevance gate → write → test 
 1. **[Critical Workflow Rules](#-critical-workflow-rules---read-first-)**
 2. **[Prerequisites](#prerequisites)**
 3. **[Inputs / Parameters](#inputs--parameters)**
-4. **[Invocation Modes](#invocation-modes)**
+4. **[Invocation Modes](#invocation-modes)** — A single article, B feed, C Perception session
 5. **[Execution Workflow](#execution-workflow)** — Phase 0–6
+5b. **[Mode C — Perception Session Input](#mode-c--perception-session-input)**
 6. **[The Relevance Gate (Huntability Rubric)](#the-relevance-gate--huntability-rubric)**
 7. **[Writing / Testing / Tuning Queries](#writing--testing--tuning-queries)**
 8. **[Campaign File Format](#campaign-file-format)**
@@ -63,7 +64,7 @@ It does the *authoring* (parse → triage → relevance gate → write → test 
 
 9. **Read `config.json`** for workspace ID, tenant, and Azure MCP parameters before querying.
 
-9. **Quiet runs are a success, not a failure.** If nothing in the window qualifies, that is a valid, expected outcome. Emit an empty/`"skipped"`-only result set and stop — do not lower the bar to manufacture a campaign.
+10. **Quiet runs are a success, not a failure.** If nothing in the window qualifies, that is a valid, expected outcome. Emit an empty/`"skipped"`-only result set and stop — do not lower the bar to manufacture a campaign.
 
 ---
 
@@ -93,6 +94,8 @@ It does the *authoring* (parse → triage → relevance gate → write → test 
 | `max_campaigns` | `3` | Cap on campaigns produced per run (bounds tenant query load + review burden) |
 | `workspace_id` | from `config.json` | Sentinel workspace for testing |
 | `min_queries` / `max_queries` | `4` / `9` | Soft bounds on queries per campaign |
+| `perception_session` | *(none)* | Mode C: a finished Perception session ID (full GUID or 8-character prefix resolvable via the session cache) |
+| `perception_lookback_days` | `7` | Mode C: when no session is given, how far back to look for candidate *Protect against a threat* sessions |
 
 ---
 
@@ -103,6 +106,9 @@ It does the *authoring* (parse → triage → relevance gate → write → test 
 
 **B. Feed mode** — caller passes `feed_url` (+ optional `lookback_hours`).
 → Full Phase 0–6 across all qualifying entries in the window, capped at `max_campaigns`.
+
+**C. Perception mode** — caller passes `perception_session` (or asks for "recent Perception runs / protect-against-threat candidates").
+→ Skip the feed fetch and the article fetch; follow [Mode C — Perception Session Input](#mode-c--perception-session-input), which replaces Phases 1–3 and the *input* half of Phase 4. Phases 4 (test/tune), 5 and 6 are unchanged.
 
 ---
 
@@ -174,10 +180,59 @@ Write `queries/threat-intelligence/YYYY-MM/<slug>.md` in the exact [Campaign Fil
 
 ### Phase 6 — Regenerate artifacts + emit results
 1. `python .github/manifests/build_manifest.py` (regenerate + validate; fix any error-level warnings on your new file).
-2. `python scripts/generate_tocs.py` (insert the Quick Reference TOC).
+2. `python scripts/generate_tocs.py` (insert the Quick Reference TOC). **On Windows set `$env:PYTHONUTF8='1'` first** — the script prints emoji and crashes with `UnicodeEncodeError` under the default cp1252 console encoding.
+2b. **Attach Detection Wizard links to every `cd_ready: true` query:** `python .github/skills/detection-authoring/query_file_wizard_links.py <campaign file>`, then `python .github/skills/detection-authoring/wizard_link.py verify <campaign file>` (exit code 0 required). The script converts each hunt to custom-detection form (NRT: no time filter; scheduled: `ingestion_time() > ago(<frequency>)`; no `order by`), validates it, builds the link with **no `?tid=`** (committed files stay tenant-free) and writes a `**Detection Wizard:**` line under the KQL block. **Never type or paste a token yourself.** Run it *before* step 1/2 if you prefer, but re-run `generate_tocs.py` afterwards; it is idempotent. NRT rules cannot use `let`, `ingestion_time()`, comments, or `tostring()` on dynamic columns — set `schedule: "1H"` for those queries rather than editing the helper. Run the generated detection-form queries once in Advanced Hunting to confirm they execute.
 3. Emit the [Structured Output Contract](#structured-output-contract) JSON + a human summary.
 4. Emit the [In-Chat Hunt Findings Summary](#in-chat-hunt-findings-summary) — the per-article report of what the test runs actually found (hits, false positives to tune, follow-up actions). Chat/run output only; never write it to a tracked file.
 5. **Stop. No git.**
+
+---
+
+## Mode C — Perception Session Input
+
+Use when the input is a **finished Microsoft Perception *Protect against a threat*** (`proactive-protection`) session instead of an article. Perception has already done the reading, TTP/IOC extraction and detection drafting; this skill's job is to **re-verify, adapt to hunting form, test, tune and publish**. Shared Perception rules (MCP detection, session lookup, validation, evidence tags) live in `.github/skills/perception-shared/REFERENCE.md` — read §1, §3, §3.7 and §5 first. **Read-only: never call `start_session` from this mode** (a run costs money and ~1 h; if no usable session exists, say so and stop).
+
+### Extra rules (in addition to the Critical Workflow Rules)
+
+- **Evidence tags.** Everything taken from Perception is `[perception: session <id8>]` until re-run by this skill in Advanced Hunting (then `[verified]`). Perception's "measured hits" are *asserted*; in a 20-detection package about half were measured and half only estimated. Never copy a Perception claim of "validated/zero hits" into the campaign file as a tested claim.
+- **Only the Threat Intelligence report and the Detection report feed the campaign file.** The Reconnaissance and Posture reports (and the session summary's tenant findings) describe **the tenant that ran the session** — resource names, subscriptions, exposed assets. They are PII-class: never put them in the committed file. They may inform the in-chat findings summary only.
+- **IOC provenance.** Rule 6 (every IOC traces to the article) becomes: every IOC must appear verbatim in the **Perception TI report's Indicators section** (itself derived from the source). If the TI report names the original article URL, also re-check against it; if not, say in the IOC Reference note that indicators were transcribed from the Perception TI report and not re-checked against the public page. Perception TI reports often have **no public URL or publication date** (the input is a TI catalog Activity/Actor/Tool/Vulnerability Profile): put the profile title + catalog version/activation date in `**Source:**`, state that the public URL was not supplied, and use the report/activation month for `YYYY-MM`. Never invent a URL; one web search for the public article is acceptable, and a hit may be cited only if the title matches exactly.
+- **Do not leak session identifiers into tracked files.** Session GUIDs, `tid` links, initiator IDs stay in chat/`reports/perception/`. The file may say "Derived from Microsoft Perception Detection Authoring proposals and re-tested in Advanced Hunting".
+
+### C1 — Select the session
+
+1. **Explicit `perception_session`:** `get_session` → confirm `status=succeeded`, `playbook=proactive-protection`; resolve 8-char prefixes through `python .github/skills/perception-shared/session_cache.py` (`search`).
+2. **Candidate discovery (no session given):** refresh the cache (REFERENCE §3.7: `list_sessions(pageSize=100)` → `session_cache.py ingest <saved file> --depth-days <perception_lookback_days>`, follow `CONTINUE` tokens; pages can interleave dates, so keep going until the printed depth target is reached), then `search --playbook proactive-protection --since <date> --status succeeded --articles` — it groups duplicates (one topic was run 25 times in a week). Take **one session per article**, preferring the newest `succeeded` run that passes C2.
+3. State the scan depth honestly (REFERENCE §3 step 5).
+
+### C2 — Validate usability (free, `list_outputs` only)
+
+A session is usable only if `list_outputs` shows **`detection_report.md` and `threat_intelligence_report.md`** with a real size (a TI report of ~150–600 bytes is an error stub; `prioritization_response.md` of ~191 bytes means the posture agent produced nothing). Then read the session summary (`get_session_summary`, ~2 KB) to see how many detections were authored/validated. Skip sessions with **zero detections** (e.g. an unconfirmed-exploitation CVE profile) or detections withheld for missing evidence.
+
+### C3 — Pull the reports into `reports/perception/`
+
+`read_output` returns the file wrapped as `{"text": "<markdown>"}` and, above ~20 KB, saves it to a temp file. Unwrap with PowerShell (`(Get-Content <temp> -Raw | ConvertFrom-Json).text` → UTF-8 file, no BOM) into `reports/perception/protect-against-threat/<slug>_<yyyymmdd>/{threat_intelligence_report.md,detection_report.md}` (gitignored, REFERENCE §7 layout). **Never `view` the whole detection report** — each "Open in Wizard" link is several KB of base64 (a 20-detection report is ~220 KB). Instead:
+
+```powershell
+python .github/skills/detection-authoring/wizard_link.py list-report <detection_report.md> --out-dir <session folder>/candidates
+```
+
+This prints the candidate table (readiness, severity, MITRE, frequency, **measured vs estimated** hits) and writes each candidate's `.kql` and `.rule.json`. Read the `.kql` files (0.6–3 KB each), the TI report sections 1, 3 (TTPs), 4, 6 (Indicators), 7 (source hunting queries) and the detection report's executive summary + "Rejected and Withheld" section.
+
+### C4 — Gate and dedup (replaces Phases 2–3)
+
+- **Dedup:** the URL is usually absent, so grep `queries/threat-intelligence/**` and the rest of `queries/**` for the **threat/actor/tool name, distinctive tool names, IOC strings and TTP keywords** (not the URL). If an existing campaign already covers the threat, extend it or skip.
+- **Gate:** apply the Huntability Rubric to the TI report. G1 is normally PASS (Perception only drafts detections for observed behavior); **G2 still needs verification** against ingested tables (see C5). Record `reason` as usual.
+
+### C5 — Convert Perception detections into hunts (replaces the *input* half of Phase 4)
+
+1. **Pick the hunts.** Perception can author up to 20 detections; the campaign cap is `max_queries` (soft 9). Choose **distinct, observable, single-surface behaviors in kill-chain order**; drop near-duplicates (variants of one behavior), anything needing telemetry we do not collect, and detections tied to tenant-specific facts. List the deferred behaviors in *General Tuning Notes* so the file can be extended later. Add an **IOC/artifact sweep** built from the TI report's Indicators (Perception rarely authors one), and a pivot for any source hunting queries in TI report §7 if not already covered.
+2. **Rewrite from detection form to hunting form.** Perception KQL is written for scheduled custom detections: `ingestion_time() > ago(1h)`, a `let ExcludedDevices = dynamic([])` placeholder, and a mandatory column set. For the campaign file: replace the time predicate with `Timestamp > ago(30d)` (first filter), drop the placeholder, keep `Timestamp, ReportId, DeviceId, DeviceName` in the projection (so the query stays `cd_ready`), add `| order by Timestamp desc`, and describe in Tuning Notes that the detection-style time predicate must be restored when promoting to a custom detection. Keep Perception's regex/ancestry logic unless a test shows a problem.
+3. **Baseline before trusting zero (mandatory).** Perception authored these rules against its own assumptions about field shapes and may be wrong for this tenant. Before running a hunt, run a **telemetry baseline** per table/field the hunt depends on (row counts of the relevant event types, share of rows with `ProcessVersionInfo*` populated, counts of the specific ActionTypes, sample of any JSON/XML field) and confirm the predicate *can* match. Real findings from this step: (a) `DeviceEvents` `ScheduledTaskCreated` `AdditionalFields.TaskContent` was **JSON**, not the XML the Perception rule parsed, so the rule would have returned 0 forever — the hunt was rewritten against `Triggers.LogonTrigger` / `Actions.Exec.Command` / `Arguments`; (b) there were **no** Startup-folder `.lnk` `FileCreated` events at all, so that hunt's sensor path could not be proven live and the file says so.
+4. **Synthetic positive/negative proof for every query whose live result is 0.** Re-implement the predicate over a `datatable(...)` containing one row that must match and one or two that must not, run it in Advanced Hunting, and require exactly the intended row. For joins, put all events in one `datatable` and keep the join keys. Only after (3) and (4) may a query be called tested and `cd_ready: true`; state in *Tuning Notes* that false-positive rate against real activity was not measured.
+5. **Throttle.** Advanced Hunting enforces **45 calls/min per tenant**. Run test batches sequentially or in groups of ≤ 10; a 12-way parallel batch hit `API calls quota exceeded` and one query had to be retried.
+
+Then continue with Phase 4 step 5 (tune), 7 (CD metadata) and Phases 5–6. In the structured output add `"source": "perception"`, `"perception_session": "<id8>"` (chat/automation output only) and `"queries_deferred": <n>`.
 
 ---
 
@@ -287,12 +342,14 @@ Match the existing files in `queries/threat-intelligence/YYYY-MM/` exactly. Stru
 **MITRE:** <technique IDs>  
 <!-- cd-metadata
 cd_ready: true|false
-cd_table: <PrimaryTable>
-cd_frequency: NRT|Hourly|...
-cd_severity: <Low|Medium|High>
-cd_mitre: ["T...."]
-cd_entities: ["device","file","account",...]
-cd_adaptation_notes: "<honest notes>"
+schedule: "0"            # "0" = NRT (single table, no join/union); "1H" | "3H" | "12H" | "24H" otherwise
+category: "<Alert category, e.g. Execution|Persistence|DefenseEvasion|LateralMovement>"
+title: "<Alert title with up to 3 unique {{Column}} placeholders>"
+impactedAssets:
+  - type: device
+    identifier: deviceName
+recommendedActions: "<triage guidance>"
+adaptation_notes: "<honest notes: tested how, tuning needed, caveats>"
 -->
 ` ` `kql
 <tested query>
@@ -318,6 +375,8 @@ cd_adaptation_notes: "<honest notes>"
 - MITRE ATT&CK — [<technique/actor>](<attack url>)
 - Companion files: [`queries/<domain>/<file>.md`](...)
 ```
+
+**cd-metadata schema:** the authoritative definition is the **CD Metadata Contract** in `.github/skills/detection-authoring/SKILL.md` — fields `schedule`, `category`, `title`, `impactedAssets`, `recommendedActions`, `adaptation_notes` (`responseActions` is prohibited). Do **not** use the older `cd_table` / `cd_frequency` / `cd_severity` / `cd_mitre` / `cd_entities` keys; nothing consumes them. For non-deployable queries use `cd_ready: false` with `adaptation_notes` only. Every `cd_ready: true` query must project `Timestamp`, `ReportId` (where the table has it) and the entity column(s) such as `DeviceId`/`DeviceName`.
 
 **Header field requirements (enforced by `build_manifest.py`):** `Tables`, `Keywords`, `MITRE`, and `Domains` are mandatory. `Domains` values must come from the valid set (`incidents, identity, spn, endpoint, email, admin, cloud, exposure`). A missing `Domains` is an error-level manifest warning.
 
@@ -412,6 +471,10 @@ After the structured JSON, emit a **per-article findings summary** that reports 
 | Forgetting to regenerate the manifest | Always run `build_manifest.py` after writing files; resolve error-level warnings |
 | Duplicating an existing campaign/query | Grep first; extend or cite companions instead of duplicating |
 | Performing git operations | Never — publishing is the automation's responsibility |
+| **Trusting a source rule's field-shape assumptions (e.g. XML task content)** | A 0-row result can mean the predicate can never match. Baseline the telemetry and prove each zero-result query with a synthetic `datatable` positive/negative (see Mode C step C5). |
+| **Perception tenant findings leaking into the file** | Recon/Posture reports and session summaries describe the tenant that ran the session. Only the TI and Detection reports feed the campaign file. |
+| **Flooding context with a Perception detection report** | Wizard links make the file ~200 KB. Use `wizard_link.py list-report` to extract `.kql`/`.rule.json` and read those. |
+| **Parallel Advanced Hunting bursts** | Tenant limit is 45 calls/min; batch ≤ 10 or run sequentially. |
 | Putting real findings/entities in the committed file, OR omitting them from chat | Two separate outputs: campaign file = PII-free reusable hunt; In-Chat Hunt Findings Summary = real hits/FPs/follow-ups (chat only). Don't merge them. |
 
 ---
@@ -424,9 +487,11 @@ Before emitting results, confirm:
 - [ ] Each campaign file matches the standard format (header fields complete, `Domains` valid)
 - [ ] Every query has a `cd-metadata` block with an honest `cd_ready` value
 - [ ] Every query was tested in Advanced Hunting (or its non-execution is documented)
-- [ ] Zero-result queries were sanity-checked (desired vs broken)
+- [ ] Zero-result queries were sanity-checked (desired vs broken): telemetry baseline + synthetic positive/negative for each
+- [ ] *(Mode C)* Only Perception TI + Detection reports used; no session IDs, tenant resources or `tid` links in the file; Perception "validated/measured" claims not repeated as tested claims; deferred behaviors listed in Tuning Notes
 - [ ] No live tenant PII anywhere in the committed file
 - [ ] Every published IOC from the article is present verbatim (no placeholders/omissions) and every IOC in the file traces back to the article's IOC table (no invented/mis-transcribed indicators)
+- [ ] Every `cd_ready: true` query has a `**Detection Wizard:**` link (generated by `query_file_wizard_links.py`, `wizard_link.py verify` exit 0, no `tid=` in the file)
 - [ ] `build_manifest.py` runs clean (no error-level warnings on the new file)
 - [ ] `generate_tocs.py` has inserted the Quick Reference TOC
 - [ ] Structured JSON result emitted + human summary
