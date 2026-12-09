@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-09T16:19:04Z'
+generated: '2026-12-09T16:44:32Z'
 valid_domains:
 - admin
 - cloud
@@ -1332,6 +1332,28 @@ queries:
   - T1580
   - T1098.001
   - T1098.003
+- title: CyberStrikeAI-Linked Operation Against Linux Application Servers — Threat Hunts
+  path: queries/threat-intelligence/2026-12/cyberstrikeai_linux_application_server_intrusion.md
+  domains:
+  - endpoint
+  mitre:
+  - T1190
+  - T1059.004
+  - T1505.003
+  - T1098.004
+  - T1053.003
+  - T1021.004
+  - T1552.001
+  - T1552.004
+  - T1003.008
+  - T1570
+  - T1105
+  - T1090.001
+  - T1187
+  - T1557.001
+  - T1649
+  - T1567.004
+  - T1041
 - title: Persistence by Design — Teams Lure, Renamed AutoHotkey, Edge Extension and Python Native Messaging Backdoor — Threat
     Hunts
   path: queries/threat-intelligence/2026-12/persistence_by_design_teams_autohotkey_edge_native_messaging.md
