@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-09T15:36:32Z'
+generated: '2026-12-09T16:19:04Z'
 valid_domains:
 - admin
 - cloud
@@ -1308,6 +1308,30 @@ queries:
   - T1105
   - T1021.006
   - T1547.001
+- title: ARTEX — AI-Agent-Driven Offensive Framework — Threat Hunts
+  path: queries/threat-intelligence/2026-12/artex_ai_agent_pentest_framework.md
+  domains:
+  - endpoint
+  - identity
+  - spn
+  - cloud
+  mitre:
+  - T1505.003
+  - T1059.004
+  - T1059.006
+  - T1059.001
+  - T1105
+  - T1102.002
+  - T1552.001
+  - T1552.004
+  - T1003.008
+  - T1021.004
+  - T1110.003
+  - T1078.004
+  - T1087.004
+  - T1580
+  - T1098.001
+  - T1098.003
 - title: Persistence by Design — Teams Lure, Renamed AutoHotkey, Edge Extension and Python Native Messaging Backdoor — Threat
     Hunts
   path: queries/threat-intelligence/2026-12/persistence_by_design_teams_autohotkey_edge_native_messaging.md
