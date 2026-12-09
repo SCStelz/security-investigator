@@ -2,7 +2,7 @@
 
 **Created:** 2026-05-22  
 **Platform:** Both — Microsoft Sentinel (Data Lake) + Microsoft Defender (Advanced Hunting) + Microsoft Purview (audit / DSPM for AI)  
-**Tables:** UnifiedAgentObservability, CloudAppEvents, DataSecurityEvents, A365_JailbreakIncidents_KQL_CL, A365_QueryLakeAudit_KQL_CL, A365_AgentToolDaily_KQL_CL, A365_AgentToolFailuresDaily_KQL_CL  
+**Tables:** UnifiedAgentObservability, CloudAppEvents, DataSecurityEvents  
 **Keywords:** Agent 365, A365, AI agent, Copilot Studio, Work IQ, prompt injection, jailbreak, Prompt Shield, XPIA, MCP tool, gateway tool, ExecuteToolByGateway, ExecuteToolBySDK, InvokeAgent, InferenceCall, token usage, ToolName, Power Platform Connector, agent telemetry, conversation, tool call, prompt forensics, agent observability, CloudAppEvents CopilotInteraction, Observability SDK, OpenTelemetry, OTel, Advanced Hunting, Defender-only, RawEventData, data plane, Purview, DSPM for AI, unified audit log, DataSecurityEvents, ClientIP, agent map, agent-to-agent, agent orchestration, sub-agent handoff, sub-agent, ConversationId, compound conversation ID, blueprint grouping, SrcAgentBlueprintId, multi-agent solution, agent communication map, agent topology  
 **MITRE:** T1078.004, T1059, T1087, T1530, T1071.001, TA0001, TA0007, TA0009  
 **Domains:** cloud, identity  

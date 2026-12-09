@@ -115,9 +115,11 @@
     {"id": "docs", "name": "Docs and community KQL", "detail": "Microsoft Learn, Azure-Sentinel and Defender hunting-query repos"}
   ],
   "enrichment": [
-    {"id": "ipinfo", "name": "ipinfo.io", "detail": "Geolocation, ISP/ASN, hosting"},
-    {"id": "abuseipdb", "name": "AbuseIPDB", "detail": "Abuse confidence score and community reports"},
-    {"id": "vpnapi", "name": "vpnapi.io", "detail": "VPN / proxy / Tor detection"},
-    {"id": "shodan", "name": "Shodan", "detail": "Open ports, banners, CVEs, tags"}
+    {"id": "ipinfo", "name": "ipinfo.io", "detail": "Geolocation (city, region, country, coordinates, timezone), organization and ASN, and hosting-provider identification. The baseline lookup every other source builds on."},
+    {"id": "abuseipdb", "name": "AbuseIPDB", "detail": "Community abuse confidence score (0-100) over a 90-day window, total report count, whitelist status, and the most recent report comments with categories such as brute-force, phishing and port scan."},
+    {"id": "vpnapi", "name": "vpnapi.io", "detail": "VPN, proxy, Tor and relay detection for the IP. Helps separate genuine sign-ins from anonymized traffic when judging geographic anomalies."},
+    {"id": "vpndetection", "name": "VPNDetection", "detail": "A second, independent VPN, proxy, Tor and relay verdict. Cross-checking two providers reduces false positives from a single data source."},
+    {"id": "ip2location", "name": "IP2Location.io", "detail": "Fraud score with a high-risk flag, VPN, proxy, Tor and data-center indicators, usage type and threat category. Also a geolocation fallback when ipinfo.io returns no result."},
+    {"id": "shodan", "name": "Shodan", "detail": "Open ports, detected services and versions, banner snippets, operating system, known CVEs, CPEs, reverse-DNS hostnames and tags such as honeypot, C2 and self-signed. Falls back to the free InternetDB when no full key is available."}
   ]
 }
