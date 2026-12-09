@@ -98,6 +98,8 @@ DeviceFileEvents
           InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessSHA256
 | order by Timestamp asc
 ```
+
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1Vf2_TMBD9KqcIiQ2l2QbbhAYCqm5TK-0XWwChdUwmuTaGxA72NV3U9btzdpK1G_zBByB_tJHPvnt-791lEShRYHAQHKJIT3TyE1Alpi4J095E5ggG3QYQKgUjlNVFT2lCSI0ugzD4NUNTx3hHPkMlEzzmQ0cVKrJjdQ_zDA2CWztzWVCldi4pg3EQpTlXGwdjBfxos9pUCEoytFx5infwYRxsvJeb34bnX24vjwbnn48ux-MoesE_dEfP_j1Be_jr7WDYj7sUGRW5z3EPpdE_MCGIZYGWRFGG0NzI5Qyhn5DUKq5Lfu8q8ZvOUzQXgrKwwdE8IyVJCpJqemF0gtauTvwRGuiiYHZPpPpb9GrYf7m3z0ybWY6HaBMjSwfE802M1wJl2ImmzXMLVk6VoBnz7gS0tSUsQBiSE-G2j2cvt3d2m1irbgqkfZpGFGA9UVmu4mV3gTX2o7efRofvHPmwBY9IbSOO09Yr4LxiI-hDkqNQDLOSRquC7cGlGaOysA1Gz-0bLlVDJgmk5b9p1ku0msiUL8bmY-6rh0syrogJETkaiiXlj9zb1J0Ls7rMwynGuwYLeGGxWEm8XHZJ_9O8RvPEIDe5SuqROpVqxnWCg-0wkIrQVCIf6plpVjx1V1ihkVQzby57x-hAEE61ccujouQ6HCgkGYwxyZTkApzjOoh3dl_vBzdsdky4K3haYNr0HYeD46dUtjQyeVvc_k8s0HACG2uUPiVyE-ZuOs0ZMAsRQWxQEAjbEbHy0gHTpXO-hFcp9Z4ByQhTblbM6xAchSx97aVkTklItW4Z7mg3YVxLw0YpK03wkWenZIivenubIQfRMqMIlSvkJi9X8bqEPqdsJsM6KhhdRnCmW1TeKq2x89oPaOs87mKW-eQcqWRi2b01lMLaEKwG8d167fXEb2xmu2ZU_AaFM9PajsfOcBem-hAnHprX6HrRrro5yZKdiiTjufaweZQeS8xT3rkIhtrSWfft6ZowWLK1bN9a5C8KmRkub5a_Afql7ZmjBgAA) — prefilled NRT rule; review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows in an uncompromised environment (verified clean at authoring). Any result indicates encryption in progress — respond immediately.
 
 ---
@@ -127,6 +129,8 @@ DeviceRegistryEvents
           InitiatingProcessFileName, InitiatingProcessCommandLine
 | order by Timestamp asc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1V207bQBD9ldE-JVIaMKWoompVlICIuJQGCx4wqpb1JN7W3nV313GtkH57Z33BFKj4gfop2dk5M-ec8XjNFM-Q7bMp8vhUix9gcCmtMxXcGa5iqZYQFTvbwS6M49THp7jgRepmQiugC1DyNM15jgZynUpRsRH7WaCpQvzlatyVFDhvQQ9XqJyN1D2UCRoEgkfrpFbfnMxwMIRPwJd6ECTD_s6gSz7BChJu4XPEomiScmvRRlHTVsQoA-jR5sWESWEMlb5CY6laFF34XqXPv6yswyxiNZku84qnBZ6TMvDxN0TsuuNYl7mH3OjvKByE1LR1PMtH0PD0KSM4EJ5SWOX0-1Evo-fwT46m3PFRw6N5Zko6yR3JdGG0QGuPZNomPgtNdJYRh1OpkDwwRYpTtMLI3DdTO-GoZwsuQXCl7o0ujXRo4WECCtIVnG4GADgInRHhTFqMIdHW7bepaPx0ULywTmd_DcaCbPB12pkR3iwYHJ-cnpHgX47C64P54XMPo0cQw9qP3PtlPckajhqyVKkfuZXkMB6PCeo1f6MHD8ekDk_RuFC69JXRH7QEpCe11RceAv1fr3vTN5sO9b_o_xJ9YZA2gxLVTJ1JVRB9tr-3PWJSEasVT491YegoGG-3Ul7iiui6inRM5DLpFJ5wh0tt_PEsy7lwFMikMxiiSJSkGoRyw8IgCHYoFAa77_fYLb0SSKJmqGKMmzeUrrH5E0NIBU-eaEEpXdIb5E3oB6P0m0nfWWqcDBq8sBtbp7kv5GXdInfIIYHxEyl71XrdHik3HMNEk84psW5a-urXKwQPVRe0E2xjnQ8RFLx98w4GJLWpckd17zDhK6nN8ANIq2skf9sUqnW35ERnNge58AIspMkw9paRDKQ_0ZJ-29SK3azbU7_fSMAzLpJm5TTHs_hIYhrTzTU7Js3Ou-9L96qwDVluD2gI6fvgTIGb280fZroqMYcGAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows expected in a clean environment (verified at authoring). The `.dlock\DefaultIcon` branch is definitive; wallpaper-policy hits alone may be benign GPO activity — corroborate with Query 1.
 
 ---
@@ -186,6 +190,8 @@ DeviceProcessEvents
           InitiatingProcessFileName, InitiatingProcessCommandLine
 | order by Timestamp asc
 ```
+
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1UbW_TMBD-Kyd_oZPSLkW8SENDTF2nVdoQiIh9WKbJta_NscQuttMuKuW3c07aFdjGDyDKh9i55_z4ee5uLYysUByJS-k94BJN6Jd2DqpE6cjM4RBUIY3BEjR5OS15TyTie42uyfA-MPIUl6Twk7MKvR_HDD43P2BVoEPgcPSBrLkNVGHvAN6DnNvesDjYx_TOqMSPTAOOf0IuVrgMdaBygPeYC5BGwzb5yFYVLy_IIBTS30rTQC8XqmRUAvGDSUf63ZIvkechFwd8FvBj3TOJOHbUQlv2FxH_gOg9A_mQi6vJx_HXLM9HnUD-n2T5jLFh_VAzoXj3hbPfUAXIWBcfZLVIoFMyKpHAiVK2NqFb7ARKnkiedFS7Z2IokAys-jZwj3z067cc7KirSzxFrxwtol2tr4H5eWYl9YVVdy88zKxD40n1mahGoxA0c3e1ihDI65fp8NW-dBRHwxUZbVfb0oK2tLZywZIk7MxmFJfany4kUf-Hqtvjpg2sHMWbwFbS4xRqo9HB35YM-GayRBcyCmUs8yfo7OjyDdbrvQWbzQ77f8oyc8hdbFQzMZdk6oBeHL1JE0EmoFvK8tzWjreGg3Qrwxfmyvkb1qCgebFTZyQDzq1rWmlmrAOOl9JHrRJRUXCYoSoM8Vmc7Vpkw_RtOkjTobjhokPFRYjMUZ-0YnGIGD9hjXs8hWDFTWWnnsmiHkBWkAd-JcSULLuTxttqJR0eMlT7vjX9O2ymVjrNfRqov7PNgw-4GMDImhm5CkIR59auW2KjxnaJyY0NfICXpiWLnEdXZA4rGUUzMjofpL97Fz12WLIysKJQwGcel4Qehv3X7Yggb9ufNIOFdAHsjNPuCcfLkokmsRKsOOva8mn1uV5vd7Nm0Q1uVXQt3G1P9BlhqTlyLc6tbyfIw5RuFxs22Z94jzy9uUpxc7P5BTTicDAHBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows expected (verified clean at authoring — the 3,000+ `wevtutil` executions in-window were all benign `im` manifest installs, correctly excluded). Any `cl`/`Clear-EventLog` hit warrants review.
 
 ---
@@ -220,6 +226,8 @@ DeviceProcessEvents
 | where DistinctTargets >= 3
 | order by DistinctTargets desc
 ```
+
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1W247bNhD9lYFeKgOy1043QZIil22cYA1sgrQ28rJaLGhqbBGWSJWkpFUs59szJH1r3E-oX8zLcDhzzpmhtpFkJUavoz_rYgMWdSkks0JJUCswyGstbJfAkvFNXSXAZAY3U9rQjeBooiT6p0bdLfDJko8CLcytqu6EsfAGso58Cx7fp1ErZIYrlFkaJWnUGOP_TVvpxo_aJcq1kOgnpTHINM-DbclVWdUW97MyHGVZGwbSZmGwyXhwVbPaxRduQGnCydZw05DFw-CPVE7Rhf9VK8rBfGxQWpPKHtocNYKQazQOgkcrSowH8BbYWsWTfHCy-SQK_ELAkfEPiOkePsKncJFEez6eHCeValGbHIvitNSaPEzOfO_D-qDKkuC-I1QgZ-aRyc7fRPj6s5kwbFlgQNShPpwHVsIC2tPcOyeKCH9YML1Gi9l-k2iyylhNScdkoRm38fs0it-JQZou4yNvPXHWe776A1f9gaf-yFHv-OkdN73jpSdO-gMfveeiDzw45xQnTJL_SHdwBoYwUlksK9vFv0TujUxNp7T4jjAlzQnJbbAyTn5c1dJeHEvgZFKyDT4avDCiwJ4PklTC2W8f4L-OXcYeTpI-tLFzROmshYwXpCRjWVnR3h07bbGns61w37KDIE-nrwRmUlhBFSnX-8sO0qOiPHdMF58L9Fc43r6B36ladV3gFA3XonIKp5qdUtqcDKbIsjvFN78ZQNkIrWRJZQGVxorp0BHS-tl4cg1BeBTQldNiRQMo68KKqkDwYjGiQd8pNHLVUHs49guIp15NqBP4poqaCmies0y1hG51bDMQ9JVAkFcCt12FevgtgRtune-pIM9W6W5A9QcMTK60BadV8mQV1LKgTGBFSBkfiAs32weHZkRAsAK1XQhbHHvfodldhSCuTm1unzECYbDdnsjZ7Q6O_oeUkFhppMdA8m4mPwtJ3cBEr1-Mk0hIelYaVtyqWtPSZDTeozZHyoQQJ8hysc4PYH5gFtcUiUfSu__YMOOgTaJSWI0L5LkUdBd5u48Wk-uXr2hrMXn-4tloPJ748fWrcfRAeie4ytLBk7lElaQj0ecLaK8uYV1pVYLN8cgiOGqGhXvaWldhh_4LSvutioatsPkFfCNY5MJQJ3PrllSwdhIYElK685IBzaRRZcvIqxFryYoRzIwqCAcfQYahJ4mM5CNWnV8Ux75A3nxjgJgrrdEf-4teZUFZTIbXg_BqL5EEcH7T7G9HmvNoO8LZ-_P43G_3qwvSiIOLcUoKj8az7JPAIiPLbXRLb8eX8AFxqotoR6SbG3od6KPA6hp3D7ufcy1TsmgIAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows expected in a clean environment (verified at authoring — in-window service-control activity targeted unrelated services like the Azure guest agent and never ≥3 DeadLock stop-list targets together). Any hit is a strong pre-encryption indicator.
 
 ---
@@ -250,6 +258,8 @@ union
           InitiatingProcessFileName, InitiatingProcessCommandLine
 | order by Timestamp asc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUW2_aMBT-K0d-AilFgQElnTapglUgtV03eCvVZJwT4s2xM9uBRZT_vmMI7W6a9lBpforsk_NdzmfvmOYFsgs2QZ5eG_EFUAtbl95YyLnLwW0RSxaxrxXaeoHfPNUq9DClQ3TwBtKaOkjRul8y3s3SbDiIe7HAPo-zOOnH4jx5JYb93mDFsxGPV0nSR9EfrZIV59l573w0Gg67PEl7SdZfsof266WutDR6qQFaE9xIgVdS4bsNau_gsB5hm6NFkHqNzlPtJy8LbLXhLfC1aXXz9lPJfHrZGwypElpHwuGIRKBOYW4qK5AULFlAWLJ29APonTUCnXvCfXnQBuEX3FnB13hteNogvzzuEwIhL_UjlNZ8RuFhQX2d50UZNdURHCndUkIiCB41X0alaO-4z6MG8yDgtGZaesk9EW4UPv_529HYFAXX6bXUSBmzlcIJOmFlGZSGVEobqM3ej6HgXuSQUS59jlBWKyVJYwp_CC6ROgtOcGGNc5ARfhRkBsQICA9k8OBMkQngUWGB3tYdYsAVWr-QXv3tSpiVQ7shaKNht3v2aL8_dfi_IjKLdFu1qGf6RurKo2MXwzhiUnvizdWUpktb3U7c0J3jBq30NXHN5To_qRhzj2tjw_YNV1tuw4wK6S0uUORaEgi1uWeLbn80ZA80PxQ0T4obppciiKdjtvhXoVvufrLW59JBenC3AzNnFNEhzQWmFCFUdQQrFToFJ8NcjqbYSoPl2pkiEIbZxw6Mjc6kLcAJUyJspc_hA71mkp6v7tkgOEY3jeRPMJMhoAfe97tmd1GXeHBA5MeUHrdn6ZVElVLljk2N87enZ_SUBrYnx92lc0hPprcV7h_23wF7WTzDbgUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows expected in a clean environment (verified at authoring). Any hit is a confirmed encryptor presence — respond immediately.
 
 ---
@@ -284,6 +294,8 @@ DeviceNetworkEvents
           InitiatingProcessFileName, InitiatingProcessCommandLine
 | order by Timestamp asc
 ```
+
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVVW0_bMBT-K0d5aqUS6BhFYtqkrh2iEmNsdE8UIWOfNqa-pLbTkpX-9x0nDXRsTHtfVDWWz-0737lknRimMTlJhsjEueVzUMjme14GBGE1kwYMhpV1c_ArxDzpJIsCXTnGh0BWCgMMKzUP70GU5Ezy1vXEAD2TRJBTRU5TJZd4p-zssHeUcqsnSYeEr0leGEdpOnPIQgUrJTy1_a5co5DM4Mpbo6TBP7iKauJOFEer3OH8eMXe2Lccj50JvaJnwgILcZj9uL_nS7R-lvvFYiFSa6Q1k-Sm_W5ihriUHC9qNj4t0QQ_MY-wytAhSDNDH0j5NkiNrTZ8ADazrW7Wftb5htoG_O4UZMzfMlNCa8tduwZq3a86hHyHnknyqtYuFVHtEXJn75EHGBMaH5jOO7DFT-XuQJ9HrOMyp_OTs-Y4umxOl9aFLYn1MzIySBYo20tnOXp_KtXW5W-igdWaGXFO5aCucYXCIXruZB5Dx46TLiIcfRmAZoFnMKXMQoaQF3dK-gwFvNqUHnYaM6BCjcGVKfSJVIfeqiIG2efWGKxShamzGhhFMmxGnkVFBkgPzJBHZYt4EiQvybWQnFEsBqRE9aQXriixCl2EAhUUgst4qP_lUoYypTyZQhfGMqi_DxUhC2RWw1qvn2uz2TRO_ge2pg5pnRhejsxnaYqAPjnpHXQSaQK6JVNntnB01U0PtqRc4RIdGRMjceQL3bA1IAgz66Jg23h9IwbEsrOKdLQMDsfIMyMpILm8Tsbd3tFxckOtibQtNBqBop4LEif9l8lvK0YX7F84T2kglnElzCI3kQr5NCBxOuOEVBwWHl2HglDCmkYl7grSjrUluumXWx_2CCDZaOmxIblhsVM54dY5VDHSSoYMvtKKluihu9dL4WPcDBWCphtYqDvH2Ydyf3hxBYqV6GI9aKmRzyFOK7AVE9fr7W3cFkTMZ8azeqTr65E4lagEaa6TM8J60XxPmo5ONlRP3_ce6YsRXIGbm81PFT4fiHcGAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows expected in a clean environment (verified at authoring). Any hit warrants investigation of the device/user and correlation with the endpoint queries above.
 
 ---
