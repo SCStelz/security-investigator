@@ -435,6 +435,8 @@ StorageBlobLogs
 | take 25
 ```
 
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1Uy27bMBD8lS1PMio48iNpY6AFXBtpDOSFxj3VQUCLa5uNRKp8pHFV_3uXlpnYQQ89V6fVcpbcmR2yZoqXyAbs1mnDlwjDPNdeORh6t9JG_uJOagVnXBbeoGUp--HRrKf45Kjo6Aj-rW6mCHpTcLfQphzA8BySXiZaoA2MueNwwR8QktNMvG3N1G7LT4WeX-gl1f6Gnys0CFIt0YZ9750sMWnBR-BLnXRWrRfMrePO25EWCG-kgmTGulk2YymEoBODbgz6MTiZsb_v0mzSj7X9rBeDfgxOd7XWlyUn7ggzBfQF9iiuKwsfYKtO0kqblesKzVahsFQS-XuLLnnOXtFMUjiO6KaboPkB_CWdQi9ix5IUUrmb3ASsaI4d8aJAM6mGQtAwbMQ2mOf9XqH2GjiTxrrdLEOFVMmUJvAZVWgYRcRd8AMYf3oFa1DzdXRLw_MLkqesQ3M9_47UudhLDasq_L_MgxxofIFjtLmRVRCLfDhGR4XgFd-5DwXwPCcSwJ3DsiLhEprcoTtv0JTSWooupS25y1cp0JwBjdHGtsBpsDt386Zf24ZzuVzBoy58ibAwugQOlnxZkFEEKifdmnivyTVC5sQZcoPbPC9INustBs9TUzx_QAOV0XOqbhMrTtq7qXTFwW2kfuMlGkBdH-qy2cDMdzunXVrZU5TSSV0_m49-dWXTPRe14nH_n4oLExRS-XpC7Sjv6MkanGQpk4pEe-TFufaGUp12tpPgFh_R0HnEv0QhfRm1GdG5S23CwkjTxci3KqWslM7gFPOVkmEWbPCNTTvHvYyWpp3s3ft2lvXZXcoaGmNcSCW3N52Q9S47XVdhyl8tGhaRE3EmsRAEq9lV8ybvzZRtiIMdWrqnbOCMx83d5g_YEn6YvAUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+
 ---
 
 ### Query 9: Storage SAS Token and Anonymous Access Detection
@@ -470,6 +472,8 @@ StorageBlobLogs
     by AccountName, AuthenticationType
 | order by AccessCount desc
 ```
+
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1U227aQBD9ldE-GZUkkDRVi9RKFJoGNTcJ-lRH0WIP9hZ7190dk7iUf--sjQMkL_2A-sXyzJnZM2fOei20zFEMxJSMlQnCdDiFmVmiBqljGGqjq9yUDoZRhM7BGAkjUkaLrvhVoq1m-ERcfnIC_9Yh1Ay9yyQtjM0HMLyE4KwXd8BYGEuScCWXCMGHXvymE-pty8-ZmV-ZhGv_wGOKFkHpBJ2n8UAqx6ADn0AmJuinnR1mWFKKmlQkPXBWFb4MglAwwVB0IRTP3F583llcZCpJKRR1P1fmubTqN0KogZ9mkpEpNcFHiPw76HSb3FgxLx3R5M5xLm6SI5llaCfFMI4tV7bYBpPzxA8OX6G6cN4Cbwu09RQH-OfoDa9wDz2VeZHh7fwnb-qwoA59w2oPfKGsoynythiodDBjPb-i9p0xbkFXcoeRTy8wDWReeVn8tA2b1-qzY2yZ4RhdZFVRe2ggJrEHLSpwW_eY3ail4zXXdiJvJ-c9Ip_tFCyxyryYIA-OgrA87fXfwtxQCpJ9kPImj6xyS5CNh3Ok1MQOKJXEvAvJsS-arARVs6GKW8aK15gc7x__qLhjZpgTPhXKVod8ts3JgGMwV6-QraFJKhaKi6W1kv2i9Mo7N6m5HrMmkndOM0XZ_i28Mfro1ku49doA1uvXim42_jjO7ITnUFAHWoNywBSu0x70X_1D9RcW-Temo2qir5UuCZ0YvOt1hdKEdiWzS1NaDvWPe1sBp7hCyyRZvRxjVeatsiO-DImxPjGyWI8is2YRDMkVWZxhlGrF53HHH2LWPz99zyl-n_XEfVc0049xobSqd8Co9TZaX6CB-O7QihY5iS8UZjHD1uKm-YvvOUFseAo3dHzxxYBsiZv7zV-lNUE27gUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
 
 **What to look for:**
 - **`Anonymous` access to non-`$web` containers:** Likely misconfigured public access
