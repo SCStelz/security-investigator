@@ -92,15 +92,21 @@ function parseHash() {
   const params = Object.fromEntries(new URLSearchParams(qs || ''));
   return { section: parts[0] || '', arg: parts.slice(1).join('/'), params, qs: qs || '' };
 }
+const SECTION_ACCENT = { '': '#4493f8', architecture: '#4493f8', skills: '#a371f7', queries: '#3fb950', mcp: '#d29922', 'mission-control': '#f0883e', mitre: '#39c5cf', usecases: '#db61a2', start: '#a371f7' };
+const MCP_LAYER_ACCENT = { data: '#4493f8', knowledge: '#3fb950', agentic: '#a371f7', visual: '#f0883e' };
 function route() {
   const { section, arg, params, qs } = parseHash();
   const view = VIEWS[section] || VIEWS[''];
   const key = `${section}?${qs}`;
   $('#nav').querySelectorAll('a').forEach((a) => a.classList.toggle('active', a.dataset.s === section));
+  document.documentElement.style.setProperty('--sec', SECTION_ACCENT[section] || SECTION_ACCENT['']);
   if (current.key !== key) {
     clearTimers(); closeDrawer(false);
     const main = $('#main'); main.replaceChildren();
     view.render(main, params);
+    main.querySelectorAll('.cards').forEach((grid) => [...grid.children].forEach((c, i) => {
+      if (c.classList.contains('card') && !c.classList.contains('accent') && !c.classList.contains('click')) { c.classList.add('accent'); c.style.setProperty('--c', ACCENTS[i % ACCENTS.length]); }
+    }));
     current = { key };
     if (!arg) window.scrollTo(0, 0);
   }
@@ -120,6 +126,7 @@ const EXAMPLES = [
     answer: '1 Escalate, 2 Investigate, 3 Monitor. Each with a one-click prompt for the right deep-dive skill.' },
 ];
 let exIdx = 0;
+const ACCENTS = ['#4493f8', '#a371f7', '#3fb950', '#d29922', '#f0883e', '#39c5cf'];
 function playExample(box, i) {
   clearTimers(); exIdx = i; const ex = EXAMPLES[i]; box.replaceChildren();
   const add = (cls, tag, text, delay) => later(() => box.append(h('div', { class: `bubble ${cls}` }, h('span', { class: 'tag' }, tag), text)), delay);
@@ -139,14 +146,14 @@ VIEWS[''] = {
     main.append(
       h('section', { class: 'hero' },
         h('div', null,
-          h('h1', null, 'Natural-language security investigations with GitHub Copilot'),
+          h('h1', null, 'Natural-language ', h('span', { class: 'grad' }, 'security investigations'), ' with GitHub Copilot'),
           h('p', { class: 'lead' }, 'Explore how Agent Skills, MCP servers and a verified KQL library turn questions like “Is this user compromised?” into evidence-backed answers across Microsoft Sentinel, Defender XDR and Entra ID.'),
           h('div', { class: 'cta' },
             h('a', { class: 'btn primary', href: '#/start' }, 'Get started'),
             h('a', { class: 'btn', href: '#/architecture' }, 'See the architecture'),
             h('a', { class: 'btn', href: `https://github.com/${S.meta.repo}`, target: '_blank', rel: 'noopener' }, 'View on GitHub'))),
         h('div', { class: 'flowcard', 'aria-live': 'polite' }, tabs, box)),
-      h('div', { class: 'stats' }, stats.map(([k, label, href]) => h('a', { class: 'stat card', href }, h('b', { 'data-n': c[k] }, '0'), h('span', null, label)))),
+      h('div', { class: 'stats' }, stats.map(([k, label, href], i) => h('a', { class: 'stat card', href, style: `--c:${ACCENTS[i % ACCENTS.length]}` }, h('b', { 'data-n': c[k] }, '0'), h('span', null, label)))),
       h('div', { class: 'section' }, h('h2', null, 'Explore'),
         h('div', { class: 'cards' }, [
           ['Architecture', 'How a question flows from you to GitHub Copilot, skills, MCP servers and data, and back.', '#/architecture'],
@@ -156,7 +163,7 @@ VIEWS[''] = {
           ['Mission Control', 'The GitHub Copilot app canvas that launches skills, collects findings and tracks cost.', '#/mission-control'],
           ['MITRE coverage', 'A heatmap of ATT&CK techniques covered by the query library.', '#/mitre'],
           ['Use cases', 'Guided walkthroughs: triage, compromised user, IoC, posture, threat-intel campaigns.', '#/usecases'],
-        ].map(([t, d, href]) => h('a', { class: 'card', href }, h('h3', null, t), h('p', null, d))))),
+        ].map(([t, d, href], i) => h('a', { class: 'card accent', href, style: `--c:${ACCENTS[i % ACCENTS.length]}` }, h('h3', null, t), h('p', null, d))))),
       h('div', { class: 'section' }, h('h2', null, 'Design principles'),
         h('div', { class: 'cards' }, [
           ['Evidence over guesses', 'Every finding must come from tool output. Absence is stated explicitly and risk ratings cite their evidence.'],
@@ -268,8 +275,9 @@ VIEWS.skills = {
 function mcpName(id) { return id === 'enrichment' ? 'IP enrichment' : (S.mcp.servers.find((x) => x.id === id)?.name || id); }
 function promptRow(text) { return h('div', { class: 'prompt' }, h('code', null, text), copyBtn(text)); }
 function skillCard(s) {
-  return h('div', { class: 'card click', tabindex: 0, role: 'button', onclick: () => { location.hash = `#/skills/${s.id}`; }, onkeydown: (e) => { if (e.key === 'Enter') location.hash = `#/skills/${s.id}`; } },
-    h('span', { class: 'layer-tag' }, s.category), h('h3', null, s.title), h('p', null, s.short),
+  const c = ACCENTS[Math.max(0, S.meta.categories.indexOf(s.category)) % ACCENTS.length];
+  return h('div', { class: 'card click accent', style: `--c:${c}`, tabindex: 0, role: 'button', onclick: () => { location.hash = `#/skills/${s.id}`; }, onkeydown: (e) => { if (e.key === 'Enter') location.hash = `#/skills/${s.id}`; } },
+    h('span', { class: 'layer-tag', style: `color:${c}` }, s.category), h('h3', null, s.title), h('p', null, s.short),
     h('div', { class: 'foot' }, s.domains.map(domTag), s.mcp.length ? h('span', null, plural(s.mcp.length, 'integration')) : null));
 }
 
@@ -338,15 +346,17 @@ VIEWS.queries = {
   },
 };
 function queryCard(q) {
-  return h('div', { class: 'card click', tabindex: 0, role: 'button', onclick: () => { location.hash = `#/queries/${q.id}`; }, onkeydown: (e) => { if (e.key === 'Enter') location.hash = `#/queries/${q.id}`; } },
-    h('span', { class: 'layer-tag' }, q.folder), h('h3', null, q.title), h('p', null, q.overview.slice(0, 150) + (q.overview.length > 150 ? '…' : '')),
+  const folders = [...new Set(S.queries.map((x) => x.folder))].sort();
+  const c = ACCENTS[Math.max(0, folders.indexOf(q.folder)) % ACCENTS.length];
+  return h('div', { class: 'card click accent', style: `--c:${c}`, tabindex: 0, role: 'button', onclick: () => { location.hash = `#/queries/${q.id}`; }, onkeydown: (e) => { if (e.key === 'Enter') location.hash = `#/queries/${q.id}`; } },
+    h('span', { class: 'layer-tag', style: `color:${c}` }, q.folder), h('h3', null, q.title), h('p', null, q.overview.slice(0, 150) + (q.overview.length > 150 ? '…' : '')),
     h('div', { class: 'foot' }, q.created ? h('span', null, q.created) : null, h('span', null, plural(q.queryCount, 'query')), q.cdReadyCount ? h('span', { class: 'tag good' }, `${q.cdReadyCount} CD`) : null, q.tables.slice(0, 2).map((t) => h('span', { class: 'tag tbl' }, t)), q.tables.length > 2 ? `+${q.tables.length - 2}` : null));
 }
 
 /* ── MCP ──────────────────────────────────────────────────────── */
 VIEWS.mcp = {
   render(main) {
-    const card = (s) => h('div', { class: 'card mcp-card' }, h('span', { class: 'layer-tag' }, `${s.layer} · ${s.kind}`), h('h3', null, s.name), h('p', null, s.summary),
+    const card = (s) => h('div', { class: 'card mcp-card accent', style: `--c:${MCP_LAYER_ACCENT[s.layer] || '#4493f8'}` }, h('span', { class: 'layer-tag', style: `color:${MCP_LAYER_ACCENT[s.layer] || 'var(--accent)'}` }, `${s.layer} · ${s.kind}`), h('h3', null, s.name), h('p', null, s.summary),
       h('dl', { class: 'kv' }, h('dt', null, 'Auth'), h('dd', null, s.auth), h('dt', null, 'Permissions'), h('dd', null, s.permissions), h('dt', null, 'Docs'), h('dd', null, h('a', { href: s.docs, target: '_blank', rel: 'noopener' }, 'Documentation'))),
       h('div', { class: 'tools' }, s.tools.map((t) => h('span', { class: 'pill tool' }, t))),
       h('div', { class: 'foot' }, h('a', { href: `#/skills?mcp=${s.id}` }, `Used by ${plural(s.usedBy.length, 'skill')} →`)));

@@ -100,14 +100,7 @@
     {
       "title": "Autopilot",
       "icon": "🛰️",
-      "detail": "Optional, off by default. Autopilot performs the one manual step in the loop, clicking a recommended follow-up, under hard governors. It uses the same launch path as a click, so runs queue one at a time.",
-      "bullets": [
-        "Defaults: up to 8 runs, 2000 AI credits (about $20), 3 hops deep, only findings at medium severity or above, inline output.",
-        "Absolute ceilings (25 runs, 20000 credits, depth 6) apply on top of whatever you configure.",
-        "A critical finding stops the chain and waits for a human to approve or stop it.",
-        "Scope is the owning session only: one session never spends credits because of another session's findings.",
-        "Every hop is recorded in a trail you can review."
-      ]
+      "detail": "Optional and off by default. Automatically clicks the recommended follow-ups on new findings, within a run, credit and depth budget you set. It pauses for your approval on any critical finding."
     },
     {
       "title": "One run at a time",

@@ -61,6 +61,19 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px 20px 60px; min-heig
 .bubble .tag { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: block; margin-bottom: 2px; border: 0; background: none; padding: 0; }
 @keyframes pop { to { opacity: 1; transform: none; } }
 
+/* home color accents */
+.hero { position: relative; }
+.hero::before { content: ""; position: absolute; inset: -40px -60px auto -60px; height: 340px; z-index: -1; pointer-events: none;
+  background: radial-gradient(520px 220px at 18% 40%, rgba(68,147,248,.16), transparent 70%), radial-gradient(420px 200px at 82% 30%, rgba(163,113,247,.13), transparent 70%); }
+.grad { background: linear-gradient(90deg, #4493f8, #a371f7 60%, #db61a2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="light"] .grad { background: linear-gradient(90deg, #0969da, #8250df 60%, #bf3989); -webkit-background-clip: text; background-clip: text; }
+.stat { border-top: 3px solid var(--c, var(--accent)); }
+.stat b { color: var(--c, var(--text)); }
+.card.accent { border-top: 3px solid var(--c, var(--accent)); }
+.card.accent h3 { color: var(--text); }
+a.card.accent:hover { border-color: var(--c, var(--accent)); box-shadow: 0 6px 20px -10px var(--c, var(--accent)); }
+[data-theme="light"] .stat b { color: var(--text); }
+
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .card { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 8px; color: var(--text); transition: border-color .15s, transform .15s; }
 a.card:hover, .card.click:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-2px); }
@@ -242,3 +255,27 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
   .toolbar { top: 50px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .bubble { opacity: 1; transform: none; } }
+
+/* section accents (--sec is set per page by the router) */
+.layer-tag { color: var(--sec, var(--accent)); }
+.page-head h1 { background: linear-gradient(90deg, var(--text) 35%, var(--sec, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
+.page-head::after { content: ""; display: block; width: 56px; height: 3px; border-radius: 2px; margin-top: 14px; background: linear-gradient(90deg, var(--sec, var(--accent)), transparent); }
+.chip-btn.on { background: color-mix(in srgb, var(--sec, var(--accent)) 16%, transparent); color: var(--sec, var(--accent)); border-color: var(--sec, var(--accent)); }
+.layer { border-left: 3px solid color-mix(in srgb, var(--sec, var(--accent)) 55%, var(--line)); }
+.layer.on { border-color: var(--sec, var(--accent)); background: color-mix(in srgb, var(--sec, var(--accent)) 12%, transparent); box-shadow: 0 0 0 1px var(--sec, var(--accent)); }
+.panel .item { border-left-color: var(--sec, var(--accent)); }
+.flowlist li::before, .loopstep .n { color: var(--sec, var(--accent)); }
+.flowlist li::before { background: color-mix(in srgb, var(--sec, var(--accent)) 16%, transparent); }
+.loopstep.on { border-color: var(--sec, var(--accent)); background: color-mix(in srgb, var(--sec, var(--accent)) 12%, transparent); }
+.uc-list button.on { border-color: var(--sec, var(--accent)); background: color-mix(in srgb, var(--sec, var(--accent)) 12%, transparent); }
+.mc-tab.on { border-bottom-color: var(--sec, var(--accent)); }
+.step::before { border-color: var(--sec, var(--accent)); }
+.step.show::before { background: var(--sec, var(--accent)); }
+.timeline::before { background: color-mix(in srgb, var(--sec, var(--accent)) 35%, var(--line)); }
+.stepcard::before { background: var(--sec, var(--accent)); }
+.stepcard { border-left: 3px solid var(--sec, var(--accent)); }
+.callout { border-left-color: var(--sec, var(--good)); }
+.legend .bar { background: linear-gradient(90deg, rgba(var(--heat-rgb), .08), rgba(var(--heat-rgb), .75)); }
+.card.click.accent:hover { border-color: var(--c, var(--accent)); box-shadow: 0 6px 20px -10px var(--c, var(--accent)); }
+.section h2 { display: flex; align-items: center; gap: 10px; }
+.section h2::before { content: ""; width: 4px; height: 1.1em; border-radius: 2px; background: var(--sec, var(--accent)); }
