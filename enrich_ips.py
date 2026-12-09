@@ -27,6 +27,9 @@ if sys.platform == 'win32':
 # requests' timeout param is per-socket-op; this caps the entire call
 REQUEST_TOTAL_TIMEOUT = 8  # seconds — prevents slow APIs from hanging the process
 
+# IP2Location.io fraud_score (0-100) at or above which an IP is flagged
+FRAUD_SCORE_FLAG_THRESHOLD = 75
+
 # AbuseIPDB category ID to name mapping
 ABUSE_CATEGORIES = {
     1: "DNS Compromise", 2: "DNS Poisoning", 3: "Fraud Orders", 4: "DDoS Attack",
@@ -51,6 +54,7 @@ def load_config() -> dict:
         'abuseipdb_token': 'ABUSEIPDB_TOKEN',
         'vpnapi_token': 'VPNAPI_TOKEN',
         'vpndetection_token': 'VPNDETECTION_TOKEN',
+        'ip2location_token': 'IP2LOCATION_TOKEN',
         'shodan_token': 'SHODAN_TOKEN',
     }
     for config_key, env_var in env_token_map.items():
@@ -84,6 +88,13 @@ def enrich_single_ip(ip: str, config: dict) -> dict:
         'vpndetection_proxy': False,
         'vpndetection_tor': False,
         'vpndetection_relay': False,
+        'ip2location_vpn': False,
+        'ip2location_proxy': False,
+        'ip2location_tor': False,
+        'ip2location_datacenter': False,
+        'ip2location_fraud_score': 0,
+        'ip2location_usage_type': None,
+        'ip2location_threat': None,
         'abuse_confidence_score': 0,
         'total_reports': 0,
         'is_whitelisted': False,
@@ -179,6 +190,61 @@ def enrich_single_ip(ip: str, config: dict) -> dict:
         except Exception as e:
             print(f"  [vpndetection.io] Error for {ip}: {str(e)}", file=sys.stderr)
     
+    # 3b. IP2Location.io enrichment (only with a token; also a location fallback for ipinfo.io)
+    ip2location_token = config.get('ip2location_token')
+    if ip2location_token:
+        try:
+            url = "https://api.ip2location.io/"
+            headers = {'Authorization': f'Bearer {ip2location_token}'}
+            response = session.get(url, params={'ip': ip}, headers=headers, timeout=REQUEST_TOTAL_TIMEOUT)
+
+            if response.status_code == 200:
+                ip2l = response.json()
+
+                def clean(value):
+                    # IP2Location uses "-" for unknown/reserved values
+                    return None if value in (None, '', '-') else value
+
+                # The proxy block, fraud_score and usage_type come with paid plans; free plans only have is_proxy
+                proxy = ip2l.get('proxy') or {}
+                result['ip2location_vpn'] = bool(proxy.get('is_vpn'))
+                result['ip2location_tor'] = bool(proxy.get('is_tor'))
+                result['ip2location_datacenter'] = bool(proxy.get('is_data_center'))
+                if proxy:
+                    result['ip2location_proxy'] = any(
+                        proxy.get(flag) for flag in ('is_public_proxy', 'is_web_proxy', 'is_residential_proxy')
+                    )
+                else:
+                    # Basic plans: is_proxy is the only signal and cannot be split into VPN/Tor/proxy
+                    result['ip2location_proxy'] = bool(ip2l.get('is_proxy'))
+                result['ip2location_fraud_score'] = ip2l.get('fraud_score') or 0
+                result['ip2location_usage_type'] = clean(ip2l.get('usage_type'))
+                result['ip2location_threat'] = clean(proxy.get('threat'))
+
+                # Fall back to IP2Location geolocation only where ipinfo.io returned nothing
+                if result['city'] in ('Unknown', None, ''):
+                    result['city'] = clean(ip2l.get('city_name')) or 'Unknown'
+                if result['region'] in ('Unknown', None, ''):
+                    result['region'] = clean(ip2l.get('region_name')) or 'Unknown'
+                if result['country'] in ('Unknown', None, ''):
+                    result['country'] = clean(ip2l.get('country_code')) or 'Unknown'
+                if result['org'] in ('Unknown', None, ''):
+                    asn, as_name = clean(ip2l.get('asn')), clean(ip2l.get('as'))
+                    if asn:
+                        result['org'] = f"AS{asn} {as_name or ''}".strip()
+                if result['asn'] in ('Unknown', None, '') and clean(ip2l.get('asn')):
+                    result['asn'] = f"AS{ip2l['asn']}"
+                if result['timezone'] in ('Unknown', None, ''):
+                    result['timezone'] = clean(ip2l.get('time_zone')) or 'Unknown'
+                if result['latitude'] is None and ip2l.get('latitude') is not None:
+                    result['latitude'] = ip2l.get('latitude')
+                    result['longitude'] = ip2l.get('longitude')
+            else:
+                # A bad key (401) or quota exhaustion (429) would otherwise read as "not a VPN"
+                print(f"  [ip2location.io] HTTP {response.status_code} for {ip}: flags not populated", file=sys.stderr)
+        except Exception as e:
+            print(f"  [ip2location.io] Error for {ip}: {str(e)}", file=sys.stderr)
+
     # 4. AbuseIPDB enrichment
     abuseipdb_token = config.get('abuseipdb_token')
     if abuseipdb_token:
@@ -301,7 +367,7 @@ def enrich_ips(ip_list: list[str], max_workers: int = 3) -> list[dict]:
     config = load_config()
     results = []
     
-    print(f"Enriching {len(ip_list)} IPs using ipinfo.io, vpnapi.io, VPNDetection, AbuseIPDB, Shodan...\n")
+    print(f"Enriching {len(ip_list)} IPs using ipinfo.io, vpnapi.io, VPNDetection, IP2Location.io, AbuseIPDB, Shodan...\n")
     
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_ip = {executor.submit(enrich_single_ip, ip, config): ip for ip in ip_list}
@@ -314,14 +380,16 @@ def enrich_ips(ip_list: list[str], max_workers: int = 3) -> list[dict]:
                 
                 # Show inline status
                 flags = []
-                if result['is_vpn'] or result['vpnapi_security_vpn'] or result['vpndetection_vpn']:
+                if result['is_vpn'] or result['vpnapi_security_vpn'] or result['vpndetection_vpn'] or result['ip2location_vpn']:
                     flags.append("VPN")
-                if result['is_proxy'] or result['vpnapi_security_proxy'] or result['vpndetection_proxy']:
+                if result['is_proxy'] or result['vpnapi_security_proxy'] or result['vpndetection_proxy'] or result['ip2location_proxy']:
                     flags.append("Proxy")
-                if result['is_tor'] or result['vpnapi_security_tor'] or result['vpndetection_tor']:
+                if result['is_tor'] or result['vpnapi_security_tor'] or result['vpndetection_tor'] or result['ip2location_tor']:
                     flags.append("Tor")
                 if result['vpnapi_security_relay'] or result['vpndetection_relay']:
                     flags.append("Relay")
+                if result['ip2location_fraud_score'] >= FRAUD_SCORE_FLAG_THRESHOLD:
+                    flags.append(f"Fraud:{result['ip2location_fraud_score']}")
                 if result['abuse_confidence_score'] > 0:
                     flags.append(f"Abuse:{result['abuse_confidence_score']}%")
                 if result['shodan_ports']:
@@ -368,6 +436,16 @@ def print_detailed_results(results: list[dict]):
             flags.append("vpnapi:Relay")
         if item['vpndetection_relay']:
             flags.append("vpndetection:Relay")
+        if item['ip2location_vpn']:
+            flags.append("ip2location:VPN")
+        if item['ip2location_proxy']:
+            flags.append("ip2location:Proxy")
+        if item['ip2location_tor']:
+            flags.append("ip2location:Tor")
+        if item['ip2location_datacenter']:
+            flags.append("ip2location:DC")
+        if item['ip2location_fraud_score'] >= FRAUD_SCORE_FLAG_THRESHOLD:
+            flags.append(f"ip2location:Fraud:{item['ip2location_fraud_score']}")
         if item['abuse_confidence_score'] > 0:
             flags.append(f"Abuse:{item['abuse_confidence_score']}%")
         if item['total_reports'] > 0:
@@ -492,6 +570,12 @@ def print_summary(results: list[dict]):
     print(f"    Proxy IPs: {sum(1 for x in results if x['vpndetection_proxy'])}")
     print(f"    Tor IPs: {sum(1 for x in results if x['vpndetection_tor'])}")
     print(f"    Relay IPs: {sum(1 for x in results if x['vpndetection_relay'])}")
+    print("\n  IP2Location.io Detection:")
+    print(f"    VPN IPs: {sum(1 for x in results if x['ip2location_vpn'])}")
+    print(f"    Proxy IPs: {sum(1 for x in results if x['ip2location_proxy'])}")
+    print(f"    Tor IPs: {sum(1 for x in results if x['ip2location_tor'])}")
+    print(f"    Data center IPs: {sum(1 for x in results if x['ip2location_datacenter'])}")
+    print(f"    High fraud score (>={FRAUD_SCORE_FLAG_THRESHOLD}): {sum(1 for x in results if x['ip2location_fraud_score'] >= FRAUD_SCORE_FLAG_THRESHOLD)}")
     print("\n  AbuseIPDB Detection:")
     print(f"    IPs with reports: {sum(1 for x in results if x['total_reports'] > 0)}")
     print(f"    High confidence (>75%): {sum(1 for x in results if x['abuse_confidence_score'] > 75)}")
@@ -513,7 +597,7 @@ def print_summary(results: list[dict]):
     if honeypot_ips:
         print(f"    🟡 Honeypot tagged IPs: {', '.join(honeypot_ips)}")
     print("\n  Overall:")
-    print(f"    Clean residential IPs: {sum(1 for x in results if not any([x['is_vpn'], x['vpnapi_security_vpn'], x['is_proxy'], x['vpnapi_security_proxy'], x['is_tor'], x['vpnapi_security_tor'], x['vpndetection_vpn'], x['vpndetection_proxy'], x['vpndetection_tor'], x['abuse_confidence_score'] > 0]))}")
+    print(f"    Clean residential IPs: {sum(1 for x in results if not any([x['is_vpn'], x['vpnapi_security_vpn'], x['is_proxy'], x['vpnapi_security_proxy'], x['is_tor'], x['vpnapi_security_tor'], x['vpndetection_vpn'], x['vpndetection_proxy'], x['vpndetection_tor'], x['ip2location_vpn'], x['ip2location_proxy'], x['ip2location_tor'], x['ip2location_fraud_score'] >= FRAUD_SCORE_FLAG_THRESHOLD, x['abuse_confidence_score'] > 0]))}")
 
 
 def extract_ips_from_investigation(json_path: str) -> list[str]:
@@ -600,12 +684,14 @@ def main():
     print(f"{'='*80}")
     for item in sorted(results, key=lambda x: x['abuse_confidence_score'], reverse=True):
         flags = []
-        if item['is_vpn'] or item['vpnapi_security_vpn'] or item['vpndetection_vpn']:
+        if item['is_vpn'] or item['vpnapi_security_vpn'] or item['vpndetection_vpn'] or item['ip2location_vpn']:
             flags.append("VPN")
-        if item['is_proxy'] or item['vpnapi_security_proxy'] or item['vpndetection_proxy']:
+        if item['is_proxy'] or item['vpnapi_security_proxy'] or item['vpndetection_proxy'] or item['ip2location_proxy']:
             flags.append("Proxy")
-        if item['is_tor'] or item['vpnapi_security_tor'] or item['vpndetection_tor']:
+        if item['is_tor'] or item['vpnapi_security_tor'] or item['vpndetection_tor'] or item['ip2location_tor']:
             flags.append("Tor")
+        if item['ip2location_fraud_score'] >= FRAUD_SCORE_FLAG_THRESHOLD:
+            flags.append(f"Fraud:{item['ip2location_fraud_score']}")
         if item['abuse_confidence_score'] > 0:
             flags.append(f"Abuse:{item['abuse_confidence_score']}%")
         if item['shodan_vulns']:

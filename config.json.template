@@ -12,6 +12,7 @@
   "abuseipdb_token": null,
   "vpnapi_token": null,
   "vpndetection_token": null,
+  "ip2location_token": null,
   "shodan_token": null,
   "output_dir": "reports",
   "memory_file": null,

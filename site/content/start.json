@@ -9,7 +9,7 @@
     {"name": "Microsoft Sentinel + Defender XDR", "detail": "A Sentinel workspace connected to the Defender portal, with the data lake enabled for >30-day lookbacks."},
     {"name": "Permissions", "detail": "Log Analytics Reader (min), Security Reader, plus Graph read scopes for identity skills."},
     {"name": "Python 3 and Azure CLI", "detail": "Python for IP enrichment; Azure CLI for a few ingestion/rule inventory skills."},
-    {"name": "Optional API keys", "detail": "ipinfo, AbuseIPDB, vpnapi, VPNDetection, Shodan for IP enrichment (stored in a gitignored .env)."}
+    {"name": "Optional API keys", "detail": "ipinfo, AbuseIPDB, vpnapi, VPNDetection, IP2Location, Shodan for IP enrichment (stored in a gitignored .env)."}
   ],
   "steps": [
     {"title": "Clone and open", "code": "git clone https://github.com/SCStelz/security-investigator.git\ncode security-investigator", "note": "The skills and instructions load automatically from .github/."},
