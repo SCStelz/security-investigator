@@ -421,9 +421,15 @@ A validated rule (manifest entry) can leave this skill by **two paths**. Pick by
 python .github/skills/detection-authoring/wizard_link.py validate <manifest.json> [--index N]
 python .github/skills/detection-authoring/wizard_link.py from-manifest <manifest.json> --index N --out-dir temp/wizard_links
 python .github/skills/detection-authoring/wizard_link.py selftest
-# Attach a link to every cd_ready query in a queries/ file (NRT/scheduled adaptation, no tid, idempotent):
-python .github/skills/detection-authoring/query_file_wizard_links.py queries/<domain>/<file>.md [--dry-run] [--manifest-out temp/x.json]
+# Attach a link to every cd_ready query in query files or folders (v2: NRT/scheduled adaptation, no tid, idempotent):
+python .github/skills/detection-authoring/query_file_wizard_links.py queries/<domain>/<file>.md [--dry-run] [--refresh] [--check]
+#   --report r.json            per-query status (ok / existing / skip + reason + adaptations)
+#   --emit-json q.json --chunk 14000   write the converted detection-form KQL (chunked) so it can be executed in Advanced Hunting first
+#   --annotate-file a.json     [{id, miss:[cols]}] -> link says "add these columns before saving"
+#   --exclude-file ids.txt     skip queries that failed execution testing
 ```
+
+**`query_file_wizard_links.py` rules of thumb.** Every new `cd_ready: true` query in `queries/**` gets a link from this helper (never hand-typed). It converts the hunting KQL to detection form (NRT: no time filter and no `let`/`union`/`join`/`summarize`/dynamic `tostring`, otherwise it falls back to `1H` and says so in the link line; scheduled: `ingestion_time() > ago(<frequency>)`), keeps the metadata schedule in step, and **skips and lists** anything it cannot convert safely (no impacted entity, variable or multi-window time logic, placeholders). Execute the converted queries in Advanced Hunting (`--emit-json`) before applying; queries that do not project `Timestamp`, `ReportId`, `DeviceId` or the entity column get a "before saving, add these columns" note rather than being skipped. Run `wizard_link.py verify <file>` (exit 0) afterwards. Pitfall: tool outputs are limited to ~20 KB, so read emitted chunks one file at a time.
 
 - `validate` ports the deploy script's pre-flight checks (non-empty `impactedAssets`, case-sensitive identifier enum, ≤ 3 unique `{{Column}}` across title + description, schedule/severity/category enums, no `responseActions`, NRT query rules) so **no link is produced for a rule the API would reject**.
 - `from-manifest` reads the **same manifest** as `Deploy-CustomDetections.ps1` (no second format), refuses rules that fail validation, prints what it could **not** carry, and writes `<slug>.txt` (the link) and `<slug>.rule.json`. `?tid=` defaults to `tenant_id` from `config.json`.
