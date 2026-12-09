@@ -85,6 +85,10 @@ function closeDrawer(navigate) {
 
 /* ── Router ───────────────────────────────────────────────────── */
 let current = { key: null };
+function setMenu(open) {
+  document.body.classList.toggle('menu-open', open);
+  const b = $('#menuBtn'); if (b) b.setAttribute('aria-expanded', String(open));
+}
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [path, qs] = raw.split('?');
@@ -99,6 +103,9 @@ function route() {
   const view = VIEWS[section] || VIEWS[''];
   const key = `${section}?${qs}`;
   $('#nav').querySelectorAll('a').forEach((a) => a.classList.toggle('active', a.dataset.s === section));
+  const secLabel = (SECTIONS.find(([s]) => s === section) || SECTIONS[0])[1];
+  $('#menuLabel').textContent = secLabel;
+  setMenu(false);
   document.documentElement.style.setProperty('--sec', SECTION_ACCENT[section] || SECTION_ACCENT['']);
   if (current.key !== key) {
     clearTimers(); closeDrawer(false);
@@ -504,6 +511,8 @@ function closeSearch() { $('#searchModal').hidden = true; }
 /* ── Boot ─────────────────────────────────────────────────────── */
 async function boot() {
   const nav = $('#nav'); SECTIONS.forEach(([s, label]) => nav.append(h('a', { href: s ? `#/${s}` : '#/', 'data-s': s }, label)));
+  $('#menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu(!document.body.classList.contains('menu-open')); });
+  document.addEventListener('click', (e) => { if (document.body.classList.contains('menu-open') && !e.target.closest('#nav')) setMenu(false); });
   $('#themeBtn').addEventListener('click', () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('theme', t); });
   $('#searchBtn').addEventListener('click', openSearch);
   $('#drawerMask').addEventListener('click', () => closeDrawer(true));
@@ -512,7 +521,7 @@ async function boot() {
   document.addEventListener('keydown', (e) => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
     if (e.key === '/' && !typing && $('#searchModal').hidden) { e.preventDefault(); openSearch(); }
-    else if (e.key === 'Escape') { if (!$('#searchModal').hidden) closeSearch(); else if (!$('#drawer').hidden) closeDrawer(true); }
+    else if (e.key === 'Escape') { if (document.body.classList.contains('menu-open')) setMenu(false); else if (!$('#searchModal').hidden) closeSearch(); else if (!$('#drawer').hidden) closeDrawer(true); }
     else if (!$('#searchModal').hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); selIdx = Math.max(0, Math.min(curResults.length - 1, selIdx + (e.key === 'ArrowDown' ? 1 : -1))); renderResults(true); $('#searchResults .sel')?.scrollIntoView({ block: 'nearest' }); }
     else if (!$('#searchModal').hidden && e.key === 'Enter' && curResults[selIdx]) go(curResults[selIdx]);
   });
