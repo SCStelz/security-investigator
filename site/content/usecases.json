@@ -1,5 +1,5 @@
 {
-  "intro": "Each walkthrough shows what you type, which skills Copilot loads, which MCP tools it calls, and what the answer looks like. All names, IPs and numbers below are synthetic.",
+  "intro": "Each walkthrough shows what you type, which skills GitHub Copilot loads, which MCP tools it calls, and what the answer looks like. All names, IPs and numbers below are synthetic.",
   "useCases": [
     {
       "id": "morning-triage",
@@ -9,7 +9,7 @@
       "prompt": "Run a threat pulse scan",
       "skills": ["threat-pulse"],
       "steps": [
-        {"title": "Pick the workspace", "detail": "Copilot lists Sentinel workspaces and confirms which one to use before any query runs.", "mcp": "sentinel-data-mcp", "tool": "list_sentinel_workspaces"},
+        {"title": "Pick the workspace", "detail": "GitHub Copilot lists Sentinel workspaces and confirms which one to use before any query runs.", "mcp": "sentinel-data-mcp", "tool": "list_sentinel_workspaces"},
         {"title": "Fan out the domain queries", "detail": "About a dozen verified queries run in parallel: open incidents, risky users, SPN drift, process rarity, phishing delivery, admin changes, exposed critical assets.", "mcp": "sentinel-triage-mcp", "tool": "RunAdvancedHuntingQuery", "skill": "threat-pulse"},
         {"title": "Score and rank", "detail": "Each finding gets a verdict: Escalate, Investigate, Monitor or Clear, with the evidence that drove it.", "skill": "threat-pulse"},
         {"title": "Hand off", "detail": "Every finding carries a ready-to-run prompt for the specialized skill that goes deeper.", "skill": "threat-pulse"}

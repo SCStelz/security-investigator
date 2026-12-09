@@ -10,12 +10,12 @@
     {
       "id": "copilot",
       "name": "GitHub Copilot",
-      "tagline": "VS Code agent mode, Copilot app or CLI",
-      "detail": "The agent reads the repository instructions, picks the matching skill from your wording, and calls MCP tools. The Copilot desktop app adds scheduled, unattended runs (for example a daily Threat Pulse).",
+      "tagline": "VS Code agent mode, GitHub Copilot app or CLI",
+      "detail": "The agent reads the repository instructions, picks the matching skill from your wording, and calls MCP tools. The GitHub Copilot desktop app adds scheduled, unattended runs (for example a daily Threat Pulse).",
       "items": [
         {"name": "VS Code agent mode", "detail": "Interactive investigations in chat."},
         {"name": "GitHub Copilot app", "detail": "Worktree-per-session, scheduled automations, Mission Control canvas."},
-        {"name": "Copilot CLI", "detail": "Terminal-based sessions using the same skills."}
+        {"name": "GitHub Copilot CLI", "detail": "Terminal-based sessions using the same skills."}
       ]
     },
     {
@@ -76,9 +76,9 @@
   ],
   "flow": [
     "You ask a question in plain English.",
-    "Copilot reads the instructions and matches your wording to a skill.",
+    "GitHub Copilot reads the instructions and matches your wording to a skill.",
     "The skill selects verified queries and the right MCP tools.",
     "MCP servers fetch data from Sentinel, Defender XDR, Entra and enrichment sources.",
-    "Copilot analyzes results under the evidence-based rules and returns a verdict plus next steps."
+    "GitHub Copilot analyzes results under the evidence-based rules and returns a verdict plus next steps."
   ]
 }

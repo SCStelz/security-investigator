@@ -89,7 +89,7 @@
     "title": "The hunt loop",
     "steps": [
       {"title": "Launch", "detail": "You click a skill card, use quick-launch, or ask in chat. The canvas composes the prompt from the discovery manifest and your options.", "where": "canvas"},
-      {"title": "Inject", "detail": "The prompt is sent into the current chat session. From here it is a normal Copilot run: skill detection, query library, MCP tools, evidence rules.", "where": "chat"},
+      {"title": "Inject", "detail": "The prompt is sent into the current chat session. From here it is a normal GitHub Copilot run: skill detection, query library, MCP tools, evidence rules.", "where": "chat"},
       {"title": "Investigate", "detail": "The agent executes the skill workflow and writes any reports. The activity strip shows the run live and tracks tool calls and credits.", "where": "agent"},
       {"title": "Record", "detail": "The agent calls record_finding with severity, summary, entities and tailored follow-ups. Skill, reports and cost are auto-filled from the run.", "where": "canvas"},
       {"title": "Follow up", "detail": "You review the finding and click a follow-up (or let Autopilot do it). That launches the next skill with the evidence already in the prompt.", "where": "canvas"},
@@ -137,7 +137,7 @@
       "The extension runs a small HTTP server bound to 127.0.0.1 on a random port and renders the UI in the canvas panel.",
       "Launching a skill uses the session API to send the composed prompt into chat, so nothing bypasses the instructions, guardrails or MCP permissions.",
       "Runtime state (findings, costing ledger, activity, preferences) lives in a gitignored .mission-control/ folder, not in the extension folder, so writing state never disturbs the extension's trust hash.",
-      "Each Copilot session forks its own extension process and writes only its own activity file, so there is no locking; any session's canvas merges the folder to show all sessions.",
+      "Each GitHub Copilot session forks its own extension process and writes only its own activity file, so there is no locking; any session's canvas merges the folder to show all sessions.",
       "Markdown and Mermaid rendering are built in and server-side: no CDN calls and no client-side script in report previews."
     ]
   },
