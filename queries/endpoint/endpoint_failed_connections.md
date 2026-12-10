@@ -112,16 +112,17 @@ DeviceLogonEvents
     Accounts = make_set(AccountName, 10),
     FirstFailed = min(TimeGenerated),
     LastFailed = max(TimeGenerated),
-    LogonTypes = make_set(LogonType)
-    by DeviceName, RemoteIP
+    LogonTypes = make_set(LogonType),
+    arg_max(TimeGenerated, ReportId)
+    by DeviceName, DeviceId, RemoteIP
 | where FailedAttempts >= 5
 | extend Duration = LastFailed - FirstFailed
-| project DeviceName, RemoteIP, FailedAttempts, UniqueAccounts, Accounts, FirstFailed, LastFailed, Duration, LogonTypes
+| project TimeGenerated, ReportId, DeviceId, DeviceName, RemoteIP, FailedAttempts, UniqueAccounts, Accounts, FirstFailed, LastFailed, Duration, LogonTypes
 | order by FailedAttempts desc
 | take 20
 ```
 
-**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr2US2_aQBDHv8poTyC5CUT0gkQkGkqDFKo-6KlE0cYezDb2rrs7JnGpv3tn_QCD2kNVqZzwzM8z_3l5L7RMUYzFDHcqRAfPirawzBNSWYIwlyrBCO5MbDRMiTDNyIlAfM_RFit8IX7z8hI--kcYjuEvokBvOIJIFq6_1hxihoQhWzNDqEnJBB5tTggbY0MESSTDJwfGQmgxaog4R-eUjr27irnWtYAq09sdY2z6Cc9btAgMoiNl9AOpFHt9uAYZm97VaNs_QtPQE6siQ5hMYC2qSLX-tfCYy9NUWvUDYa2Bf7XvUNQEQpNr6vWD2v1FK-7VNKys3h3V_sbynpvfoh0olU_44PAEC2A4aNG5so6arjKtdG_FJb1DjVYSRi12J7uUfPkD5Uv0FZ9kPlj7NfVYNMOttXzClAe1-HDs3Fkjrifw2jt5R1BHMMs5J3eWU3RUvepW4unMmm-8Br9NFZylCM6aG8DxXyds0EkYHHQEnbJ5n22e4AxdaFXmvdU9-H38t3UEkjZG8qbC5Bai-jouOKFM0NJKUeJv700Veu5Dj2G_Py2zLGFTdyvxijmpZubYIO-3JmVb26iybBP815I2FnkaOiwWeqk0R3ZiPByNBoFQmtDuZHLLb7DxanQxaAR-xh1aRQWrSzFSedoqv-ENjY31jpuDHJ4vy2EkVWRxheG2WgAO-fU-EJ6hYoYbpZWv2Jv3jdXPmUMtZbhVGkULL6K5wiRici9ujavu7PAtrB5KVu-mji9CjMnmWN6XvwCMD4OAMwUAAA) — prefilled every 24 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr2US2_aQBDHv8poTyC5CUT0gkQkGkqLlFR90FOJ0MYezDb2rrs7JnGpv3tn_QBDlUNVqT6tZ36e-c9jvRdapijGYoY7FaKDJ0VbuMsTUlmCMJcqwQhuTWw0TIkwzciJQPzI0RZLfCb-8vISPvlXGI7hL6JAbziCSBauv9IcYoaEIVszQ6hJyQQebE4IG2NDBEkkw0cHxkJoMWqIOEfnlI69u4q50rWAKtPbHWNs-gVPW7QIDKIjZfSaVIq9PlyDjE3varTtH6Fp6IllkSFMJrASVaRa_0p4zOVpKq36ibDSwE_tOxQ1gdDkmnr9oHZ_1Yp7NQ0rq3dHtb-xfODmt2gHSuUjrh2eYAEMBy06V9ZR01Wmle4tuaR3qNFKwqjFbmWXks8vUL5EX_FJ5oO1xaSN13_ECOAzZsbSIurX1EPR7EAtuT4vKi7lyS4-Hlt91rnrCbz2Tl4q1BHMck7Ao2BNnTJedUv3dGbNd94beEFVV0FXV6smOFMRnA0sgOOpkznoaAoOUoNOK_mO2DzBGbrQqsx7qzvmd_zfVhyIB4HkTYXJLUT1jbvghDJBS0tFib_Pb6rQcx96DPv9aZllCZu6oYlXzEk1M8cGeb81KdvaRpVlm-C_lrSxyNPQYbHQd0pzZCfGw9FoEAilCe1OJu_5CzZejS4GjcAvuEOrqGB1KUYqT1vlN7wbsbHecXOQw_NlOYykiiwuMdxWC8Ahv90HwjNUzHCjtPIVe_O-sfo5c6g7GW6VRtHCi2iuMImY3It2-Q7_Vz6WrN1NHd8xMSabY3lf_gaxPpW1hQUAAA) — prefilled every 24 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected Results:**
 - **DeviceName**: Target device name

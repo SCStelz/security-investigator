@@ -240,7 +240,7 @@ adaptation_notes: "Statistical baseline — requires bare summarize, not CD-comp
 
 **Summary table:** Include a `CD` column in the Implementation Priority table: `✅ 1H` / `❌`.
 
-**Detection Wizard links:** after writing a query file with `cd_ready: true` queries, run `python .github/skills/detection-authoring/query_file_wizard_links.py <file>` and then `python .github/skills/detection-authoring/wizard_link.py verify <file>` (exit 0). The helper adds a prefilled, tenant-free link under each such query; never type a token by hand. See "Wizard link commands" in `.github/skills/detection-authoring/SKILL.md`.
+**Detection Wizard links:** after writing a query file with `cd_ready: true` queries, run `python .github/skills/detection-authoring/query_file_wizard_links.py <file>` and then `python .github/skills/detection-authoring/wizard_link.py verify <file>` (exit 0). The helper adds a prefilled, tenant-free link under each such query; never type a token by hand. **Write the query so its output already has the columns the rule needs** (Defender device tables: `Timestamp`, `ReportId`, `DeviceId`, and the entity maps to `DeviceId`; other Defender tables: `Timestamp`, `ReportId`; Sentinel tables: `TimeGenerated`) rather than relying on a "before saving" note. See "Wizard link commands" in `.github/skills/detection-authoring/SKILL.md` for the patterns per query shape. See "Wizard link commands" in `.github/skills/detection-authoring/SKILL.md`.
 
 ---
 

@@ -145,6 +145,37 @@ def first_paragraph(lines: list[str]) -> str:
     return text[:420]
 
 
+WIZARD_PREFIX = "https://security.microsoft.com/v2/custom_detection#customDetectionRule="
+WIZARD_URL_RE = re.compile(re.escape(WIZARD_PREFIX) + r"[A-Za-z0-9_\-%=]+")
+WIZARD_SCHEDULE_RE = re.compile(r"prefilled\s+(NRT|every\s+\d+\s*h)\b", re.I)
+WIZARD_COLS_RE = re.compile(r"add to the query's final projection:\s*((?:`[^`]+`(?:,\s*)?)+)")
+
+
+def find_wizard_link(lines: list[str], start: int) -> dict | None:
+    """Detection Wizard link directly after a KQL block (before the next heading, fence or cd-metadata).
+
+    The URL is copied verbatim; labels such as "Open Query 8" are not unique, so position is the only key.
+    """
+    for k in range(start, min(len(lines), start + 25)):
+        s = lines[k].strip()
+        if not s:
+            continue
+        if HEADING_RE.match(lines[k]) or s.startswith("```") or s.startswith("<!--"):
+            return None
+        m = WIZARD_URL_RE.search(s)
+        if not m:
+            continue
+        out = {"url": m.group(0)}
+        sm = WIZARD_SCHEDULE_RE.search(s)
+        if sm:
+            out["schedule"] = "NRT" if sm.group(1).upper() == "NRT" else re.sub(r"\s+", " ", sm.group(1)).lower()
+        cm = WIZARD_COLS_RE.search(s)
+        if cm:
+            out["addColumns"] = re.findall(r"`([^`]+)`", cm.group(1))
+        return out
+    return None
+
+
 def parse_query_file(path: Path) -> tuple[dict, dict] | None:
     text = read(path)
     lines = text.split("\n")
@@ -198,12 +229,15 @@ def parse_query_file(path: Path) -> tuple[dict, dict] | None:
             if lang in ("kql", "kusto") and heading and body:
                 purpose = first_paragraph(lines[heading_idx + 1 : i])
                 part = sum(1 for q in queries if q["_h"] == heading_idx) + 1
+                wiz = find_wizard_link(lines, j + 1)
                 queries.append(
                     {
                         "_h": heading_idx,
+                        "_end": j,
                         "title": strip_emoji(heading[0]) + (f" (variant {part})" if part > 1 else ""),
                         "purpose": purpose,
                         "kql": "\n".join(body).rstrip(),
+                        **({"wizard": wiz} if wiz else {}),
                         **cd,
                     }
                 )
@@ -211,10 +245,32 @@ def parse_query_file(path: Path) -> tuple[dict, dict] | None:
             i = j
         i += 1
 
+    # A few files put the cd-metadata block AFTER the KQL block (before the next heading/fence).
+    for q in queries:
+        if "cdReady" in q:
+            continue
+        for k in range(q["_end"] + 1, min(len(lines), q["_end"] + 60)):
+            s = lines[k].strip()
+            if HEADING_RE.match(lines[k]) or s.startswith("```"):
+                break
+            if s.startswith("<!-- cd-metadata"):
+                blk = []
+                while k < len(lines) and "-->" not in lines[k]:
+                    blk.append(lines[k])
+                    k += 1
+                q.update(parse_cd_metadata("\n".join(blk)))
+                break
+
     entry["queryCount"] = len(queries)
     entry["cdReadyCount"] = sum(1 for q in queries if q.get("cdReady"))
-    entry["queries"] = [{k: v for k, v in q.items() if k not in ("kql", "_h")} for q in queries]
-    detail = {"id": qid, "title": entry["title"], "queries": [{k: v for k, v in q.items() if k != "_h"} for q in queries]}
+    entry["wizardCount"] = sum(1 for q in queries if q.get("wizard"))
+    # The up-front index never carries kql or wizard tokens (they can be 14 KB each); both are lazy-loaded per file.
+    hide = ("kql", "_h", "_end", "wizard")
+    entry["queries"] = [
+        {**{k: v for k, v in q.items() if k not in hide}, **({"hasWizard": True} if q.get("wizard") else {})}
+        for q in queries
+    ]
+    detail = {"id": qid, "title": entry["title"], "queries": [{k: v for k, v in q.items() if k not in ("_h", "_end")} for q in queries]}
     return entry, detail
 
 
@@ -436,6 +492,7 @@ def main() -> int:
             "queryFiles": len(queries),
             "queries": sum(q["queryCount"] for q in queries),
             "cdReady": sum(q["cdReadyCount"] for q in queries),
+            "wizardLinks": sum(q["wizardCount"] for q in queries),
             "mitreTechniques": mitre["totals"]["techniques"],
             "mcpServers": len(mcp_cfg["servers"]),
         },
@@ -451,7 +508,7 @@ def main() -> int:
 
     c = meta["counts"]
     print(f"Wrote {OUT_DIR.relative_to(REPO_ROOT)}: {c['skills']} skills, {c['queryFiles']} query files "
-          f"({c['queries']} queries, {c['cdReady']} CD-ready), {c['mitreTechniques']} ATT&CK techniques, {c['mcpServers']} MCP servers")
+          f"({c['queries']} queries, {c['cdReady']} CD-ready, {c['wizardLinks']} with Detection Wizard links), {c['mitreTechniques']} ATT&CK techniques, {c['mcpServers']} MCP servers")
     if mitre["unknown"]:
         print(f"  note: techniques not in ATT&CK lookup (retired/typo?): {', '.join(mitre['unknown'])}")
     uncategorized = [s["id"] for s in skills if s["category"] == "Other"]

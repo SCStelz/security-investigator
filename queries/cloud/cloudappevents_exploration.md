@@ -537,12 +537,13 @@ CloudAppEvents
 | where IsAnonymousProxy == true
 | summarize EventCount = count(), 
             Applications = make_set(Application),
-            Countries = make_set(CountryCode)
-  by AccountDisplayName, IPAddress
+            Countries = make_set(CountryCode),
+    arg_max(TimeGenerated, ReportId)
+    by AccountDisplayName, IPAddress
 | where EventCount > 0
 ```
 
-**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1TTWvbQBD9K4NONqiuXUoPBgeEnFJDa0zi5BKHsFmNpMHSrrofilXX_72zip06-FKqgyRm37w382Z2HylRYzSNkgqNgxtfIUymkCitulp7Cyujdx3cWVFgFEc_PZpujTvHGWmlfZY0zXWLytmN-g0vJRoEUgVaR1o9OapxMIQrEIUeTMrhX8zCvim8Csxm4IzHgLC-roWhXwg9c6q9cjADGb6DYQwbBWcPF1CRFEHPMqoWW3yy6AZn8WH8PqVnNITv8K_BLtUZDgP8uYNE9ppzsk0luiX7FMNilWSZQXvW71mVVzBmkwybOEcrDTVB_p_NFQG1Jlfhyd3QXSiD9aAlcZG58Z_Gk8-w31-WejicGP-nlNwgj1rJbqF-kPIObTT9Mo4jUg5NK6pv2hsOTUbjo8gttmjIdaxQUlGetFPhsNAmhOeYo7J43QobKomjmpzBNcpSEWsx28Mje4dS1zWqDLNE9kPl1Humzrtgt2PHgV_gLf-UwkKFBfGesQ48e0sqWKUQM8i1gfvV8mMTGhvBDbaEL2D5nFlBMHnL9fawTDgBuMupcqbfGOCg1CqnAmQpwj6PIC1RbuGWCkXquy5snym1MVixeAaG7LYDy-cfSAH2l2LEbfKXdbh7UnRs6GF_jK67Jsz6jpt5Qy6yr4RVxrB9tDzezYvpRgeehU0sb240DRfn8Hj4A4OEMOrLAwAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`, `Timestamp`.** (entity mapped to the query's own column)
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1TTW_aQBD9KyOfQHIpVFUPSESyIG2RWoQSkkuI0GY9tkfYu-5-OLiE_95ZB1IiLlV9sK3ZN_PevJndR0pUGI2jpETj4MaXCKMxJEqrttLewtLoXQt3VuQYxdEvj6Zd4c5xxrTUPk3q-rpB5exavcBzgQaBVI7WkVYbRxX2-nAFIte9UdH_i5nbN4ZXgskEnPEYENZXlTD0G6GrPNVeOZiADN9eP4a1grOHBZQkReCzjKrEFjcWXe8s3o_fp3QVDeE7_GuwneoUT3hh8k0ldr0Vt_ENFRrhMI3hBmtt3Dztv6KeWkhkJ25Gti5Fu2BDY5gvkzQ1aM-MOWvnCobspmG3Z2iloTro_OcpiIBakSvxNIZgQ5DBfNCQuMhc-0_D0WfY7y-lHg6niv8jJTPIO6FkO1c_SXmHNhp_GcYRKYemEeV37Q2HRoPhkeQWGzTkWmYoKC9O3FP2NtcmhGeYobJ43QgblMRRRc7gCmWhiLm42sMje4dSVxWqFNNEdtPn1HsunbXBbseOA7_AW_4phIUSc-KFZB548pZUsEohppBpA_fLxcc6NDbg8TaEz2D5nKuC4OIN6-1gqXACcJdR6Uy3WsBBqVVGOchChMUfwLRAuYVbyhWpHzq3XabUxmAZFggM2W0Lls8_kALsbs-A2-Qv83D3pOjY0MP-GF21dZj1HTfzhpynXwnLlGH7aHG8xBfTjQ48C5tYXvFoHG7Y4fHwBwCyvbL0AwAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 **Severity:** High  
 **Frequency:** Every 5 minutes  
 **Description:** Detects any cloud app access via anonymous proxy/VPN
@@ -565,10 +566,10 @@ responseActions: "Revoke external user access. Remove admin role assignment. Rev
 CloudAppEvents
 | where TimeGenerated > ago(1h)
 | where IsExternalUser == true and IsAdminOperation == true
-| project TimeGenerated, AccountDisplayName, Application, ActionType, CountryCode
+| project TimeGenerated, AccountDisplayName, Application, ActionType, CountryCode, ReportId
 ```
 
-**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTUW_TQAz-K1aeNqmq2grxUGlIWVugEowJAi_bhE45NzFc7oLvLiyU_Hd8aTvE9jTxdJL92d_nz759ZlWD2TLLDXKAj9EgLJawuQ_IVhn47JEh1w1Z-NAiq0DO-myS_YjIfYH3QUpXxkWdt-2mQxv8rf0NP2tkBLIV-lTwNVCDZ-fwClTlzub1-V_M1p-oRqaLCwgcEZTVkhp5H2hPyVTcsvuGZYBCGr9BmxCoJ5CXpYs2rMm3RvVXMpnE2tZQOXZIgPQWfSuJVYJyv3IaZSCWydfoS6Y2QZ7viErwgoJJbv6LvkbeOW5QP66D27iYzV_Afv9U-TCcmv6XrB2j7MqW_da-JxsD-mz5cjbJyEphp8xbF1lC8-nsyPYJO2QKvVDVVNUnEStxuHKcwtdMHRmscONLZUYmQTUUGAssa0tCKC1v7sRVLF3ToNWoD9ZLPPsi_Xc9hBoBT_Jjkk9aDkiox_XLfQiCQY0zaRTCg2fkQcVQO6ZfqKewqrH8DnnUFN65yoM4DZeLS7m-jsKhIrVjJ4Yp76myoidATT7IOFNRfiBd444sHTXe7I_RdCoiObn7gNzq14RGC2yfXR1_z5P1ZYN47HPvUb5IOtvhbvgDu8nTXG0DAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTUW_TQAz-K1aeNqmq2grxUGlIWVqgEoxpBF62CZ1ybmK43AXfXVno-t_xpc0Q7AnxFMX-7O_zZ98-s6rFbJnlBjnATTQIiyWsHwKyVQY-eWTIdUsWPnTIKpCzPptk3yNyX-JDkNLCuKjzrlvv0AZ_Zx_hR4OMQLZGnwq-BGrx7Bxegard2bw5_43Z-JFqYLq4gMARQVktqYH3iXZMpuKO3VesApTS-A3ahEA9gbyqXLRhRb4zqr-SySTWdYaqoUMCpG_Zd5IoEpT7wmn5ucHOcdhoGY3FgxX6iqlL4H_3RiV4ScEkX_9EXyNvHbeo_66Du7iYzV_Afv98hsNhbPpfsraMsjVb9Rv7nmwM6LPly9kkIyuFO2XeusgSmk9nJ7aPuEOm0AtVQ3UziijE69pxCl8z7chgjWtfKTMwCaqlwFhi1VgSQml5ey-uYuXaFq1GfVyCxLPP0n_bQ2gQcJQfk3zSckpCPRyCXIogGNQwk0YhPHpGHlQMjWP6iXoKRYPVN8ijpvDO1R7EabhcXMod7igcK1I7dmKY8p5qK3oCNOSDjDMV5UfSFW7J0knj7f4UTUcjkpO7T8iNfk1otMD22dXpHT1bX3YQj33uPcpjSQd8uD_8ApDhk_V3AwAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 **Severity:** High  
 **Frequency:** Every 5 minutes  
 **Description:** External users performing admin operations (potential privilege abuse)
@@ -591,11 +592,13 @@ responseActions: "Revert unauthorized CA policy changes. Lock admin account if c
 CloudAppEvents
 | where TimeGenerated > ago(1h)
 | where ActionType == "Set-ConditionalAccessPolicy"
-| summarize PolicyChanges = count() by AccountDisplayName, bin(TimeGenerated, 5m)
+| summarize PolicyChanges = count(),
+    ReportId = take_any(ReportId)
+    by AccountDisplayName, bin(TimeGenerated, 5m)
 | where PolicyChanges >= 5
 ```
 
-**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTTW8TMRD9KyOfUimNEqAcIqXSkhTogQq14dRUlWPPZkfx2os_Niwh_52xsqGtKi5w2x2_mffmPXsvrKxRTEVh0Ee4TQbh7RQ-JLOFubOaIjkrDRRKYQgwr6TdYBBD8T2h75b4I3Lv3Liki6a5atHGsLK_YFehR6CMzQMeI9U4OINLkBs3mFRnT5hCZcCyaxBmM1iJO4znz4iPvF-dIdWtRG4Lqa6lp58Ix2ovCWagXLKRWdZdlpt_FhQaI7sbXnEIa7KDJev4hBa9jKiHcFE_U_Jy3OUMLnhNz4YsMChPTRb0D0bJjF9SNNnlv8GP3KcuWKU348k72O9f73E4nGb-n6zSI0doVXdtv5BNkYvT9-OhIBvRt9J8dslzaTIa93R32KKn2DFXjZpSfdIxZy83zueDBZZoA161MmRVQ1FT9LhEVVliNp53_8CeonJ1jVajPqbPdXGLLeGOoyBVwbyAJjtC7MUuZ1M7TSWhBml1jityYqB6t3Yot2ghoEpZILeGmDyO2ADv0bA82FGsINDGnpOFUpLh8wCxkhH4w5k2jy7j01BurlBtoXT-KKUD74xZS7UNI16MLzpT8b5kqV_hft9X82Xmjb4F9H-Q1_ojodEM24ub_sW9ylYc2P9QhID8qqJPeHg4_AaOgn0joQMAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTTW_TQBD9K6M9JZIbJUA5VEolkxTIgQql4dRU1WY9jkdZ75r9SDBp_juzskOLKi7gkzX7Zt6b93aPwsgaxZXINboAy6gR3l7Bh6h3MLOmoEDWSA25Uug9zCpptuhFJr5HdO0KfwTunWkbi7xpbvZogl-bJzhU6BAoYdOAx0A1DoZwDXJrB5Nq-IzJVQKs2gZhOoW1uMNw8YK44_1qNal2LVKbj3UtHf1E6Kq9JJiCstGEwTBbG-BviY11YVHwQZA7fJSmHZxrww6yadNeqWtOvtGyvWUvMtiQGaxY8Cc06GTAIoPL-oXkP3mvp3DJfjh2bo5eOWqS8n9wVCb8ioJOcfwN3nGfu2Ad34wn7-B4fL3H6XSe-X-ySoectVHtwnwhEwMXr96PM0EmoNtL_dlGx6XJaNzT3eEeHYWWuWosKNZnHTP2cmtdOphjicbjzV76pCoTNQWHK1SVIWbjefcP7CkqW9doCiy6a8J1scQ94YGjIFXBLIcmOULsxSFlU9uCSsICpClSXIETA9W7dUC-CAY8qpgEcqsP0eGIDXAONcuDA4UKPG3NBRkoJWk-9xAqGYB_rN6n0WV4HsrNFaodlNZ1UlpwVuuNVDs_4sX4RTAV70uG-hXuj3013Xre6JtH9xu5KD4S6oJhR3HbP81X2YoT--9z75GfX3ARTw-nX-W5Y37KAwAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 **Severity:** Medium  
 **Frequency:** Every 15 minutes  
 **Description:** ≥5 CA policy changes in 5 minutes (potential policy manipulation)
@@ -618,10 +621,10 @@ responseActions: "Disable impersonation permissions. Revoke session tokens for b
 CloudAppEvents
 | where TimeGenerated > ago(1h)
 | where IsImpersonated == true
-| project TimeGenerated, AccountDisplayName, Application, ActionType, ObjectType
+| project TimeGenerated, AccountDisplayName, Application, ActionType, ObjectType, ReportId
 ```
 
-**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1TXW8TMRD8K5afEimKElTxEKlIUcJHHihSCby0FTJ3k9win23Wdspx5L-zvqQU6Avi7bye3Zmd8fXamRZ6oZcWnNR1tlAXC7VpAzh6ZxJ5p5ZVogOlTk_01wzutviWpGVlfa6XIbw8wKV4636o-wYMRW6PWBo_JWoxGqsXyuz9aN6MHzGb-EiBWl1eqsQZ5T6w_4Iqqa30voYDF8BENFQ-u7SmGKzprkS01EKwVA0aJ4NI77ZdkIt3n8uI8i2SWXZaI1ZMoSD-fVdTYFtKtvjzIYL_gq6RhEXU3-Zns_mF6vunIo_Hh0H_JWHHEMdd1W3cW3I5IerF89lEk0vgg7FvfGYpzaezM8t7HMCld6Eb2jcP5Csxce-5lFeMWvIiY0UtYhRIS4mxRdU4EjaZd3MntqHybQtXoz5ZK3X9UYbvupJhkhgV_aGbojI5NZ7pu5gyqmGxH9I1dUuSUMwheNk6VnCGycfxVF3jQLj_bVCBn-jUzrOqTTJSKEKVHAOLMzIWStw0duCdygZlodStsSNHZ603_bk6PINTgL-Qm_oVwdYC6_XV-Qd4kp0-itFxGSPktZfnebw7_gToBW9xMAMAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.** (entity mapped to the query's own column)
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1TTY_TMBD9K5ZPrVRVLVpxqLRIVctHDizSErjsrpCJp8kgxzbjSZYQ-t8Zt1kW2AviFo_fzHvznjNqb1rQG711QKyuOwfqYqOKNgKl4A1j8GpbMfbIg17orx3QUMI3lpadC53dxviyB8_p1v9Q9w0QKPQ1pNz4ibGF2Vy9UKYOs3Uzf8QU6ZECrLq8VEwd5PtI4QtUrErpfQ0eKAMWoqEKnec9pujMcCWipRajw-qkcXESGXw5RLl49zmPOH9fQwzEhRXxJNvtIVWEMWP_fWuTYSWyy059SEB_QffAwid73HbPVusLNY5P5R6PD4P-S8KBQLz31VD4t-g7hqQ3z1cLjZ6BeuPehI6ktF6uJpb30APl3o1usG4eyHdiZx0ol3cEVpJD40QtpCSQFpmghKrxKGwy7-ZObIMqtC14C_ZsstT1Rxl-GHKaLIEq_EM3JmU6bgLhdzFlZsFBfcrZ2BYlq9TFHIpKFXhDGNJ8KTn1CPe_DcrwM506BFLWsJFCFqrkGEmckbGgxE3jTrxL2SAvxMMeDuhx0nozTtX8IKYAfyEL-wrBWYGN-mr6FZ5kp49idNqmBPLu80M93h1_AvzqB-k6AwAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 **Severity:** High  
 **Frequency:** Every 5 minutes  
 **Description:** Any user impersonation detected

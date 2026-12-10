@@ -271,12 +271,14 @@ AuditLogs
     AppName,
     CredentialOperation = OperationName,
     CredentialTime = TimeGenerated,
+    TimeGenerated,
+    ServicePrincipalName = AppName,
     TimeDelta = datetime_diff('second', TimeGenerated, CreatedTime),
     CorrelationId
 | order by CreatedTime desc
 ```
 
-**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UTU_bQBD9KyNfiCUXQtX2kDaVoiDaSC1FkJ4wQot3bA-s1-7uGohc97d31o6TABWXVs3F8Xx45r15M02gRYHBJDjBe5hVlaJEOCo1nGFG1pnuxcI9uRyOa6VgXmqHDy6Igh81mtXS_58EBwcwzzG5BUpB85dEVVkwmCDdoYTEoETtSCgLwvnXvoajAmOt0AFXn_mUKcxqSe5LmdlY_4T7HA0C6QytT7jyCaMQPoLIytFhHm5jvlXY93rCcGD6C-JgJqXvY0AUBz6a20UtYSlMxmWnUAlj8erGlnrkSsbLtUa98wxtWZsEbRhejC99bmXKG0ycp2khOfdJwj7JMPLOvoVnbkm2UmLlvRw39ySgXFIX6x-fUHsMKNlZGoOqa3sh38f6n5CSC8uszNE4Sj0nyMNgKizyPJyFQmiRYcFz-num1rkvEOWjbkrScEtaTkkz9I0IWBld5haIuLYjyR17qFeS0nS0V5CuHe5Fz6jb8hqG8GEKb3dGF2vg305I1FvWQ4s2_rVcNwQyiEdkPov84xz7IG87QuUE-5-AYO5LLV8GMZTalQRvn6kVf9Umhipv4x08QufVuV6_zSKbR4sc16_Hh2_A5QgpGevAOqxYTMBiEteKbM5z8vmvroXl1WXQltNRJ7jPVYVi-SzJqZ2T0R-HRVGgJO56h5QJNM2a2rYdSm-PAQgpuUTTbBhqW9Zk6lgLw40Yav5_qKlBvnA6WS30105rNpi8G0cB8f0zd0J9Zs2z6XB_vG7xHO_QkFtxf56Kuhh6nzMrWWm843Rbg70FOYNLTHJNXIo_dnEZBZ4btzrClDR1QNjcrK3LVeWJ_27RBEPkQh4TKslhTXDS3_JzbpASPOWdS6gSqjO33LqdWYt8r52psb1sfwNSnfAF_QUAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ServicePrincipalName`, `Timestamp`.**
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1VTW_TQBD9KyNfGkumTRFwCAQpSlWIBKVqw6muqq13bE-7XpvddUoUzG9nNrbz0Va9gMgl8c6M5703byerQIsCg1Fwhg8wqSpFiXBUarjAjKwz6wcLD-RyOK2VgmmpHf50QRT8qNEs5_73KDg6gmmOyT1QCprfJKrKgsEEaYESEoMStSOhLAjnH9sejgqMtUIH3H3iS8YwqSW5L2VmY_0LHnI0CKQztL7gxhcMQvgIIisHx3m4zflWYYv1jOnA-DfEwURKj6NnFAc-m-GiljAXJuO2Y6iEsXhzZ0s9cCXz5V6DNniBtqxNgjYMr4bXvrYy5R0mzss0k1z7qOCQZBj5YAvhSViSrZRY-ijnTb0IKOe0zvVfn1B7Dig5WBqDag17Jt_H-p-IkgvLqkzROEq9JsjDYCks8jychUJokWHBc_p7pbraF4TyWXclabgnLcekmfrGBOyMdeWWiLi1A8mIPdUbSWk6OChI1w4PoifSbXUNQ_gwhrc7o4s18GcnJWpPuqFFm3hn142ATGJPzCeZz86xTXru7BLNghI8Z1USqoTqLLOPwxeeoHKCI4_Y89BKLV9m32Pc9RJfW1MrfqtNDFX-jC_vCTpv6-7ebjaA2dsAcf16ePwGXI6QkrEOrMOKXQjsQnGryOY8YF__6lZYvvOsluVy1Akecleh2Hdzcmpn17RbZVYUKIlR76g5gtWq06Jp-tbbLQJCSm6xWm0Uaho2c-rYRP1y6Xv-f6qpQV6NOlnO9Ne1SW0wejeMAuLFaRZCfebLwkfHh8MO4iUu0JBbMj4vRV302KesSlYaHzjf9uBoQc7gHJNcE7fil11dR4HXxi1PMCVNayJ8vOpO58vKC__dogn6zJk8JVSS01bBWfsn8Jwtg4ah24m1yIvemRqb6-YP5HZXMzYGAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Indicators of Suspicious App Creation:**
 - **App created by non-admin user** — may indicate compromised account or insider threat
@@ -370,13 +372,14 @@ AuditLogs
     TargetName,
     OwnerAddedBy,
     CredentialChangeTime = TimeGenerated,
+    TimeGenerated,
     CredentialChangeBy = InitiatedByUser,
     OperationName,
     DaysAfterOwnerChange = datetime_diff('day', TimeGenerated, OwnerAddedTime)
 | order by OwnerAddedTime desc
 ```
 
-**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1VUW_aMBD-Kye_lEhRS9tJW7sxiYK2VeraaqNPTVV58RGuC3ZmO3QRY799Z0hKoDxNfZjGA0i-z3ff3Xf-mAstpyhORb8ockqlJ6Ph6lGjdRMqYDCROkMnYvGjRFuN8Kdn7MFBC5IuITA2eW4eUcG3ClKLCrUnmTdRTuq4DsiigM6FdB5OujCUlYsSnaNfpauLQQ_6pSJ_YTKX6F_wOEGLQCEU2N17mmIngvcgM9M5nkRrzFWBdtnBZahF-jd0EtFXCkxID96E-k2XiYhhK-rQzihFKCzplAqZJ2KZnbtGrWAkbcZce1BI6_D-wRnd8cZ5RmedVfALOlPaFF0U3Xbvnt1d8urB1qV9Ra7IZRWi7XrnmniGHtVZdcPU2hd3MWjBo2i_5BvLr-ummaf0hTUPmNZD5wGgGtGSV_j5iDoMEVXc4hy3sGcVI7eovU30i0g2kY41GaD1NA4y8TJIHoRD3ijvYCq1zHDKq5UIMHbn5fXuuUT8h-I9GNLwnbTqkQ5ru_Fy-Jmtua6HvKErq7Ap_BqnOB6kulc0Hnf2lKz24u2l2LwbwbsevG4tVaKBP5ugeHXYWqdt1FlVHw2e1Fu1tHMxd0N37WVTqL0n9Vkwn_7Yo20NkBP8xQjYHG2Z4xBdaqkIZdgih-jDE-O56pW_8CbzhGW4tWVEvLXlUffwVYNLpa43vWWkLuYzlj0DPyHOFTxqRjkyiOvKfGXcM65p7D4zkjk_ohH5PHj7k1lzocOTo_Xkgr-TPoX5fC3OYrHBp6bMrj6ftwVbLOLnPl_jnkvDSXcNXAETR9vw_bdGOLbIf3o6rc71Z9Ilm5E4PXzTjQVp5jyT-Sd2Cz473u_W_L_iDC35islPUVE5bRobcJeZsSFwzfzIsUWkyNEpeYsjTCeauBYnu72LRaDrqyGOKWwzd8fH8_p0VBVB0bDcokGeqw-EuWLYXNxcXzaC10KJBTN2feeQ_7q9LXERv2Syu8UfdhHuDEMIAAA) — prefilled every 3 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.** (entity mapped to the query's own column)
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1VTU_bQBD9K6O9EEsWBKjUQptKIVFbJAqoDSeM0NY7cYY6u-7uOtRK09_e2cQmTsip4lA1h0Sazzczb1_mQsspilPRL4qcUunJaLh61GjdhAoYTKTO0IlY_CjRViP86Tn24KAVki5DYGzy3Dyigm8VpBYVak8yb7xc1HEfkEUBnQvpPJx0YSgrFyU6R78qVzeDHvRLRf7CZC7Rv-BxghaBgiugu_c0xU4E70FmpnM8idYxVwXa5QSXoRfp39BJRF8pMKE8eBP6N1MmIoYtr0M7oxShsKRTKmSeiGV1nhq1gpG0GWPtQSGtw_sHZ3THG-c5OuusnF_QmdKm6KLotnv3LHeJqwdbSfuKXJHLKnjb_c418Q49qrPqhqG1E3chaIVH0X7JGcuv62aYp_KFNQ-Y1kvnBaAa0RJX-PmIOiwRVdzCHLdizyqO3IL2NtEvcrKJdHyTAVpP43AmJoPkRThkRnkHU6llhlOmViLA2J3Ja-65RPyHx3swpOE7adUjHWi78XL4ma2xrpe8cVe-wubh13GK_eFU94rG486ektVevE2KzdwI3vXgdYtUiQb-bAbFK2OLTttRZ1VtGjxdbzXSTmLW5XbYttN3cbVp3uZObQuC1B97tK2lcoG_WAsLpi1zHKJLLRWhDcvmEH14drxrvdIcZjdvXYasLXFiJpdH3cNXTVwqdc3-lri6mG1MhQz8hLhW0K0Z5chB3FfmKzGfcU9j9xmRzPlhjcjnQe-fBJwbHZ4crTcXNJ_0Kczn64MtFht4asis9PN5-4iLRfxc--u456fhorsWroCBo23w_lsrHFvkP0KdVuf6M-mSBUqcHr7pxoI0Y57J_BMrCNuO97s1_q84Q0u-YvBTVFROm8EGPGVmbHBcMz5yLBspsndK3uII04km7sXFbu9iEeD6aohjCmzm6dg8r62jqggXDeQWTeS5-kCYKw6bi5vry-bg9aHEghG7vnPIf-felriIX7LY3eIPdChrO1cIAAA) — prefilled every 3 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ---
 

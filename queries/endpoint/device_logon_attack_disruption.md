@@ -381,13 +381,14 @@ DeviceLogonEvents
     TargetUsers = make_set(AccountName, 10),
     TargetDevices = make_set(DeviceName, 10),
     FirstAttempt = min(Timestamp),
-    LastAttempt = max(Timestamp)
+    LastAttempt = max(Timestamp),
+    arg_max(Timestamp, ReportId, DeviceId, DeviceName)
     by RemoteIP
 | where FailedAttempts >= 10
 | sort by FailedAttempts desc
 ```
 
-**Detection Wizard:** [Open Query 10 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVU227aQBD9lZFfSiSKcFv1AYlIFEqDlERR4zyFKNrYY3uFvevujiHU5d87u7ahpP2B8mIze3Yu5xxPEyhRYjAJbqPrG_hiakJYahMjLJAwJqkVrOsP4_ATLIUsMIFbpJ02G7jWmVYWXvZwr2u-EAyDHzWafYSvxPkWuJUxetDXLSqya_ULdjkaBKkytC7zM8kSBxdwCSLTgzC_OGHujCYd6wKmU1j75tYBCJXAzPcU7Stsj3yFtrUO4SMnQNfvOnDJbV2WwsifCGsF_GsvzoiwrMjCFGJdKxpcDNvjByV5pkiYDOnBonGIpIXMYv-8ZfZ69DmuFBt8tniGHEI4Pke3NJ3h29Bb-FIaS12jDi3VIGL2LImy6jHX4gwiXv-AtAhW6zuWmnB1d-L6DQmXUy7Lapq6wAXa2MjKUc6arhIWUqZ7sF5xCxWaVBvuJQPvnxfvn9T7RxuohLXMfQK2MmIPgkjEG8tiC6ksAaqk0pKtMYJvRteVhbSzmMulOp8VR5-1VWF1B6QhlSx1m5H5HnG_okBDkaTiX3aeQNP0kx8OvaWb5nx2PnEt1AZPXTbNXy5gWO2efdH_iaXUIA-j4v1K3UjFjdhg8nk8DLgCmq0orvg6h8LRuBvuHrdoJO15slxmeT_zXBBm2rjw3KAfWRRsdbSOllKSwQjj3FPH-R6DKAzD8Wg8Dvm4f_8YPLHPMNZlyWOyDv7jto5EtXU7IuMqQDmephrBPMd4AzIFSe-YJtgovVPg-1eigMR_Po5YoYB3URvtORix_7cSdz4peUm9llBI5po1ATfkeyaiRhDtl8vMz7krmTDspdDxxinp7jPHbuGwW5DIBUWa8s5kbeIjJZ5090r7BbIcspvwsemiblPxwDcizqXCI3iVLCUWCSOb4Epbvz6Oa9X_ObBodma5djAhU-Ph6fAbPwn4jM4FAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `DeviceName`, `Timestamp`.**
+**Detection Wizard:** [Open Query 10 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVUwW7bMAz9FcKXpUAWxNuwQ4AUyJJlC9AWReuemqJQbdoWYkueRCfNvPz7KNlOkHY_MF8sUE8k3-OTmkCJEoNJcBNdXcM3UxPCUpsYYYGEMUmtYF1_GodfYClkgQncIO202cCVzrSy8LKHe13zgWAY_KrR7CN8Jc63wK2M0YO-b1GRXas_sMvRIEiVoXWZn0mWOLiASxCZHoT5xQlzazTpWBcwncLaN7cOQKgEZr6naF9hu-UrtK11CB85Abp-14FLbuuyFEb-Rlgr4K89OCPCsiILU4h1rWhwMWy3H5RkTpEwGdKDReMQSQuZxf5_w-r16HNcKTb4bPEMOYRwfI5uZTrDt6G38KU0lrpGHVqqQcTqWRJl1WOuxBlEvL6HcNHns40h3GGlDa2SIbSVTytPrj3HY77DUhOubk9DeqPe5ZT7ZRuYusAF2tjIys2KzbBK2AEy3YP1VrFQoUm1YRIZeOO9eOOl3njaQCWs5aElYCsj9iCIRLyx7BIhlSVAlVRasqdG8MPourKQdt50uVRn0OJo0LYqrG6BNKSSPdJm5EGNuF9RoKFIUvGvezCBpumZHw79XWiac-6841qoDZ66bJp39mFY7f590f9JpdQgk1HxfqWupeJGbDD5Oh4GXAHNVhQ_-TiHwtG4I3ePWzSS9swsl1nec54LwkwbF54b9JRFwXcErZOllGQwwjj30nG-xyAKw3A8Go9D3u7Xn4Mn9hnGuiyZJs_BvwrWiai27nHJuApQjidWI5jnGG9ApiDpA8sEG6V3Cnz_ShSQeM87YYUCfsTaaK_BiP2_lbjzScmP1M8SCsla80zAkfzIQtQIor3yrPycu5IJw14KHW_cJN151ti9VOwWJHJBkab82PJs4qMkXnS3pP0CeRyyY_jYdFH3xDHhaxHnUuERvEqWEouEkU3QX-jje8zLA4_MzixXDiZkajw8Hf4Cr3ZZxQUGAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** Source IPs with 10+ NTLM failures. Sources targeting many unique users suggest password spray. Sources targeting one user suggest brute force. Cross-reference with `DisruptionAndResponseEvents` to check if containment was triggered.
 
