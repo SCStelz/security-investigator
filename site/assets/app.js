@@ -228,6 +228,7 @@ VIEWS.architecture = {
       const L = A.layers.find((l) => l.id === id); const items = L.items.length ? L.items : (dyn[id] ? dyn[id]() : []);
       panel.replaceChildren(h('button', { class: 'sheet-close', 'aria-label': 'Close details', onclick: closeSheet }, '×'),
         h('span', { class: 'layer-tag' }, L.tagline), h('h2', null, L.name), h('p', null, L.detail),
+        L.link ? h('a', { class: 'btn sm src-link', href: ghUrl(L.link.path), target: '_blank', rel: 'noopener' }, `${L.link.label} ↗`) : '',
         h('div', { class: 'items' }, items.map((it) => h('div', { class: 'item' }, h('b', null, it.name), h('span', null, it.detail), it.href ? h('div', null, h('a', { href: it.href }, 'Explore →')) : null))));
       panel.scrollTop = 0;
       if (open && narrow()) { panel.classList.add('open'); sheetBg.classList.add('on'); document.body.classList.add('sheet-open'); }

@@ -22,6 +22,7 @@
       "id": "instructions",
       "name": "Instructions and guardrails",
       "tagline": ".github/copilot-instructions.md",
+      "link": {"path": ".github/copilot-instructions.md", "label": "Read copilot-instructions.md on GitHub"},
       "detail": "Global rules every skill inherits. They are what make the agent safe and consistent for security work.",
       "items": [
         {"name": "Skill detection", "detail": "Maps trigger keywords to the right SKILL.md before any investigation starts."},

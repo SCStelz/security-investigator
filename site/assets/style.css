@@ -270,6 +270,8 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
   #nav a { padding: 11px 12px; font-size: 1rem; }
 }
 
+.src-link { margin: 2px 0 6px; display: inline-flex; }
+
 /* section accents (--sec is set per page by the router) */
 .layer-tag { color: var(--sec, var(--accent)); }
 .page-head h1 { background: linear-gradient(90deg, var(--text) 35%, var(--sec, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
