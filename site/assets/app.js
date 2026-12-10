@@ -108,7 +108,7 @@ function route() {
   setMenu(false);
   document.documentElement.style.setProperty('--sec', SECTION_ACCENT[section] || SECTION_ACCENT['']);
   if (current.key !== key) {
-    clearTimers(); closeDrawer(false);
+    clearTimers(); closeDrawer(false); document.body.classList.remove('sheet-open');
     const main = $('#main'); main.replaceChildren();
     view.render(main, params);
     main.querySelectorAll('.cards').forEach((grid) => [...grid.children].forEach((c, i) => {
@@ -210,19 +210,27 @@ VIEWS.architecture = {
       data: () => [...S.mcp.dataSources.map((d) => ({ name: d.name, detail: d.detail })), ...S.mcp.enrichment.map((e) => ({ name: `Enrichment: ${e.name}`, detail: e.detail }))],
     };
     const panel = h('div', { class: 'panel' });
+    const sheetBg = h('div', { class: 'sheet-bg', onclick: () => closeSheet() });
+    const narrow = () => window.matchMedia('(max-width: 900px)').matches;
+    function closeSheet() { panel.classList.remove('open'); sheetBg.classList.remove('on'); document.body.classList.remove('sheet-open'); }
     const stack = h('div', { class: 'stack' });
     const layerEls = {};
     const counts = { skills: S.skills.length, queries: S.queries.length, mcp: S.mcp.servers.length };
     const layerColor = {}; A.layers.forEach((L, i) => { layerColor[L.id] = ACCENTS[i % ACCENTS.length]; });
-    function select(id) {
+    // open: true on a user tap. On narrow screens the panel is a bottom sheet, so it only appears for a tap.
+    function select(id, open) {
       Object.entries(layerEls).forEach(([k, el]) => el.classList.toggle('on', k === id));
       panel.style.setProperty('--lc', layerColor[id]);
       const L = A.layers.find((l) => l.id === id); const items = L.items.length ? L.items : (dyn[id] ? dyn[id]() : []);
-      panel.replaceChildren(h('span', { class: 'layer-tag' }, L.tagline), h('h2', null, L.name), h('p', null, L.detail),
+      panel.replaceChildren(h('button', { class: 'sheet-close', 'aria-label': 'Close details', onclick: closeSheet }, '×'),
+        h('span', { class: 'layer-tag' }, L.tagline), h('h2', null, L.name), h('p', null, L.detail),
         h('div', { class: 'items' }, items.map((it) => h('div', { class: 'item' }, h('b', null, it.name), h('span', null, it.detail), it.href ? h('div', null, h('a', { href: it.href }, 'Explore →')) : null))));
+      panel.scrollTop = 0;
+      if (open && narrow()) { panel.classList.add('open'); sheetBg.classList.add('on'); document.body.classList.add('sheet-open'); }
+      else if (!narrow()) closeSheet();
     }
     A.layers.forEach((L, i) => {
-      const el = h('div', { class: 'layer', style: `--lc:${layerColor[L.id]}`, tabindex: 0, role: 'button', onclick: () => select(L.id), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(L.id); } } },
+      const el = h('div', { class: 'layer', style: `--lc:${layerColor[L.id]}`, tabindex: 0, role: 'button', onclick: () => select(L.id, true), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(L.id, true); } } },
         counts[L.id] ? h('span', { class: 'tag n' }, counts[L.id]) : null, h('b', null, L.name), h('small', null, L.tagline));
       layerEls[L.id] = el; stack.append(el); if (i < A.layers.length - 1) stack.append(h('div', { class: 'arrow', style: `--lc:${layerColor[A.layers[i + 1].id]}`, 'aria-hidden': 'true' }, '↓'));
     });
@@ -234,15 +242,17 @@ VIEWS.architecture = {
         flowEls.forEach((li, n) => li.classList.toggle('on', n === i));
         g.forEach((id) => { layerEls[id].classList.remove('pulse'); void layerEls[id].offsetWidth; layerEls[id].classList.add('pulse'); });
         select(g[0]);
+        if (narrow()) layerEls[g[0]].scrollIntoView({ block: 'center', behavior: 'smooth' });
       }, i * 1500));
       later(() => { btn.disabled = false; flowEls.forEach((li) => li.classList.remove('on')); }, groups.length * 1500);
     }
     main.append(
-      h('div', { class: 'page-head' }, h('h1', null, 'Architecture'), h('p', null, 'Click any layer to see what it does and what it contains, or follow a single request end to end.')),
+      h('div', { class: 'page-head' }, h('h1', null, 'Architecture'), h('p', null, 'Tap any layer to see what it does and what it contains, or follow a single request end to end.')),
       h('div', { class: 'arch' }, h('div', null, stack,
           h('div', { class: 'card accent', style: `margin-top:14px;--c:${ACCENTS[1]}` }, h('h3', null, 'Follow a request'), h('ol', { class: 'flowlist' }, flowEls),
             h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn primary', id: 'playFlow', onclick: play }, '▶ Play')))),
-        h('div', { class: 'arch-side' }, panel)));
+        h('div', { class: 'arch-side' }, panel)), sheetBg);
+    document.addEventListener('keydown', function esc(e) { if (!sheetBg.isConnected) { document.removeEventListener('keydown', esc); return; } if (e.key === 'Escape') closeSheet(); });
     select('copilot');
   },
 };

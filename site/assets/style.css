@@ -294,25 +294,15 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
 .section h2 { display: flex; align-items: center; gap: 10px; }
 .section h2::before { content: ""; width: 4px; height: 1.1em; border-radius: 2px; background: var(--sec, var(--accent)); }
 
-/* home use-case card: each example gets its own color (--ex) */
-.flowcard { --ex: #4493f8; border-top: 3px solid var(--ex); background: linear-gradient(180deg, color-mix(in srgb, var(--ex) 9%, transparent), var(--bg2) 55%); transition: border-color .25s, background .25s; }
+/* home use-case card: subtle per-example accent (--ex) */
+.flowcard { --ex: #4493f8; border-top: 2px solid var(--ex); transition: border-color .25s; }
 .flowcard .chip-btn { --ex: #4493f8; }
-.flowcard .chip-btn:hover { color: var(--ex); border-color: color-mix(in srgb, var(--ex) 55%, var(--line)); background: color-mix(in srgb, var(--ex) 10%, transparent); }
-.flowcard .chip-btn.on { background: color-mix(in srgb, var(--ex) 18%, transparent); color: var(--ex); border-color: var(--ex); font-weight: 600; }
-.flowcard .bubble.you { background: color-mix(in srgb, var(--ex) 14%, transparent); border-color: var(--ex); }
-.flowcard .bubble.you .tag { color: var(--ex); font-weight: 600; }
-.flowcard .bubble.sys { border-left: 3px solid color-mix(in srgb, var(--ex) 55%, var(--line)); }
-.flowcard .bubble.sys .tag { color: color-mix(in srgb, var(--ex) 70%, var(--muted)); }
-.flowcard .bubble.answer { background: linear-gradient(90deg, color-mix(in srgb, var(--ex) 16%, var(--bg3)), var(--bg3)); border-left-color: var(--ex); }
-.flowcard .bubble.answer .tag { color: var(--ex); font-weight: 600; }
+.flowcard .chip-btn.on { background: color-mix(in srgb, var(--ex) 12%, transparent); color: var(--ex); border-color: color-mix(in srgb, var(--ex) 70%, var(--line)); }
+.flowcard .bubble.you { background: color-mix(in srgb, var(--ex) 8%, transparent); border-color: color-mix(in srgb, var(--ex) 55%, var(--line)); }
+.flowcard .bubble.you .tag { color: var(--ex); }
+.flowcard .bubble.answer { border-left: 2px solid var(--ex); }
 .rchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.rchip { font-size: .76rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); }
-.rchip.bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 14%, transparent); }
-.rchip.warn { border-color: color-mix(in srgb, var(--warn) 60%, transparent); background: color-mix(in srgb, var(--warn) 14%, transparent); }
-.rchip.good { border-color: color-mix(in srgb, var(--good) 60%, transparent); background: color-mix(in srgb, var(--good) 14%, transparent); }
-.rchip.info { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.rchip.mute { border-color: color-mix(in srgb, #d4b106 55%, transparent); background: color-mix(in srgb, #d4b106 12%, transparent); }
-
+.rchip { font-size: .76rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); }
 /* Mission Control screenshot lightbox (in-page, arrow keys / buttons to move between the five tabs) */
 .shot a { cursor: zoom-in; }
 .shot figcaption em { opacity: .7; }
@@ -329,19 +319,29 @@ body.lb-open { overflow: hidden; }
 .lb-nav:hover, .lb-close:hover { border-color: var(--sec, var(--accent)); background: color-mix(in srgb, var(--sec, var(--accent)) 30%, #161b22); }
 @media (max-width: 700px) { .lightbox { padding: 56px 10px 20px; } .lb-nav { top: auto; bottom: 14px; transform: none; } }
 
-/* Architecture page: each layer gets its own color (--lc), matching the home page cards */
-.arch .layer { --lc: var(--sec, var(--accent)); border: 1px solid var(--line); border-top: 3px solid var(--lc); background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 7%, transparent), var(--bg2) 70%); }
-.arch .layer b { color: var(--text); }
-.arch .layer:hover { border-color: var(--lc); border-top-color: var(--lc); box-shadow: 0 6px 20px -10px var(--lc); transform: translateY(-1px); }
-.arch .layer.on { border-color: var(--lc); background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 20%, transparent), color-mix(in srgb, var(--lc) 8%, var(--bg2))); box-shadow: 0 0 0 1px var(--lc), 0 8px 24px -12px var(--lc); }
-.arch .layer .tag.n { background: color-mix(in srgb, var(--lc) 18%, transparent); color: var(--lc); border: 1px solid color-mix(in srgb, var(--lc) 55%, transparent); }
+/* Architecture page: restrained accent, color only where it carries meaning (selected layer, panel edge) */
+.arch .layer { border-left: 3px solid color-mix(in srgb, var(--muted) 35%, var(--line)); }
+.arch .layer:hover { border-color: color-mix(in srgb, var(--lc) 60%, var(--line)); }
+.arch .layer.on { border-color: var(--lc); border-left-width: 3px; background: color-mix(in srgb, var(--lc) 9%, transparent); box-shadow: 0 0 0 1px var(--lc); }
 .arch .layer.pulse { animation: lglow 1s; }
-@keyframes lglow { 0% { box-shadow: 0 0 0 0 var(--lc); } 70% { box-shadow: 0 0 0 10px transparent; } }
-.arch .arrow { color: var(--lc, var(--muted)); opacity: .85; }
-.arch .panel { --lc: var(--sec, var(--accent)); border-top: 3px solid var(--lc); background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 9%, transparent), var(--bg2) 45%); transition: border-color .25s; }
-.arch .panel .layer-tag { color: var(--lc); font-weight: 600; }
-.arch .panel .item { border-left: 3px solid var(--lc); background: color-mix(in srgb, var(--lc) 6%, transparent); padding: 8px 10px; border-radius: 0 8px 8px 0; }
-.arch .panel .item a { color: var(--lc); }
-.arch .flowlist li::before { color: var(--lc, var(--sec, var(--accent))); background: color-mix(in srgb, var(--lc, var(--sec, var(--accent))) 18%, transparent); border: 1px solid color-mix(in srgb, var(--lc, var(--sec, var(--accent))) 55%, transparent); }
-.arch .flowlist li.on { color: var(--text); }
+@keyframes lglow { 0% { box-shadow: 0 0 0 0 var(--lc); } 70% { box-shadow: 0 0 0 8px transparent; } }
+.arch .panel { --lc: var(--sec, var(--accent)); border-top: 2px solid var(--lc); }
+.arch .panel .layer-tag { color: var(--lc); }
+.arch .panel .item { border-left: 2px solid color-mix(in srgb, var(--lc) 70%, var(--line)); }
 .arch .flowlist li.on::before { background: var(--lc, var(--accent)); color: #fff; }
+
+/* Architecture detail panel on narrow screens: a bottom sheet that opens on tap, instead of sitting below every layer */
+.sheet-close, .sheet-bg { display: none; }
+@media (max-width: 900px) {
+  .arch .arch-side { display: contents; }
+  .arch .panel { display: none; position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 72vh; z-index: 45; margin: 0;
+    border-radius: 16px 16px 0 0; border: 1px solid var(--line); border-top: 3px solid var(--lc, var(--accent)); box-shadow: 0 -12px 40px rgba(0,0,0,.5);
+    padding: 18px 18px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; background: var(--bg2); animation: sheetup .22s ease-out; }
+  .arch .panel.open { display: block; }
+  .arch .panel::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: -6px auto 10px; }
+  .sheet-close { display: block; position: absolute; top: 10px; right: 12px; width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg3); color: var(--text); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+  .sheet-bg.on { display: block; position: fixed; inset: 0; z-index: 44; background: rgba(1,4,9,.55); }
+  body.sheet-open { overflow: hidden; }
+  .arch .panel h2 { margin-right: 40px; }
+}
+@keyframes sheetup { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
