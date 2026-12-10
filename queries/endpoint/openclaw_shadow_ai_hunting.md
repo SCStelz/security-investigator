@@ -116,12 +116,13 @@ DeviceProcessEvents
     FirstSeen = min(Timestamp),
     LastSeen = max(Timestamp),
     Commands = make_set(ProcessCommandLine, 20),
-    ParentCommands = make_set(InitiatingProcessCommandLine, 10)
-    by DeviceName, AccountName, FileName
+    ParentCommands = make_set(InitiatingProcessCommandLine, 10),
+    arg_max(Timestamp, ReportId)
+    by DeviceName, DeviceId, AccountName, FileName
 | order by EventCount desc
 ```
 
-**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUXW_aQBD8Kys_gWQR0lZ9QGolRBIFKWnSQvsSoug4L3iFvefenZ24lP_ePWM-WqKqb0VImNudvZndWa8jVjlGg-iuQB5l6hnurdHoHFy-oC49GYYL9KjDUxRH30u09RRfvEDOzmCPmqQqMc8wHO_xe9SMJXGq5hm6gZxWpLHNuayQvWviN8as5kqvBvC2n0BHG17QsrQB1Z3xq6if8JyiRSBeogsXPXnKsdOFj6CWpnOedg85LXRk8lxxckOMkCoHs8iIAC0CZhEYC2MmT8pLxX8AhOqulLilHwgzBvk03EamZA8fQIffTjfehq7IOj9BZInkxJ2pkHVe5cUu4UYd4urlNN5ycU18hU8OfeeUZgxv-jvEvbINnVPc34TGcN7vbgvM63Zgn8QkMQx1I2n754qy5lhMYcsML9BpS0Vjk0G0Hb4DxTUUrSFwbyjiymSVXH7wz5xY-oguTEFvuUAmZFxPZkfS4_rIYgk5bSoxIjR27AkFlaH1U_LZb14-QE5JyHe9PqjbbILa9fpI42azK_yfxS0syjPresy3xKVHFw3e9-OI2KOtVHZtSitH571-y3eCUoB8LWRzTKjMd0JGyuPS2BDY77fEcvIWp6hTJrlISj08ylQxcEVOMBk2iyzn0Tepu6iBFgd1JJ0ofWrCGiQiH3wqR8gVWcOC9z0YL6DkQ1IsGJMJFUlFSJoZQGiKTlGvYCFtKtA6cl5EI-RCTDG53EFnIimJ2C2RN4pbxTDxyvqyEEyWoO324EvJ8Dk0Dt6BN0cVA9drVRktS1sUWS0hJWTHdyMXeiw8pWEXuKCwGo3Yh3V7Oq2LYKtbpVOZ2j55nFwRZolkrqNr4xrPNPbYeSrayIzc0MnGRQNvS9zEf5T86tC-Wq-tdeTG02KPm18d1D6LvgUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVU22rbQBD9lUFPNgjHaUsfDC0YJyGC3Bq7fYlDWO-OrcHSrrq7UqI6_vfOyvIldSh9qxF4mZkzOmfmrFaRFjlGg-i2QD3KxDPcWSPROTh_QVl6MhrO0KMMpyiOfpZo6wm-eIacnMAONU6FMs8wTHb4HWqquXAiZhm6AUcrktjWnFeovWvyV8YsZ0IuB_Cxr6AjjZ7TorQB1Z3qd1Gv8JyiRSC9QBde9OQpx04XvoJYmM5p2t3XtNCRyXOh1RVphFQ4mEaGBUgWMI3AWEg0eRKeO_4DIHR3Ject_UKYauBfw21kSu3hC8jw3-nGm9QFWefHiJozOenOhMk6L_JiW3Al9nnxcpxvubgmv8Qnh75zTDOGD_0t4k7Yhs4x7m9CYzjddRB28fSGTAz3WBjrE9XdVMzqdqc37KO4PScqhqFs9G_CF5Q1BewgW2Z4hk5aKhpPDaKNUxwIXUPRugd37iNdmaxipnuzzUjz0NGFlckNcciYuevxookXUh_4UZGTpmLXQuPdHlMQGVo_IZ-9Mf4eckyCn9Vqr3O9DrpXqwON6_W28X8WN7fIZy3rRF-TLj26aPC5H0ekPdpKZJemtBw67fVbvmPkBuRrJpujojLfChkJjwtjQ2L3MeBcTt7iBGWqiV_ErR4eeasYuKJWqIbNred49IP7zmug-V4d8SRKn5pwZxTLB59yCHVF1mjG-x4kcyj1vihmjMmYCpciqGYHEIYiU5RLmPOYCrSOnGfRCDkTE5pc7qAz5hLFdlP8-XHLGMZeWF8WjMkU2m4P7ksN38Lg4BN4c9AxcL0UlZF8w4siqzklmGxyO3JhxsyTB3aGcwr3qBH7sGqjk7oItroWMuWt7YoTdUGYKa5cRdtL0tijPa55Q27o-HJGA29LXMd_NPzu0L7b7WbzAT_w4nGzx_VvqM7v2ekFAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 
@@ -158,11 +159,11 @@ DeviceProcessEvents
     // Startup folder BAT file
     or (ProcessCommandLine has "openclaw" and InitiatingProcessFileName in~ ("explorer.exe", "svchost.exe"))
 | project Timestamp, DeviceName, AccountName, FileName, ProcessCommandLine, 
-    InitiatingProcessFileName, InitiatingProcessCommandLine, ProcessId
+    InitiatingProcessFileName, InitiatingProcessCommandLine, ProcessId, ReportId, DeviceId
 | order by Timestamp asc
 ```
 
-**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VwW7bMAz9FUKnGDDS9jJgOQxI03YN0HbF4ltdDKrExFpkyZNkJ16Wffvo2GmaNt2KnhYgh1Ak3yP5yKyY4TmyAftSoBlpvoBbdF75gEYgXKPIuFE-9yxmP0p0dYLLQN5HR3Aw4AwDiqCsSQ25JPxBox-QtVICb50V6P15hSb4zfuVtfMHLuYD-HgsU3PQ7RcsMnQIyszQN5m_BZVjL4JPwGe2d5JFO5_UAH0o8URkKEuNkij4ORQ7hq1LrwMZ2TznRl4pg5BxDynzIgsU4lMG9ACv-lmqXlD1KYseUc-XKMqG4q3VStRwWhfce1iokMHWH3zgLpQFeOFUEdpY6_7C6FnWfxFrQd9D_zMPuOB1X-QSNC9N00N4qMFXIrM-QG-_q1FDG5eFtg6J_6Sra2q1RBe9obDZDu89dPcB4XSYwFRpfAPwLtsGdWxUUDyQwLqIC0pzQ1tBmvsNvZRti-zjElMWNyppW9Iaoo0CC2e_k_QhIXXSjPMi7mTfZIphKIQtTWh_bAHiAxXHnYpfZRW_fNoL72xjSSvraFpn2EqNFESL2y6oh5AhfR0izI1dmKcrAjmGzEra25ctjp-tVtzOzS7QTTLU-pUd6BMXrtGFRAW9d232cbtrA3LDkjCsgdVq18f1epvof6lq6pDuohH12FwrUwb0bPDhOGbKBHQV15e2dGQ66R93xCdYoVOhJtY5SlXm24pGtA4z65qHJxeVXnMVHCbUG6MIipLd3dNkUdDQ0UiUw83BJTsbG180Gmza8LL05wscH-wEbc7haqM-fMXcVgil4SUldOonZXqKQxfbKfR9GGUo5pTWQTPkS15ZAb4sCl0DjVgZIFw15TSypocURg05w6lqhL0p5W7VWZO6aPRyzUVG6n50HssLhVqS54pd0ibetH9iO6WwNc3AD71H-rsKrsT1_foPYGLt8-wGAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VUU_bMBD-K6c8NVJU4GXS-jCpFBiVYENr3giajH1tvDp2Zjtps6789p2blFIoG-JpkSKl9t193919d11FmhUYDaKvJeqRYgu4Qeuk86g5wjXynGnpChcl0c8KbZPi0pP10REcdDhDj9xLozNNJim7V-gGdFpLjjfWcHTuvEbt3eb-ypj5PePzAXw8Fpk-aPYbFjlaBKln6ELk714W2IvhE7CZ6Z3k8c4m00APBZ7wHEWlUBAFN4dyx7A16XUgI1MUTIsrqRFy5iCLHM89ubgsArqAV-0MZc8p-yyKH1HPl8irQPHGKMkbOG1K5hwspM9haw_OM-urEhy3svStr7F_YfQs6r-ItaDvof-ZeVywps8LAYpVOtQQ7htwNc-N89Dbr2ocaOOyVMYi8Z90eU2NEmjjNyQ22-G9h-4-IJwOU5hKhW8A3kXboI619JJ5EljncUFhvtBUkOYeoJdF2yT7uMQsSoJK2pK0B_FGgaU1P0j6kJI6qcdFmXSyD5ESGHJuKu3bH1uA5EDGSafiV1klL6_23LuzsUjgG5bG-vDVUhkLGmNLHTzDVn6kKhrmdmgd-BzptYgw12ahn44NFOhzI2iWX5Y9eTZuSdtLs0A7yVGpV-aiT1yYQutT6dXeBtrH7TYQiA1LwjAaVqtdbdfrbaD_JaupRdqVmjdjfS115dFFgw_HSSS1R1szdWkqS0cn_eOO-ARrtNI3xLpAIatim9GIRmRmbLh4smXptpDeYkq10ZKgKNjtHXUWOQkBtUAx3CxhOo_G2pVBl6EML1N_PtTJwUrQNB3ONu6TxgpTI1SaVRTQyl8U6SkObXEr0fVhlCOfU1gLocmXrDYcXFWWqgFqsdRAuHLKqGWhhuRGBTnDqQxi36Ryu-pO06YMerlmPCfFPxqPxYVEJchyFT3qfbD7XFMH3NA5pD8wbytc363_AFwRA6n-BgAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 
@@ -222,21 +223,21 @@ let MaliciousDomains = dynamic(["clawhub.com", "moltbook.com"]);
 let NetworkIOCs = DeviceNetworkEvents
 | where Timestamp > ago(lookback)
 | where RemoteUrl has_any (MaliciousDomains)
-| project Timestamp, DeviceName, RemoteUrl, RemoteIP, RemotePort, 
+| project Timestamp, ReportId, DeviceId, DeviceName, RemoteUrl, RemoteIP, RemotePort, 
     InitiatingProcessCommandLine, InitiatingProcessFileName;
 // Check for supply chain file artifacts
 let FileIOCs = DeviceFileEvents
 | where Timestamp > ago(lookback)
 | where FileName =~ "openclaw-agent.zip" 
     or FolderPath has ".openclaw\\skills"
-| project Timestamp, DeviceName, FileName, FolderPath, ActionType,
+| project Timestamp, ReportId, DeviceId, DeviceName, FileName, FolderPath, ActionType,
     InitiatingProcessCommandLine;
 NetworkIOCs
 | union FileIOCs
 | order by Timestamp asc
 ```
 
-**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVV72_TMBD9V0751Ekh7RBComhIVcu0SOuotvJpmSbXuTamjh1spyWU8rdzTpr-2JiAT-RTZN-9e_fuXbIJFMsx6AdDydZXbKU53JVFISsYZkwoiD8N6Q35MgiDryWaaorfHIV3u_BCxggdcie0ShQFTdlMou3T6UpwvEG31mb5cYXK2XB3eCkkNid1xrXWyxnjyz6866WJkuhgzKTgQpd2pHMqYeEC0op4C965TwJOPLJyFnGdJ0EISZBr6WaE0pw8nL2vcesuQDUMgGulGpoWnIa8rQBCzQ2zzpTclQab-jvapIUv_ZtWEvUD1hkapPQFWg_76ESOnTP4AGyhO-fZ2SHmFnPt8LORkDH7yFQFnacd1tGF0V-II0wJyTqWF61iNzSy8ADTvsaT9m2ijSMlFNATK-EEc0RsYjRHa4c6z5lKr4UikGe3fhoe_1i0uTZgmxnzesZzCgJmnJgz7rv3IvnEE4WO5_ov8rQM4OInDVMXqPyEX7EFQUXfRZEEu86I1aWWKZoJc5nXksKjNj6hxy6FlDYJ_kLMtmh4BBnCoHbItCow_LOYpNiRUXzNUlH2XhjaIFNKHKHlRhQe2K-dF9jWCr9oyXrRyll3vPP1E48C1af20FLjCHp-Oqr9lCKqzyQaNxVOnm78SYLf-LTeYUyB6G82B5222xbkf3YxN0ifIsWrWI2FKh3aoP-2FwZCOTQrJq90aejoPOrtyN7hCo1wFTHNMRVl3nYxZA4X2viL3SAHKh1q5YyWFJMLZ3CKPFOCChLk_QPNEOmzkqNKMW3sYX32bTyNh4NrSMrXvfM38IK2lEk-zIXFCGKrJZUnrb26IHJPjQ5kFR2t3XP7Q2p0UaCpBdvbvdt4HVJB_By1RAXUyu_awhdhUvoN8I5FC7Zga0XTnVWgdIoRfiM-t9q1kdxgStUEI0BygMtall59f-GqEc6F34W6_fvN7tRvCqkxZjyjhdgHx-mlQJlS5Ca40tbdNL-cg6-CLU3PDogc_VvIEbh92P4CESkbvpoGAAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVVbW_TMBD-K6d86qTQdgghUTSkqmVapHVUW_m0TJNrXxtTxw620xJK-e2c06YvGxOCL-STdb6X5567x1lHmuUY9aKBYqsrtjQc7sqiUBUMMiY1JJ8GdEK-iOLoa4m2muA3T-6dDrwQMUSP3EujU01OEzZV6HpkXUqON-hXxi4-LlF7F--Ml1Lh1lJHXBuzmDK-6MG7rki1Qg8jpiSXpnRDk1MJBxcgKsItees-jTjhyMppm5s8jWJIo9woP6UsW8vD2fs6b90F6C0C4EbrLUwH3kDeVACpZ5Y5b0vuS4vb-jvYxEUo_ZtWUv0DVhlapPA5upD20cscW2fwAdjctM6zs4PPLebG42erIGPukekKWk87rL0La74QRphQJudZXsQUWhjrE9Fwdzjd0BjjQ-rmmIyb05gCiR0N9CVaesk8gR1bw9G5gclzpsW11JTk2W2YUMh_TOTMWHDbufN67jNyAma9nDEeGAnEhcAT1o5n_TeUNQjg4icN2BSow9RfsTmlan-XRRrtOiNUl0YJtGPms8Avubcb_5Q-t5BKuTT6R4IbIPFRmRj69SZNqgLjPxNMLB4tVMBRaorek0VKs6XCITpuZRESB3kG0l3N-ourWwuynHZGu_1_sstA9alldEQGgpmdjm8_uTbVZwqtn0ivTl-Gk4DwMoha6yiA4K_XB542mybJ_-xiZpGeLM2rRI-kLj26qPe2G0dSe7RLpq5Macl03u7uwN7hEq30FSHNUcgyb7oYMI9zY8PFbpB9LQZGe2sU-eTSW5wgz7SkgpTy_oFmiPT85KgFiu16uBB9m0ySQf8a0vJ19_wNvMAtRdJu5tJhGxJnFJUnrgO7IPMAjQyqah9J8bkkQFhTFGhrwvYS6Gz3H4QkfJ5aogJ6GfQ3D0WYUkEVYWPRgSvYStN0pxVoI7CN3wjPrfGNJ7coqJpklJA2wGcNysB-uPDVEGcyaKFu_369swalEBsjxjMSxN45EZcSlSDPddTIj9z2xw3NzvUJGv2BaB9w87D5BQzTtjrABgAA) — prefilled every 1 h rule (adapted: time window ago(90d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 
@@ -300,12 +301,13 @@ DeviceNetworkEvents
     Attempts = count(),
     FirstSeen = min(Timestamp),
     LastSeen = max(Timestamp),
-    SourceIPs = make_set(RemoteIP, 20)
-    by DeviceName, ActionType
+    SourceIPs = make_set(RemoteIP, 20),
+    arg_max(Timestamp, ReportId)
+    by DeviceName, DeviceId, ActionType
 | order by Attempts desc
 ```
 
-**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1U224aMRD9lamfQEJkSas2XYlKEUkapCSNCupLNoqMdwCLtb21vUso5d873guQyxcUXlZzP2fOeMs0V8hi9p17XPMN3BvrYXD25ewrXD7nxhUWYSK4Zj32u0C7meKzp_CTk3cjk-I0GnyCsZ6ZQqdwb80MHXgDP3LUo4yvoemTaKow5bMMXQwXWEqBd-jXxq4uS9TeVf4bY1YzLlYxfIzSRL8b9hfWS6TOUi_QeWn0k5cKO134BnxhOoNl9xBzYwTPqrGHw2ZyTlOei5A33eShCnQSNjJaY2U89x5V7hPWg4Q1qI68QmDuMU3YUZOfqIzH8T18GFLO4PRLP6L_IGFVr5feOCZ7SHWFUtzKP8SgBvo1fR0MQVBP3-n2aseVtM5PEDV5lNSdKYF1nqu8DbjhBz9_fuufmMIKGsBVASt8cug77VQ9OI26ddxs066F9NE74oiEYIsML9AJK_NgJTmMlihWDubGEoX17sWeJuAtGhJCflDN3BoFxhNrkFatXKsfOQcyw6LR5EzqtEqOKi4j6uE88hTMHPYE90B6QkTRCHnQXRow1OUVF0upqT4NEwrrWkN9wsIztH4qfRaOoNVtlf9Ctu0oR-NTre32wNFu11b7X6iZW6ST12Iz1rdSFx4diz9HPSa1R1vy7JqkRKZBP2qAT7BEK_2GUCtMZaFaRkY07cLY4LihT8uzW1OiogumCCW9xSmKpZbUjgo-PJLEUBhFASmmtfRctZ4y3HjA_g6XrzlsCAug3qyxIQPDu0VsUOIxdvhFMOab11xLB3XPI7ppq3ua-3TdpcQ1uOrGIBxZWHtWQwbVYA5Jjp5UTW8WcJq9JM4C4eSjrwucSy0bzA_bxlqdXsxu63Xtg8fplcQspcgtuzbO39Wv-UGWbEcLc-eOzpzF3ha4e9z9A23rlyf1BQAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1Ua2_aMBT9K3f5BFJEQzdtXSQmVbTdkOhWDbQvTVUZ5wIWsZ3ZTmjG-O-7zgPo4xcMvkS-5z7OucfeBYpJDOLgK3O4ZRXcaeNgePHp4jNcP-XaFgZhxpkKwuB3gaaa45Mj-NnZm8ikOI-GH2CiFrpQKdwZvUALTsOPHNU4Y1to-ySKKszZIkMbwxWWguN3dFttNtclKmfr-FTrzYLxTQzvozRRb8L-wnaN1FmoFVontHp0QmKvD1-ArXRvuO4fMVPNWVaPPRq1kzOa8pL7vHmV-yrQS4KxVgrrw0vnUOYuCUJIgpbVSZRzzB2mSXDS5CdK7XByB-9GlDM8_zSI6D9MgrrX82gc07lPtYWUzIg_pKAC-rV9LYyAU0_X64dN4EYY62aIiiJSqN6cyFrHZN4BpuwYZ0-v4zNdGE4D2BqwwUeLrtdNFcJ51AGZWT0-qxDS8DmJN0n7DWJRdZsjC4Xt9yQNTwQl15giwyu03Ijcn5J3xmvkGwtLbUjvxij8oCmwjjq5Jj9abGm0BO1IYkjrRrYzm1gCHcOqNfBCqLROjmrhI-phHbIU9BIO2whBOKJPaITcmzT1bJrykvG1UFSfhvGFVWO4AXFhGRo3Fy7zN6YzeZ3_zOPdKCfjU63d7qjWft9V-1-kWRqk90HxaqJuhSoc2iD-GIWBUA5NybJv5Ds6Gg6ilvgMSzTCVcRaYioK2SkypmlX2vjAlD4Ny251iZKuOyGkcAbnyNdKUDsqeP9AFkOuJQFSTBvr2Xo9pX8QPPc3tHypYSuYJ_Vqja0Y6B85UoMST7nDL6KxrF5qLSw0PU_kpq0eZB7QbSoFbsHWFxL8jfRrzxrKIFvOPsnS-6vogQNGs5ekmRecYvR1hUuhRMv5ftee1lcvDm6bdR3Ak_RGYJYSchd0t5Vgh889rcteWnoRgtiZAvcP-39BXt25IAYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 
@@ -340,12 +342,13 @@ DeviceNetworkEvents
     FirstSeen = min(Timestamp),
     LastSeen = max(Timestamp),
     Processes = make_set(InitiatingProcessFileName, 10),
-    CommandLines = make_set(InitiatingProcessCommandLine, 10)
-    by DeviceName, RemoteUrl
+    CommandLines = make_set(InitiatingProcessCommandLine, 10),
+    arg_max(Timestamp, ReportId)
+    by DeviceName, DeviceId, RemoteUrl
 | order by Connections desc
 ```
 
-**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1V207bQBD9lamfEimEQKs-RGqlNICIBAGVoD4QhBZ7HK-ynnV3x7k0Tb-9s87FUEC8Nk_Rzu3MmTPjVUQqx6gbjdDgxKkcvlmG3vUA-jbPS9KxYm0JrhUzOopa0c8S3XKEC5agw0N4J25cHneOPsGZQeSDHzrBMYUg9WjQd-EEZzrGIfLcuunpDIl9Zb-wdvqo4mkXPnaS6mV4NTrtQs94C5I5ztCD1NWsc8VYgzhBP2VbgCqKXelUG0EOj0sYkPgLLJpcOxuj92fa4FDaB7aQ6DRFJwjEQ0C-iuw3zDPxAcmAPrT3IPWx0YSvoCa2cZQ1a5_vmFvGW2cgUx7GkSp0m7cw29ZNxhFY98LruUed7W3oHzT9gcaTSFzgOGpJrtGzlyaA0Hi6iE2ZICQ1T6GIL_NcOf0LYUwgv74lwjh06OELxLYkbjRbG9uZdp5vEEksuabGSCjwrPJi53ChartavLRvO0BfOUzxwSM33mywBUedXWSQlqLkQtM7wU8cq_hNuEhgO9Yq7557EbUrDYp2YqeL0LVI-wRZGPDSfE2FyOSF3FNnc1C0hGJTeic7ErvRuWZMQtxVgdQ3at6GW49paSCV6afVVsxlK6B_LDPhTaG2AFIGHY80m7CbQ0sH-8JB2jtQNHkVk-zdalW3ul7vEv5XLaYO5ZZQvBzQpaaS0Ufdz51WpEn2dabMuS2dPB21O1v0NzhDp3kp0HNMdJnv2urLyk6sC4bt5HuUiIbZ2TBcQehwhHFGWgpKyrt7mTjG4oqUYNLb9C7RA5qFxZ6Em8IZ7ht-zve_q9yGQSpkJBg2DeaaM7DCRSxctEBOVTwFne7pAe1BlZzZsG9JFVvYOTqfoTFVBqHNSnUHJeGikLrC7xZJS25PDTEQLKzqvDCKuA39qlYNuqJCRkQI4U-hwn3b2cMIwrnj5QmmOmxQxcHdavs6WhZBe5cqziTB3nmQnGk0iXiuonPrebj5fNRqi9YyQt-TBZcvBLsS1_frv3Bxs9NmBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VTW_TQBD9K4NPiWRCCohDJJBC2opIpVQ0iANB1dY7jldZz5rdcT4I4bcz68R1S0Fcycna-XrzZt5kl5AqMRklM7S48KqEt45hfDWFiSvLmkym2DiCK8WMnpI0-Vaj385wwxL07Bn8I25ePx-evIRzi8hPPxuNc4pB6tZiGMEprkyGl8hr55dnKyQOjf3CueWtypYjeDHUzcvlh9nZCMY2OJDMWYEBpK5hUyrGDsQphiW7ClRVtaVzYwU53G5hSuIvsGhx5V2GIZwbi5fSPrADbfIcvSAQDwH5R2Q_YF2ID0gGDLG9G6mPvT68AbVwvZOi3_l8xNIxfvIWChVgnqjKDPgIc-D8Yp6A84-8Hnp02f4O_Ymhn9C7F4kbnCep5Jo9eOkDCI1nm8zWGkF3PMUioS5L5c13hDmB_CaOCLPYYYDXkLmauNdPD7Zz4wNfI5JYSkO9mVAQWJVV63ChOrvaPLYfO8DQOCzxJiD3_tpgCifDNjKuliJ9Yegfwfcc78crv7h5ACmVAVTO81T3Dx6yJcfJN6UP31OddoMSBfjaoixa5k0VKRIdnCILXUGY6niTnXqkjdy7EhRtoTrgbHeUxG5NaRh1jPtQIU2sWg_gU8C8tpDLquSNhNYiIZg8lwHyodBAACmLnmeGbRTypaOnd4WjDlpQtPgjJhHpbtc1vd-3Cf-rFnOPcngo207pvaGaMSSjV8M0MSTiXin7ztVenk4GwyP6a1yhN7wV6CVqU5dtWxPR98L5aDiuyZi0LDx7F4crCD3OMCvISEFJ-eWrTBwzcUXSqMeH3iV6Sqt4BRbxAHGBdw0_5Pt33Q9gmgsZGqMsYW24ACdcZMJFCnLXsiWY_I4eMAFUzYWL4tRNbOXW6EOB1jYZhDYn1T3UhJtK6gq_RySpHKoOYiRYWDVlZRXxACZNrQ50Q4WMiBDiR6XiMWztcQTxNvL2FHMT5dZw8GV3fJ1tq7h771VWSII756k-N2i1eO6SVkvNLh0_9zLAMJZbIH8m7Gvcf93_AqlMEeyRBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 

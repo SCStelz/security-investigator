@@ -47,6 +47,13 @@ Re-run step 1 after adding or editing a skill or query file.
   skill (`signals` in `content/mcp.json`).
 - **Queries**: the metadata header (`Tables`, `Keywords`, `MITRE`, `Domains`, ...) and every `kql` block of `queries/**/*.md`.
   Per-file KQL is lazy-loaded from `data/queries/`.
+- **Deploy to Defender**: for each KQL block the builder takes the Detection Wizard link that follows it in the query file
+  (`**Detection Wizard:** [...](https://security.microsoft.com/v2/custom_detection#customDetectionRule=...)`), copying the URL
+  verbatim, plus the rule schedule and any "add column X before saving" note from the same line. Links are matched by position
+  (the "Open Query N" label is not unique) and live only in the lazy-loaded per-file JSON, never in the `queries.json` index.
+  The button opens the wizard prefilled; the analyst reviews and clicks Save, so nothing is deployed by the site. Query files
+  must keep the link line directly after the KQL block. `check_site.py` decodes every link, scans the decoded rule for local
+  secrets, cross-checks it against the KQL shown beside it, and lists detection-ready queries that have no link (these get no button).
 - **MITRE**: query-file `MITRE:` headers joined to `content/attack_lite.json` (regenerate with
   `python scripts/fetch_attack_lite.py`; ATT&CK data (c) The MITRE Corporation, used under the ATT&CK Terms of Use).
 

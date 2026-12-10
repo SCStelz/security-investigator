@@ -429,13 +429,14 @@ StorageBlobLogs
     DistinctIPs = dcount(CallerIpAddress),
     IPs = make_set(CallerIpAddress, 5),
     FirstFailure = min(TimeGenerated),
-    LastFailure = max(TimeGenerated)
+    LastFailure = max(TimeGenerated),
+    TimeGenerated = max(TimeGenerated)
     by AccountName, RequesterObjectId, RequesterAppId, StatusCode
 | order by FailedOps desc
 | take 25
 ```
 
-**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1Uy27bMBD8lS1PMio48iNpY6AFXBtpDOSFxj3VQUCLa5uNRKp8pHFV_3uXlpnYQQ89V6fVcpbcmR2yZoqXyAbs1mnDlwjDPNdeORh6t9JG_uJOagVnXBbeoGUp--HRrKf45Kjo6Aj-rW6mCHpTcLfQphzA8BySXiZaoA2MueNwwR8QktNMvG3N1G7LT4WeX-gl1f6Gnys0CFIt0YZ9750sMWnBR-BLnXRWrRfMrePO25EWCG-kgmTGulk2YymEoBODbgz6MTiZsb_v0mzSj7X9rBeDfgxOd7XWlyUn7ggzBfQF9iiuKwsfYKtO0kqblesKzVahsFQS-XuLLnnOXtFMUjiO6KaboPkB_CWdQi9ix5IUUrmb3ASsaI4d8aJAM6mGQtAwbMQ2mOf9XqH2GjiTxrrdLEOFVMmUJvAZVWgYRcRd8AMYf3oFa1DzdXRLw_MLkqesQ3M9_47UudhLDasq_L_MgxxofIFjtLmRVRCLfDhGR4XgFd-5DwXwPCcSwJ3DsiLhEprcoTtv0JTSWooupS25y1cp0JwBjdHGtsBpsDt386Zf24ZzuVzBoy58ibAwugQOlnxZkFEEKifdmnivyTVC5sQZcoPbPC9INustBs9TUzx_QAOV0XOqbhMrTtq7qXTFwW2kfuMlGkBdH-qy2cDMdzunXVrZU5TSSV0_m49-dWXTPRe14nH_n4oLExRS-XpC7Sjv6MkanGQpk4pEe-TFufaGUp12tpPgFh_R0HnEv0QhfRm1GdG5S23CwkjTxci3KqWslM7gFPOVkmEWbPCNTTvHvYyWpp3s3ft2lvXZXcoaGmNcSCW3N52Q9S47XVdhyl8tGhaRE3EmsRAEq9lV8ybvzZRtiIMdWrqnbOCMx83d5g_YEn6YvAUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1U227bMAz9FU5PNmakzqXdGmADsgRdA_SG1XtaikKxmUSrLXm6dM28_PuoOGqToQ97np9o6pAiDw_VMMkrZEN2a5XmS4RRnisnLYycXSktfnErlIQzLkqn0bCE_XCo1xk-WQo6OoJ_i5tJgt6U3C6UroYwOoeonxYxKA0Tbjlc8AeE6DQt3sYzuUv5qVTzC7Wk2N_wc4UaQcglGp_33ooKoxg-Al-qqLuKXzC3lltnxqpAeCMkRDPWS9MZS8Ab3WD0gjEIxsmMvZ6lTTIIsYO0H4xBME53scZVFafeEWYS6PPdY3FdG_gAW3aiOGlPrmvUW4b8UUXN3xu00bP3imaSwHFAt9V4zg_gL-4E-gE7EcSQzO30xmOL9toxL0vU03pUFDQME7At5jnfX6i9As6ENnY3Sx8hZJTRBD6j9AVjEXAX_ADGn16HHThfBba4-TrIqiXkC5L4jEV9Pf-O1GKx5xrVtf9_GRxJVbsSJ2hyLWrPKgl2gpYCwUm-kyndz_OcugVuLVY1MRzRiA9lfIO6EsaQdSlMxW2-SoAEAai10iYGq8Ds1oC39ZoOnIvlCh5V6SqEhVYVcDAk4JIUVaC0wq6p7zXJqxA59Qy5xq2fl8SvcQb9clBRPH9ADbVWc4ruUFechmQzYcuDtaV6w7YNoWkOedlsYOZ63dMenewxSu6oaZ5VSr-qNsme3OJw3f_H4kJ7hmS-nlI50ll624YnacKEJNIeeXmunCZXt5PuKLjFR9R0H_VfYSFcFbgZ071Lpf3BWNEG5VuWElYJqzHDfCWFnwUbfmNZ97if0lHWTd-976TpgN0lrG1jggshxfZJIGSz82br2k_5q0HNAnJanAksC4I17Kp9vPdmyjbUgxkZWmg2tNrh5m7zB1rUDDXlBQAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 
@@ -468,12 +469,13 @@ StorageBlobLogs
     Operations = make_set(OperationName, 5),
     SampleObjects = make_set(ObjectKey, 5),
     FirstSeen = min(TimeGenerated),
-    LastSeen = max(TimeGenerated)
+    LastSeen = max(TimeGenerated),
+    TimeGenerated = max(TimeGenerated)
     by AccountName, AuthenticationType
 | order by AccessCount desc
 ```
 
-**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1U227aQBD9ldE-GZUkkDRVi9RKFJoGNTcJ-lRH0WIP9hZ7190dk7iUf--sjQMkL_2A-sXyzJnZM2fOei20zFEMxJSMlQnCdDiFmVmiBqljGGqjq9yUDoZRhM7BGAkjUkaLrvhVoq1m-ERcfnIC_9Yh1Ay9yyQtjM0HMLyE4KwXd8BYGEuScCWXCMGHXvymE-pty8-ZmV-ZhGv_wGOKFkHpBJ2n8UAqx6ADn0AmJuinnR1mWFKKmlQkPXBWFb4MglAwwVB0IRTP3F583llcZCpJKRR1P1fmubTqN0KogZ9mkpEpNcFHiPw76HSb3FgxLx3R5M5xLm6SI5llaCfFMI4tV7bYBpPzxA8OX6G6cN4Cbwu09RQH-OfoDa9wDz2VeZHh7fwnb-qwoA59w2oPfKGsoynythiodDBjPb-i9p0xbkFXcoeRTy8wDWReeVn8tA2b1-qzY2yZ4RhdZFVRe2ggJrEHLSpwW_eY3ail4zXXdiJvJ-c9Ip_tFCyxyryYIA-OgrA87fXfwtxQCpJ9kPImj6xyS5CNh3Ok1MQOKJXEvAvJsS-arARVs6GKW8aK15gc7x__qLhjZpgTPhXKVod8ts3JgGMwV6-QraFJKhaKi6W1kv2i9Mo7N6m5HrMmkndOM0XZ_i28Mfro1ku49doA1uvXim42_jjO7ITnUFAHWoNywBSu0x70X_1D9RcW-Temo2qir5UuCZ0YvOt1hdKEdiWzS1NaDvWPe1sBp7hCyyRZvRxjVeatsiO-DImxPjGyWI8is2YRDMkVWZxhlGrF53HHH2LWPz99zyl-n_XEfVc0049xobSqd8Co9TZaX6CB-O7QihY5iS8UZjHD1uKm-YvvOUFseAo3dHzxxYBsiZv7zV-lNUE27gUAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.**
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UwW7aQBD9ldGejEoSSJqqRWolCk2DmiaRcE91FC32YG-xd93dMYlL-ffO2hCgyaEfUC4WM29m37x5uyuhZYFiIKZkrEwRpsMphGaBGqROYKiNrgtTORjGMToHYySMSRktuuJnhbYO8ZG4_OQE_q1DpBl6m0uaG1sMYHgJwVkv6YCxMJYk4UouEIJ3veRVJ9Kblh9zM7syKdf-hocMLYLSKTpP455UgUEHPoBMTdDPOjvMsKIMNalYemBYl74MgkgwwUh0IRJP3P76e2txnqs0o0g0_VxVFNKqXwiRBv61k4xMpQneQ-y_Qafb5saKeemYJreOc0mbHMk8Rzsph0liuXKLbTEFT3zv8BmqC-db4E2JtpniAP8UveYV7qGnsihzvJn94E0dFjShL1jvgS-UdTRF3hYDlQ5C1vMzat8Zky3oSu4w8vFlzEHwRWCLm9VePy9LS_v5mthatspxjC62qmzMNhCTxIPmNbiNzcxOk8qxHxrfkfed82aST74LFljnXnWQB0dBVJ32-q9hZigDyYbJeOVHVrkFyNbsBVJmEgeUSWLepeTYJ01WgmrYUM0tE8X7To_3j39Q3DE3zAkfS2XrQz6b5mTAMZirl8ge0iQVC8XF0lrJxlJ66S2eNlyPWRPJ5qBQUb5_Xa-NPrrxEm5MOYDV6rmi67U_jjM74TkUNIGtkzlgStfZHvRf_UP15xb5vdNxPdFfla4InRi86XWF0oR2KfNLU1kO9Y97GwGnuETLJFm9AhNVFVtlR3wZUmN9YmSxGUXm7SIYUiiyGGKcacXnccfvIuyfn77lFH_PeuKuK9rpxzhXWjU7YNRqE20u0EB8c2jFFjlJLhTmCcNW4rp97vecINY8hRs6fiHEgGyF67v1HzZLhEcXBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **What to look for:**
 - **`Anonymous` access to non-`$web` containers:** Likely misconfigured public access

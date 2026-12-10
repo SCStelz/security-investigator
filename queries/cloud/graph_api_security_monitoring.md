@@ -154,13 +154,14 @@ GraphAPIAuditEvents
     AttemptCount = count(),
     DistinctPaths = dcount(NormalizedPath),
     Paths = make_set(NormalizedPath, 10),
-    Methods = make_set(RequestMethod)
+    Methods = make_set(RequestMethod),
+    arg_max(Timestamp, ReportId)
     by ApplicationId, AccountObjectId, IpAddress
 | where AttemptCount >= 10 and DistinctPaths >= 3
 | sort by AttemptCount desc
 ```
 
-**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1V0W4aORT9lat5AonQoY26baS0HSWbLQ_djVr6FKLI2JfBzYw9e-0hmWX59x4P0JJI-7CvRUgMvsfnnnt8DJvMqZqzs-yapbYhWO_oWvzCupLm7ct8ckqn-Su68rKwxrCjwqmqCzZko-zvlqWb8WPE9j9ENavielq0xsbf1-ximLt_6WHFwgQyDhHUd9HWPBjSO1KlH0xWw5-Yzxwa7wJ_iSq24cIbpvNzmmfoPs8SDH3YGfoq9lrFFZ1T9CEKqAehqWwcfGboCRH1Eba9n2fDm_x2eLTzTy-1quw_bPYEwk2lNN8Jl_w42BOP6MM8u8lP3qqTZXFydbt5sz05_nr6f75OXm7nWZKzsQZPvZrQ1rUSyKC5I7yKGLlu4oVvXYQonT4Hw9GueGnhm9MxKQuoml356SgH8AFUq3u-C_wcNqJJfoB-4rjy5gl479-uMtzBFh0VDdzVKp3e1Iyo0L2CvxbfWMe0MG0KY4TD0XE_mejdOdqSgv9PZ8H6K2RI2oovOWixTWqBJF1yBDUhQTZaDhS6ADoI0KqqOmr24ewDR0gckKbxFoGjuOKOcKT31PxIc6CllzF9tOWqT3IvH4via1IUQFUxqaZ50QYWUlp8CGTsmiXwEXWwJYKPyGjvnAK1cprJC_hqSEIzNkjkPW5ITFl35RjTqYolzmys-HBFesX_fdc2m2cGb7cHml_XpaWk6DndTd0n61pUsrPX-SgDJctaVR99K1iajPO9FV8YjW3s4EPNxrb1waMLFbn0kgpIm_aAdajVNgrPWK-cTRnPzm6y2SR_89s4z1MG8fz6bf98i0BCe11jJDaFTmYDnk3dOsktQZ_sS070ke7dKNmxqDRMbx2LeAljulgxLLZLbLCB8ObHBkcGA1Qbfd3fqN4aYZOOUVUvds6oBWjH-EFcW37o20UlJcfjI_SkQsClw41TcSdJR5A9KBSlS1oSRmtgksV9TrpLXlpn90PdbPars65J8fyKWX4gp-bKcmUA22SFMqk2NQA9S2e2xSmFAlLwHxCl5e3t9juFtTZgUgYAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`, `Timestamp`.**
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1V0W7bOBD8lYWebMBx5TbotQHSVkguVz_0LmjdpzgIaHIts5FIHblyovP53zuU7dYJcA_3WsOAJe5wOJydhTeZUzVnZ9k1h9rGaL2j6-AX1pU0b1_mk1M6zV_RlQ8Laww7KpyqumhjNsr-bjl0M34UbP8jqGZVXE-L1lj5fc1O4tz9Sw8rDkwg4yigvhNb82BI70iVfjBZDX9iPnNsvIv8RZS08cIbpvNzmmc4fZ4lGM5hZ-hrsNdKVnRO4qMEUA9iU1kZfGboiYL6CNvez7PhTX47PNr5pw-1quw_bPYEgZtKab4LXPLjYE88og_z7CY_eatOlsXJ1e3mzfbk-PX0_7xOXm7nWZKzsQZPvZrY1rUKkEFzR_gUIlw3cuFbJxCl0-9gONoVLy18c1qSsoiq2ZWfXuUAPoBqdc93kZ_DRjTJD9BPLCtvnoD3_u0qB5wK5V2tHgcz9C2KqpsRGtX4IFMz3CEWHRUNGqBVavDUjKjQvci_Ft9YS1qYNoUxgeNRIp5c-t05lJFCi55eF-uvELPQVnzJUQfbpCMQtksWUBNCZsVypNhF0EGAVlXVUbPPb59JQiiBNI23yCTJijtC1--p-RH4SEsfxvTRlqs-7L18LAZfk6IIqopJNc2LNnIgpYOPkYxdc4h8RB1tidlAqrR3ToFaOc3kA_hqSMJhbBDaewyRpHFw5Ri3UxUHmVmp-DBFveL_HsfN5pnB2-2B5td1aRlSOp3upu6TdS0q2dnrfJSBksNaVR99G7A0Ged7K74wDrbSwYeajW3rg0cXSrj0IRWQNu0B61CrrQSesV45m8YgO7vJZpP8zW_jPE8ZxPPrt_3zLQIJ7XWNK7EpdDIb8Gzq1kluCfpkX3Kij3TvRsmOg0qX6a3jEHyIY7pYMSy2S2ywkfDlxwYtgwGqFV_3E9VbE9ikNqrqxc4ZtQDtGKO4tvzQHyeYVJbjFnpSMWLoMHFKdpK0gOxBoRi6pCVhtAYmWdznpLvkpXV2f6mbzX511jUpnl9xlx_IqbmyXBnANlmhTKpNDUDP0plt0aVYQAr-JiS0vL3dfgex373VdQYAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** Entities with 10+ forbidden requests across 3+ distinct endpoints. Legitimate automation typically fails on a single endpoint consistently — diverse failures suggest systematic probing.
 
@@ -435,14 +436,15 @@ GraphAPIAuditEvents
         UniqueUsers = dcount(AccountObjectId),
         UniqueIPs = dcount(IpAddress),
         TopEndpoints = make_set(tostring(split(RequestUri, "?")[0]), 5),
-        Errors = countif(toint(ResponseStatusCode) >= 400)
+        Errors = countif(toint(ResponseStatusCode) >= 400),
+        arg_max(Timestamp, ReportId, AccountObjectId)
         by ApplicationId
 ) on ApplicationId
-| project ApplicationId, FirstSeen, RequestCount, Methods, UniqueUsers, UniqueIPs, Errors, TopEndpoints
+| project ApplicationId, FirstSeen, RequestCount, Methods, UniqueUsers, UniqueIPs, Errors, TopEndpoints, ReportId, Timestamp, AccountObjectId
 | sort by RequestCount desc
 ```
 
-**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVVTW_bOBD9KwOdLEAwlKyLti7SQo3TVod-YKP0EgcFI44tNhKpkpRdr-v_3hnajuw0CHpfXyRxHmce3xuO15EWDUbj6BMuIWvbWpXCK6PhnbLOwyWihml3mp6M4K1wWCuNMMGFCqAoiX50aFcF_vSUokbfg87gvRVtlX3Js04qf7FA7d1U_4JlhRahUA06L5oWbtEvucpAzM3g9IWMYTgEfn8u45g3SOW80qU_pJfLV1P9ZAGl51SAoN88lRrE8DokPR1VTyTlyHejNNwpLc9qnHmhveoPRbo8gVdao4XBVAP9HiXHgb8iuAW6rmmEVf8hbFf4F3wJtpxBo_TgXsg46UH_Ivni_LnptCdcyc_BIeAj-spIxznEHX5z6Ae7PdvIIfZKK4pcObSMl9tkWRmen2-_Y-nzR_D5lwN03mZSWnTuEFeY9kLLluTzR0S8cd6SOgNHSt_zurIqgWn0ZhrF1-lNnMCzw1wX1ppAL9RTM0pCaWmva412eOmF79y5kUgyn8EoTeN-7-3qoanxo0a31vBhjwNJb0hyJHuy1zg5FDDp1Ul2pJMjIehK2a7GCbrSqjZcsnE0Qc-FRV_YgShL0pNk2nYaUKvBzFjwFcIs3F1uK-qysGKxpA6EJbWpWdKKoHduwk-fC3DcTDtcaxXluN33e4v0LYfAw4GqOzJpRVDJLJC0bkiTRjmUUFqUVEGJmg5UsuZUrq2Uq5ji3NI9ogDldpVgCnkxpKOKGq0vlK_3E6g_y-Es2p4f5RjW6yP1N5t9kv-JYDPLLabLVa4_Kt15dNH4ZDRKk4iaB-1C1B9MZ2nxdDRMd9Jc4oJY-RXp0qBUXbPX7Jw4zY3lQK4VU8mCRhRvlLdYYFmFbqV811Fxkj5_MUzTEYXp_SW__xPdUL8inatBLVFmZdCaEn6lkrNVkEhvtbh3U5EXHV0NHmwk1XmF5R1caG8F5BNGkvhzGs92Z9zepAf3ztK_EGXeS7dXTGjJa-RoE3ZxPrOkwTyEfAadvtP0lZAnC56-c7ZFOGiN35rxpxVUvdM9YeZumsCCDeFdfjXBmWIFw9mv17vVYtVyX_PFv0fm8p3CWhJsHWVCciyXBHowT6MNOeoyR_MwGnvb4eZm8xsEVzrsqwcAAA) — prefilled every 24 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountObjectId`, `ReportId`, `Timestamp`.**
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVVTW_bOBD9KwOdbEAwlKwXbV2khTZOd3XoBxplL3EQMOLYYiORKknZdV3_952h7Uj2BsHe1xdJ5OPMm_eG402kRY3RJPqEK0ibplKF8Mpo-KCs83CNqGHWnidnY_hDOKyURpjiUgVQFEffW7TrHH94ClGh70AX8KcVTZl-ydJWKn-1RO3dTP-CVYkWIVc1Oi_qBh7QrzjLQCzM4Py1HMJoBPz-Sg6HfEAq55UufJ9eJt_O9IsJlF5QAoLee0o1GMK7EPR8XL4QlHe-GaXhUWl5UeHcC-1VVxTp8gJeaY0WBjMN9HuWHG_8J4I7oGvrWlj1E2G3wr_gS7DlAmqlB09CDuMO9BXJF-cvTas94Qp-DvqAj-hLIx3HEI9479AP9md2O33sjVa0c-PQMl7ugqVFeH5--IaFz57BZ1966KxJpbToXB-Xm-ZKy4bk80dEvHHekjoDR0o_8bqxKoZZ9H4WDW-Tu2EMv_djXVlrAr2QT80pCIWls64x2uG1F751l0YiyXwB4yTpHxZ2cV-LH52UMQnYGEt1xXBaaHfsYX3aDMNnG6Sxhs8eb8SdkfGRXfHBm7gvfNypGu-LjY8E7FPu1XHCni6sbSucoiusasIVnkRT9ExPdPQciKIgt8iEXR8DNTLMjQVfIszDZOCmpR4OKxYL6m9Y0SUwK1oR9M4t_ulzDo5bdY9rrKIYD4fb1CB9yxHw6KHsjlpgTVDJLJCcrEm5WjmUUFiUlEGJigot2FFK15TKlUxxYUVQgGK7UjCFLB9RqaJC63Plq8N862rpT7pd_SgnsNkcebTdHoL8TwSbW25EXawz_VHp1qOLJmfjcRJH1GJol6L6y7SWFs_Ho2QvzTUuiZVfky41StXWB80uidPCWN7ItGIqadCI9mvlLeZYlKGnKd5tlJ8lr16PkmRM2_T-ht9_i-6oX5HqqlFLlGkRtKaAf1PK-TpIpHdaPLmpyIuWLhCPTZLqssTiEa60twKyKSNJ_AUNf7s37mDSye209B9HkQ_SHRQTWvIaOVqHUxzPrGjsjyCbQ6sfNX3F5MmSZ_uCbREOGuN3ZvzbCsre6o4wczd1YMGG8Cm_nuJcsYKh9tvNfjVfN9zXPB6ekJn8oLCSBNtEqZC8R5d-Ep2OgS056lJH0zaaeNvi9m77D70GsmkJCAAA) — prefilled every 24 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** Applications seen in the last 7 days that were NOT present in the prior 21-day baseline. High-volume new apps or apps accessing sensitive endpoints (roles, mail, drive) are highest priority.
 
@@ -479,14 +481,15 @@ MicrosoftGraphActivityLogs
     IPs = make_set(IPAddress, 10),
     RequestCount = count(),
     DistinctEndpoints = dcount(tostring(split(RequestUri, "?")[0])),
-    TimeSpan = datetime_diff('minute', max(TimeGenerated), min(TimeGenerated))
+    TimeSpan = datetime_diff('minute', max(TimeGenerated), min(TimeGenerated)),
+    TimeGenerated = max(TimeGenerated)
     by UniqueTokenId, AppId, UserId
 | where DistinctIPs > 1
 | sort by DistinctIPs desc
 | take 20
 ```
 
-**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1U227bMAz9FcIvdYAsS3YDVmAbjKbrDKxF0KZ7aYpCs2hbiCx5lJzWy_Lvo2xn9fYJy4tj8eiQPDzmPjKiwug0WtstGrjGWosWlugx88oa2DSv5os3cMMg6CE52QouG-1VrRHSlYum0Y8GqV3jk2eiS5WRdTb3FyTqMmGanfLtV1u4jfkFjyUSgjIFusD_4FWF8QQ-gihsvCgnI4wz1mNV-za-NYozdOlTOQFh5DiarhIpCZ3rLrumqgSpnwgbA_xbKk5kMs-FwgeQmW2MH12Z9qg-WoktPjgcxaewmB8x18hFOH8WGBjcMx2DxzTnRtZWGT9K5q3zxB3HrtbKxwPNLakpbKJPm2hyN7-fHHnWrMdNLUy4LjwGeR6kyvP4pFKm8Xgy5Sqf4gC7QIPEGDnhM2X-OZv0fN9b-Eu9KSR1HR63DimVz3KPdfoICx4qNRqX6DJSdRgVj7a3BfhA5aBxKHs3VM9uANELhyzdY6mykstted5SZVxWfxV8ibl_SZ3XZpCAxkJxp88AV9pGS_Btzde0bsGSKpQJgC6hAMeC9gkthdeKYcCjA5vD1thHw_Oh2gYtAItQUZjxjNsSGsmvldfB9Z1HIVmlMPb_6fD23OF-P9LncOj8wtLu972Mh8OR-D8ULKfgWJO1qbnsPOii03fzacQuR9oJ_cU2xEeL2XzQ4AZ3SPzNswClKsqjNGdMXVgKx2eEEo1XQidZxqkYUilPuMas7NzKfHfRevH27Xw2nwcz8v_X76N7diVmtqrQSJRJt6IYGqVmF_ZJ0QlSYlCaThz3XJgXyoDm5QM59x1inWAcPCrEurAOzjHVDM5KzLag8g4ZhixoUPDb6uplTfapBbJedLsxxqeax8sfW9C0QFsENw0DkOwXwYtC26xDO4hHs5xwKkuEOlT8qDx7MFkGL10rtz3fYVggoeDMmqxhHBMRR0AeF7MLBMYpiQSEO7sNbYxaJ-SxuXKwXhhj0Nu3S8yVUYNud_vhdN3W4WsIBfxBpvKzQi0Zto9uV1dDOJXRgUfvEnYsb3tPDR7uD78B9odq5UYGAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `Timestamp`.** (entity mapped to the query's own column)
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1V227bMAz9FcIvdYAsS3YDVmAdjKbbDKxF0KZ7aYpCs2hbiCx5lJzWy_Lvo2xn9fYJy0sT8eiQPDxi95ERFUan0dpu0cA11lq0sESPmVfWwKZ5NV-8gRsGQQ_JyVZw2Wivao2Qrlw0jX40SO0anzwTXaqMrLO5_0yiLhOm2SnffrWF25hf8FgiIShToAv8D15VGE_gDERh40U5GWGcsR6r2rfxrVGcoUufygkII8fRdJVISehcd9k1VSVI_UTYGODPUnEik3kuFD6AzGxj_OjKtEf10Ups8cHhKD6FxfyIuUYuwvnzwMDgnukYPKa5MLK2yvhRMm-dJ-44drVWPh5obklNYRN93ESTu_n95MizZj1uamHCdeExyPMgVZ7HJ5UyjceTKVf5FAfYZzRIjJETPlPmn7Mx4Z_Trsd_b_e47y38JfMUkroOf24dUiqf5zIW9AwWPH1qNC7RZaTqMFP2QO8f8IHKQeM4c2eb6tk2IHqFkTV-LFVWcmUtG0OqjKvqr4IvMfcvqTPlDBLQWCiW5BngSttoCb6t-ZrWLVhShTIB0CUU4Fj5PqGl8LNiGPCMweawNfbR8CCptkEKwCJUFMww47aERvJr5XV4Hp2ZIVmlMH4op8Ov5w73-5E-h0NnLJZ2v-9lPByOxP-hYDkFa5usTc1lZ1YXnb6bTyN-Dkg7ob_YhvhoMZsPGtzgDomXAwtQqqI8SnPO1IWlcHxOKNF4JXSSZZyKIZXyhGvMys6tzHcXrRdv385n83kwI39__T66Z1diZqsKjUSZdLuMoVFqdmHxFJ0gJQal6cRxz4V5oQxo3lKQc98h1gnGwaNCrAvr4BxTzeC8xGwLKu-QYciCBgW_ra5e1mSfWiDrRbdEY3yqebz81oKmBdoiuGkYgGS_CN4o2mYd2kE8muWEU1ki1KHiR-XZg8kyeOlaue3FDsOmCQVn1mQN45iIOALyuMFdIDBOSSQg3NltaGPUOiGPzZWD9cIYg96-XWKujBp0u9sPp-u2Dq8hFPAHmcpPCrVk2D66XV0N4VRGBx69S9ix_G_BU4OH-8NvS9WW5m8GAAA) — prefilled every 1 h rule; review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 **Expected results:** Tokens used from 2+ distinct IPs. Cross-reference with sign-in logs (`SigninLogs` join on `UniqueTokenIdentifier`) to determine if the IPs correspond to VPN egress rotation (benign) or geographically impossible travel (token theft).
 
@@ -545,23 +548,26 @@ adaptation_notes: "Refactor let blocks. Use inline subquery. May need to relax D
 ```kql
 GraphAPIAuditEvents
 | where Timestamp > ago(21d)
-| summarize DailyCount = count() by ApplicationId, Day = bin(Timestamp, 1d)
+| summarize DailyCount = count(), arg_max(Timestamp, ReportId, AccountObjectId) by ApplicationId, Day = bin(Timestamp, 1d)
 | summarize 
     AvgDaily = avg(DailyCount), 
     StdDev = stdev(DailyCount), 
     DayCount = count(), 
     MaxDay = max(DailyCount), 
-    LastDay = sumif(DailyCount, Day > ago(1d)) 
+    LastDay = sumif(DailyCount, Day > ago(1d)),
+    arg_max(Timestamp, ReportId, AccountObjectId)
     by ApplicationId
 | where DayCount >= 7 and StdDev > 0
 | extend ZScore = round((LastDay - AvgDaily) / StdDev, 2)
 | where ZScore > 2 or ZScore < -2
-| project ApplicationId, AvgDaily = round(AvgDaily, 0), StdDev = round(StdDev, 0), LastDay, ZScore, Direction = iff(ZScore > 0, "Spike", "Drop")
+| project ApplicationId, AvgDaily = round(AvgDaily, 0), StdDev = round(StdDev, 0), LastDay, ZScore, Direction = iff(ZScore > 0, "Spike", "Drop"), ReportId, Timestamp, AccountObjectId
+| sort by abs(ZScore) desc
+| take 30ntObjectId
 | sort by abs(ZScore) desc
 | take 30
 ```
 
-**Detection Wizard:** [Open Query 11 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVV227bRhD9lQFfIgGSKwkC0hq1AcJKWwENGsBqHxIFxYocilOTu-zukjGr6t97lhfZFdIvqF4s75yZOXPmolOkVcnRbfSB7TyuKvrNFHXJFGtTqqKlfb1aLNf0cf6YGMu04UaUF6OjWfRnzbbd8bOH949WVXn8YRvXqfh3DWvv9vpv-pIznEQf2QWn372UPJnSPamjmazW-TSAXF2WyspfiK6kaB9MrT3dURL-AnxoCbwKSbq823QGWAv7QfRkh3jOq7Ka0TK9CrbXhE_cHLuocFDNcfKSYTobEI8-RVWwO59y8zUE8l2RGi3v1XNPplTPX_P8WTnfA8BLsleQvopeCFCfDg7Xxb6IeCFxf0dvSel0JH5Pi4BCHxiPH_s-3ZEFOJ1MRgbzixJT-mZwndFq-pJg8LynFRk7_vc9zVcBUlnzByf-uhOv1O3zjQ8zWkCEi7S9ccwaTAOv2ZAIcohFAsQFXLJscqGzgJjRYyVPvI_C14011T6aYgBtXfCGXWKl6kbyNtqwDyzVC0uH6oxjKpBvnkIIy5hb56np5zztBpodOTlqyeClPerJrCnJ5yyWzBdNuThvLIwFHZTjQjRT7TDXWAzX8VQa2-LE3dA7leSBAYnDuJSVspyizUo0soqHdzYjkEvy4A_g3FWchNQIEpZOwMbnytOxMAdk9FZlvbVPQaU4x-4GCqiCrd-JL3jcQcISXu3wbeganU7_6t35fL3ap1Mv-fk8Bv5_a5t11eik3er3omvUEd0u1-vFLBLt2Taq-MnUFo-r9c1iUOyRG7biW8hVcip1OUr5AB2OxgbDRlAVYC1spXjLO05yLUG56PZTtFsu3n57s1isYd4tl8vvos-YdEa1Jfab07hbEkCjrW7CWT0idJDzdWfeOPQiwRXuxgHSFhAvJhe2iCaVceKl4VHgKc5XiyudBm_uhEWLxEHbBAIjjKjC0YGDqHV4znAhDnXxRKnyinJlOyb6GJKk2E-aaAav_85huTFPV_FDzMIk4VklCTtQfsg5eRqLe9MP0lw0Febouhs4VFmxDY0L1yPJVfi5CR0MgX274Uy0DKJ9Og2vu7YKO_OrY3tBbtMfhIsUsFMUqzTYtilAcdKd_V8O4QTi5YwRcDHmBL983tZ8_nz-B3dKqSBHBwAA) — prefilled every 24 h rule (adapted: time window ago(21d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `AccountObjectId`, `ReportId`, `Timestamp`.**
+**Detection Wizard:** [Open Query 11 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVVwY7iRhD9lZIvCxJMACFtgjIjWcMmGSmrrDIkh11Wq8Yu25Wxu53utnccwr_ntQ0MIZtDzuECdL2qevWqq3ofaVVxtIresZ3GdU2_mrKpmGJtKlV2tG0Ws_mS3k8fE2OZ1tyK8mJ0NIl-b9h2G3728P7eqrqI3z3ETSr-Tcvau63-kz4XDCfRObvg9MlLxaMx3ZHKzWixLMYB5JqqUlb-QHQlZXdvGu3plpLwPRpPSNn8U6WeRxs4O6-qekI_c22sf0gnFCc97qfdb5zgYEy7jlBGKUlPM0DWqkO4nejLCPP0KvdWEz5xm_ck4KDafPRCCDwGxKNPIQLszqfcfgmBfP-oYbC8Vc8DmVDOFzx_VM4PAPCS7AIyVDHoBurjyeDwn6QZXK71eWnTmffdLb0mpdNTrXc0Cyh0mnH4frgJt2QBTkejE-npWbwxfXV0ndBi_JLg6HlHCzL29O9bmi4CpLYm8Lxu3kVDhnyngwnNoNu5G4PxlDWYjrwmx0RQUCwSIC7gkmWjM50Z9I8ea3nibRR-rq2pt9H4UssLga9kxSDYpuQ1u8RK3Y_GKlqzD7Wol1ocNDCOqQSraQq5LGN-nKd2mLe0Hyx25CTXksFLe1SdWVORL1gsmc-aCnHeWBhL2inHpWimxmG-MKCur0ZpTK0Td0NvVFIEBiQO97CqleUU90eJRlbx8M4mBHJJEfwBnLqak5AaQcLwC9j4QnnKS7NDRm9VNliHFFSJc-xuoIAq2fqN-JJPu4CwDK52ySr0lvb7v3X4cLheMfv90JjD4RT4_61t1lejk-5BvxXdoI5oNV8uZ5NItGfbqvIH01gcLpY3s6Nij9yyFd9BropTaaqTlPfQITc2GNaCqgDrYKvEW95wUmgJykWrD9FmPnv99c1stoR5M5_Pv4k-4qYzqq2wBTiN-1ECNHrQbVjvOUIHOS8788qhFwleg_46QNoS4sXkwqzRqDZOvLR8EniMvdjhtUiDN_fCokXioG0CgRFGVOlox0HUJhxn2CO7pnyiVHlFhbI9E52HJCmmmEaawevfc1huzdNV_BCzNEk4VknCDpTvC06eTsW9Gi7SVDSVJnf9pjxWWbMNjQs7JilUePZCB0Ng3605Ey1H0T7sj6ebrg4z84tje0Y-pN8Jlylg-yhWabBhz6yi681zwBVwMe4JXmBvGz58PPwFN9mLZ88HAAA) — prefilled every 24 h rule (adapted: time window ago(21d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** Applications with statistically anomalous daily volumes. Positive Z-scores (spikes) may indicate token compromise being exploited for data harvesting. Negative Z-scores (drops) may indicate credential revocation or service disruption.
 

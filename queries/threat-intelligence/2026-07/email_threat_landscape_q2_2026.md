@@ -122,17 +122,17 @@ union
     | where SenderMailFromAddress in~ (iocSenders) or SenderFromAddress in~ (iocSenders)
         or SenderMailFromDomain in~ (iocDomains) or SenderFromDomain in~ (iocDomains)
     | extend Source = "EmailEvents"
-    | project Timestamp, Source, NetworkMessageId, SenderFromAddress, SenderMailFromAddress,
+    | project Timestamp, ReportId, Source, NetworkMessageId, SenderFromAddress, SenderMailFromAddress,
               SenderIPv4, RecipientEmailAddress, Subject, DeliveryAction, ThreatTypes ),
   ( EmailUrlInfo
     | where Timestamp > ago(lookback)
     | where UrlDomain in~ (iocDomains)
     | extend Source = "EmailUrlInfo"
-    | project Timestamp, Source, NetworkMessageId, Url, UrlDomain )
+    | project Timestamp, ReportId, Source, NetworkMessageId, Url, UrlDomain )
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1W224bNxD9lcE-tBK6ujYWWgctLF8CK6gTt1afLKOguCMtbS65IbmSFqry7RkutbrYSR6MPlYvgsiZMzPnzAy1jhTLMDqNhoXTGXOYwPnVBUyKfrf3Bm6LqRQ2pcNLuhQKfoA7VAkaGH28gLslYh7F0acCTTnGlSOYTgf-7EO_2x8AO0Q8hXyHlQSsn8BWWB2DuSxbTleg1oNOlEQHQvMQ1sJvkJSUqOCN-0mEnD3qhWJt-zSJ4kkkZDmbtbnOql-PrTn5SLs7WPUPfj803-7AQynPwLlWjnF39jyIxzg7jpTh2YtgdPYyXqGEVhMF0IArf3e1QOWsPwD4F5YpGgSh5mgd2f3jRIaNJvwObK4bvbR5bBeSviGUd0ZnwyQxaC15f4bGvqQmaLO1_J5VQPafnXkNvNW79tjq8Az3G0Z1wtQRZAp3ujAcieVJdFh9VJvlRj8idzCmuq1jWR5vXWL4gG6pzdMNJc_mOEril0XFX2ck3tcWPsFqdLt4E8NfyEUuKIsqnz1QMfWJxHCJUiyop4fcCxLDODXI3LjM0UIzPhDybyNHaqZfpyQ5v47AOurrGCTv-CB2kwbYFBIv0XIjcp83jfE1M8l-HGFGsrsU4X2hsNU7nmzgFJCJufrRVgNN5dcTzih57-aIP4TdmIdb22GBeCKVcaOpPw_aAxqoFih1jrQnUmR-54R10axgD4lowxC6LaOXFMIWkmbbVmFxlRMrlCWXyBTowtFIomdfVfdLtkDiDhMqJXj83G0lrISlUIlevgXnZadwJVC1PAVmIdm2BuhZ5RGKmjLhPBdtIpNJNG4snPRblXbhMVme0wC2XbHr9YuW3mxqmP9F-Y9EmRmkV0rxcqRuhCoIOjoddONIKIdmweQ1jQsd9drdLfN3SIDClUR7KuZpLcgFZTXXxh-PlHCCySHnRBfdZ4IyGyNPlaBQBHYfjXsng0G72-3T9bg3OBlU3ye__lKdPdDgIRWfeQaTsGvILbrQaiZMtq-KRAsbCK5WudSGWPdsfyqYYcoJ5QuWlfJZGHPbhnN6vwqLFR2y8FvJHtLSUBqkUE8d5ui1SykF14yJexNEcMzM0QMaLRG8qlO9Ar1U_rlU2gE1TIVWJTKVmj8dEL_vJp-6Px-jokxhKKVeds4r8z-EdW24LujYN7LXk3phqgsC9DDCq6-PUXe96SWllEmfS5wJL0RF3f16e-pXNTF5ExLfGY-SdwJlQpbr-u7WiIzRpg_I5PPVtyHaUKvYIYWm_zjOFLh52HwBgFzwnDoJAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1W23IjNRD9la55ALsYX9m4IFtQcS5bMUUgEPMUpyhZ0_Yo0UizksbjKWO-ndbI40uy8LDwiF9cbrVOd5_T3fImUizD6DwaF05nzGEClzdXMCuG_cE7uC_mUtiUjNd0KBR8AQ-oEjQw-fkKHkrEPIqjjwWaaoprRzC9HvwyhGF_OAJ2jHgO-R4rCVhfga2xegZzWXWcrkGtB50piQ6E5iGshe8gqShRwVuPswg5e9Yrxbr2ZRbFs0jIarHocp3Vv547S7oj7d6wHh79fmq_34OHUl6Bc60c4-7idRCPcXEaKcOLN8HI9jZeoYRWMwXQght_drNC5aw3APwBZYoGQaglWkd-vzuRYasN3wNb6tYgbZ_6haTvCOWD0dk4SQxaS7f_hNahpDZos_P8J6-A7D979wZ4p3dzY6fDK9y_cWoSpo4gV3jQheFILM-i4-qjxi03-hm5gynVbR3L8hh-xVwbN0ni3eUYfkJXavNyR2WwJdYnr8uLP81NfKgyfILX5H71zgfiIheUT53ZAaiY-5RiuEYpVtTdY-6liWGaGmRuWuVooR0fSfqbkRO10J-nKV3-PCqbqP-WS8KJj7Jo01CbQuI1Wm5E7iug0b5lJjmMKCyoFVyK8EOhsDM4nXbgFJqJpfrS1kNORDRTz6gMf80Rkwj70Q-ntseCBEQv40ZTzx61DLRQrVDqHGl3pMj8HgorpF3DHlPShTH0O0aXFMIWkubd1mFxnRM_lCWXyBTowtGYotdB1eclWyGxiAmVEm583e8krIJSqESX78H5BqBwFVC1PAVmIdk1CehFfSMUNWfCeS66RCaTaNxUOOk3Le3HU7I8pwFst3Y3mzfNvd02MP-L8h-JsjBIL5fi1UTdCVUQdHQ-6seRUA7NislbGhcyDbr9HfMPSIDCVUR7KpZpI8gVZbXUxpsnSjjB5JhzoovOM0GZTZGnSlAoAnuMpoOz0ajb7w_peDoYnY3q77Nvv6ltTzR4SMVnnsEkbB26Fl1ptRAmO1RFooVdBDfrXGpDrHu2PxbMMOWE8gXLWvksjLntwiW9aYXFmg5Z-P1kj2lpKQ1SqJcec_QCppSCa8fEvQkiOGaW6AGNlghe1blegy6Vf0KVdkANU6PVicyl5i9HxB-6yafu7VNUlCmMpdRl77J2_1FY14Xbgsy-kb2e1AtzXRCghxFefX2Kuu9NLymlTPpc40J4IWrqHjc7q1_axORdSHzvPEk-CJQJeW6as3sjMkY7PyDTnU--EtGWWsWOKTT973GmwO3T9i_oqdEPTgkAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows when the campaign predates the 30-day AH window (verified clean). Re-run in Sentinel Data Lake (>30d, `TimeGenerated`) for retrospective coverage of the original June wave.
 
 ---
@@ -190,27 +190,27 @@ union
     | where SenderFromDomain in~ (iocDomains) or SenderMailFromDomain in~ (iocDomains)
         or SenderFromAddress =~ "Customer.Service@9i6pokerdepot.com"
     | extend Source = "EmailEvents"
-    | project Timestamp, Source, NetworkMessageId, SenderFromAddress, RecipientEmailAddress, Subject, DeliveryAction, ThreatTypes ),
+    | project Timestamp, ReportId = tostring(ReportId), Source, NetworkMessageId, SenderFromAddress, RecipientEmailAddress, Subject, DeliveryAction, ThreatTypes ),
   ( EmailUrlInfo
     | where Timestamp > ago(lookback)
     | where UrlDomain has_any (iocDomains)
     | extend Source = "EmailUrlInfo"
-    | project Timestamp, Source, NetworkMessageId, Url, UrlDomain ),
+    | project Timestamp, ReportId = tostring(ReportId), Source, NetworkMessageId, Url, UrlDomain ),
   ( EmailAttachmentInfo
     | where Timestamp > ago(lookback)
     | where FileName in~ (iocFiles) or FileName has emlNameToken
     | extend Source = "EmailAttachmentInfo"
-    | project Timestamp, Source, NetworkMessageId, FileName, FileType, SHA256, ThreatTypes ),
+    | project Timestamp, ReportId = tostring(ReportId), Source, NetworkMessageId, FileName, FileType, SHA256, ThreatTypes ),
   ( DeviceFileEvents
     | where Timestamp > ago(lookback)
     | where FileName in~ (iocFiles) or FileOriginUrl has_any (iocDomains)
     | extend Source = "DeviceFileEvents"
-    | project Timestamp, Source, DeviceName, FileName, FolderPath, FileOriginUrl, InitiatingProcessFileName ),
+    | project Timestamp, ReportId = tostring(ReportId), DeviceId, Source, DeviceName, FileName, FolderPath, FileOriginUrl, InitiatingProcessFileName ),
   ( DeviceNetworkEvents
     | where Timestamp > ago(lookback)
     | where RemoteUrl has_any (iocDomains)
     | extend Source = "DeviceNetworkEvents"
-    | project Timestamp, Source, DeviceName, RemoteUrl, RemoteIP, InitiatingProcessFileName, InitiatingProcessCommandLine )
+    | project Timestamp, ReportId = tostring(ReportId), DeviceId, Source, DeviceName, RemoteUrl, RemoteIP, InitiatingProcessFileName, InitiatingProcessCommandLine )
 | order by Timestamp desc
 ```
 **Expected results:** 0 rows when the wave predates the window (verified clean). Any `DeviceFileEvents`/`DeviceNetworkEvents` hit indicates the endpoint reached the dropper stage — pivot immediately to Query 5.
@@ -242,16 +242,16 @@ union
     | where Timestamp > ago(lookback)
     | where Url has_any (iocHosts) or Url endswith ".bat"
     | extend Source = "EmailUrlInfo"
-    | project Timestamp, Source, NetworkMessageId, Url, UrlDomain, UrlLocation ),
+    | project Timestamp, ReportId, Source, NetworkMessageId, Url, UrlDomain, UrlLocation ),
   ( UrlClickEvents
     | where Timestamp > ago(lookback)
     | where Url has_any (iocHosts) or Url endswith ".bat"
     | extend Source = "UrlClickEvents"
-    | project Timestamp, Source, NetworkMessageId, Url, AccountUpn, IPAddress, ActionType, IsClickedThrough )
+    | project Timestamp, ReportId, Source, NetworkMessageId, Url, AccountUpn, IPAddress, ActionType, IsClickedThrough )
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WTW_bRhD9KwMCCSRA34h9cJECiuUiAuzArqmTZQQr7lDcernL7i6lCK7-e9-Soh2nhx56yKUXgdydz_feDPWcGFFycpHcCK0yZWtPo40IdK3MEy1Yqx27A72nS9w-DdPC2XpbUK95XVU0pkp9Yy2dUKafDJI_a5in_C0g4nhMdzOaTWbnZNgHlsOrm-vxp3lKmSgrobbmgjTSDGWbhmWbWhhJp_jj1-hUiYO2QlJhffBrozmQstnn-EYfSR7Qh8p6D-ski751NRQhiKwo2QQ_ymy5Tgbr5DVee_TY_2VtaqOsWRuiHl2VQumV00uT23hC9BftC9RGymzRBAy_BlVyr0-_ktja3rTov7WDMxXCfxXmQL2uwD5Z19ywkX6vQkHrJPa6TjpnQIY7ure1yxj9rJM3pbzYVc7-wVmgFEX4ABwHJ58BfeGwt-7phr0XW17KQczY_CwsYpnm8dpmInZB_UHbMc4asK92Eaif3PMPxfyHrudZZmsTVhXaXt7OpXQwiMexnfRQwXPpm1wsO1VHAbta84J95lQVLSHjBYeYOhRMUgENgxA7PHezIVxQuYCFzenyJGz6ROt6Npl-IEGr36_hDF1XVqEpigpvhZ4rzVHtYwAVw_-b6LuYON9Y4MlRITG-p973auk3I3Qvcm7GGCljyQ3tsHyLcX_UTTnIhh9I4awOYoPSUGNWtFXulEDVcVpJeSrUttDofGOsKwXQ9hYN4CKLHuzJ2SAw8Kg0d8IHV2ehhk5qH5PEVj2WDgHXwiisjBGAF5pdSFXQcRk12yfYFqbxGxQoa0nrwHh-fqX6eOwC_U_hT6Awd4wnkx2W5kaZOrBPLs4ngwSYsdsJ_Rkji6PpaHJi6Z5j0eEAimI9HXmXSLy1Lh4vjQpKaFCM8cV9qYLjtEuKYA9JOj07Px9NJjNcp9PZ5AOep83zdHKWPGKkGasenwHJsh1_uCXzhlT5HW4toUBA6DLqTOi9OHgqu-_iiJb5D9uSfGH3_h-LZEAoUrR6Q9pGNCRgXfsKOgSo0tmqYndiCiVdILHV6HscnMIea7XKOxVXXAF1g-L4cutsROKUPofqBKiUks3w1u7Z3ResNUm7N43mMELvUi6rd9S7i19mOusPGmWB4uyp8VcGC1UD9hGKibqM9iO6q4UTBqPSluLbHV22W7YJsdEWIeJlVHbkHzWBzAXnKrLW4PzwfDqNKxewrzy7F8ul_E1hSmD2nKxuv0RWXkY5OUI3fu49468E1MfHx-Pf_9Be-qwIAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WXW_bNhT9KxcCOtiAv9HkIcMGuHGGGkiKpJGf4qCgxSuLC0VqJGXXSP3fdyhZSdM97GVAX_ZiSOT9POfcKz8nRpScXCQ3QqtM2drTaCMCXSvzRAvWasfuQL_QJW6fhmnhbL0tqNe8rioaU6W-spZOKNNPBslfNcxT_hoQcTymuxnNJrNzMuwDy-HVzfX4wzylTJSVUFtzQRpphrJNw7JNLYykU_zxa3SqxEFbIamwPvi10RxI2exjfKPfSB7Qh8p6D-ski751NRQhiKwo2QQ_ymy5Tgbr5DVee_TY_3VtaqOsWRuiHl2VQumV00uT23hC9I32BWojZbZoAoZfgiq516ffSWxtb1r039rBmQrhvwhzoF5XYJ-sa27YSL9XoaB1EntdJ50zIMMd3dvaZYx-1smbUl7sKmf_5CxQiiJ8AI4D-syVdWEpByfvAX3isLfu6Ya9F1uON4jT_Cwsoprm8dpmIvZD_UHbO84a2K92EbKf3P0Pxfwn_c-zzNYmrCoAsLydS-lgEI9jY-mhgufSN1lZdkqPona15gX7zKkqWkLaCw6xiFAwSQVcDELs8NzNi3BB5QIWNqfLk9jpA63r2WT6ngStPl_DGVqvrEJ7FFXfij9XmuMEjAFZDP9vg9DFxPnGAlmOqonxPfW-V1C_Gat7kXMz2kgZS24EAMu3aPdH3eSDdviBHs7qIDYoDTVmRVvlTglUHSeYlKdCbQuNzjfGulIAbW_RAC6y6MGenA0CSwCV5k744Oos1FBM7WOS2KrHIiLgWhiFNTIC8EKzC6kKOi6oZiMF28I0foMCZS1pHRjPz69UH49doP8p_AkU5o7xZLLD0twoUwf2ycX5ZJAAM3Y7oT9iZHE0HU1OLN1zLDocQFGspyPvEom31sXjpVFBCQ2KMb64L1VwnHZJEewhSadn5-ejyWSG63Q6m7zH87R5nk7OkkeMNGP949MgWbbjD7dk3pAqv8OtJRQICF1GnQm9FwdPZfetHNEy_2Fvki_s3v9jkQwIRYpWb0jbiIYErGtfQYcAVTpbVexOTKGkCyS2Gn2Pg1PYY61WeafiiiugblAcX26djUic0udQnQCVUrIZ3to9u_uCtSZp96bRHEboXcpl9Y56d_FrTWf9QaMsUJw9Nf7KYLVqwD5CMVGX0X5Ed7VwwmBU2lJ8u63Ldss2ITbaIkS8jMqO_KMmkLngXEXWGpwfnk-nceUC9pVn92K5lH8oTAnMnpPV7afIyssoJ0foxs-9Z_y9gPr4-Hj8G0azuofACAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows in a clean window (verified). A `UrlClickEvents` row with `IsClickedThrough == 1` is the highest-priority outcome — the user reached the payload host.
 
 ---
@@ -286,11 +286,11 @@ DeviceProcessEvents
         and ProcessCommandLine has ".exe"
        )
 | project Timestamp, DeviceName, AccountUpn, FileName, ProcessCommandLine,
-    InitiatingProcessFileName, InitiatingProcessCommandLine, FolderPath, ProcessIntegrityLevel
+    InitiatingProcessFileName, InitiatingProcessCommandLine, FolderPath, ProcessIntegrityLevel, ReportId, DeviceId
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WXW_bNhT9KxcCAtiA_Lk2QPMwwLUbxECapY2KPdRFQFNXFleKVEnKiue5v72XlGR7SLduL3uaYcD0JXl4de45l9pHihUYXUWvZwksjC5LNLCqpuPJC7gRaYoK7nWN5iFHKeHBsQ2msNC1kpql4DRcJFiUF1EcfanQ7BJ8cgQ2GsG7KUzH00vwuGmDewX5M0TbIKYdos6AKcAn5JVja4n-CH_CSi1wKzjeG83R2jdbVM6u1B9Q52gQhNqgdUKrRycK7PXhZ2Ab3Zvk_dOaayHxjh6WFn-F3ioqfRbWZzGk81ZRTKHa5s2fs33tkXNdFEylt0Ih5Mw-MrULKOIJZWqYUEOui4DCpeCfq3LAnGM8L3ymzRyBAn20oY1h5D9_Dz-oW9IC8qAWiqiybkfM_FV8EkKjZxshb4d-0D8lQKf-IImu3p7BgNEFHpwh5kNoqbb6Mw5-xfV7JClYF6KiNuGXhGPc4LVwNjFM2QybMK-MhDCqN-ia0R26IaHMpSDi_mWizivFg1z40UUYsrJMmWP_EIlyaARwXByUUBr9G3IHCamLJFuUMTR69IKKYca5rpT7UKr4KLP4OyfEDepSCSeYI-raJac9z6bOd8O1limae-byI_pSOdwY4Xa3uEVJPjSVxAVabkTpDUFuXKDzubscAVVaaqFc6zCabxzYWb6RTCunc5-6nLmjSy0wKNkuGLaHw80wJk8RjpRoPHt9-ntsDaNZWS6oALHXva_TGapBUgIqTo8b0pt753woRydTQa4t2QeSXFigr191LRSjPUw-Giy1ccM15UYPMHk1hZOp4Wid49wJtY00Ga5Wf8oeeE5LYtigQsOk-J36k9UgHNjKbMUWLSx_mYPRjnkCh8Q5o60uEU76TnrzwybX9rSO9P3-pKXDoYP7v4b_bQ0z4_uW4ruleitU5dBGV5fjOCIa0GyZvNGVodBkOG4L9ECG88aj6uRik3d1mzMypDY-_KYrEM0VwhlMkOdK-PYYXX2Mksn45avheDyh6WTy8vIFjX8KY5oIv9Oxj02jT2RrpCuE7pIU0xn3mAQRvSfdYB0IzSqi6zs9zbc6Py-OjcU3M78Kegw87SNepCQFqiGx44xWG7kDro3Ra23oYZqCcWp6TGxUfwi3mlM4IFPHzMN0Jyvi-ezypio15YmJ9zVRAFkQEJM7KywpzmrpoQJC8ACIjM5WmTAFpnFzBnXWsC_TUup6oNWZ8v2C-dRrC7vXDLAos0GKkixDZ1DZOStdZZpjMmq18KUijcqdLzs9NdVwgVkgKND6cd9Gk13pDf2WbnGi8rh4SRchiZBW7qMbkvZd8wZ1MnF0INnYmbVIL0POVHj4dPgGJxg0SGkJAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WXW_bNhT9KxcCAtiA_Lk2QP1QILUbxEDapYmKPtRFQFNXEleKVEnKjuZ5v32XlGV7SLduL3uaYcD0JXl4de45l9pFipUYzaI3VwksjK4qNLCqp-PJC7gRaYoK7vQWzUOBUsKDYzmmsNBbJTVLwWm4SLCsLqI4-lajaRJ8cgQ2GsGHKUzH00vwuGmLO4PiGaJtEdMOUWfAFOAT8tqxtUR_hD9hpRa4ERzvjOZo7dsNKmdX6jfYFmgQhMrROqHVoxMl9vrwGliue5Oif1pzLSS-p4elxb9DbxVVPgvrsxjSeasoptDWFu2fs32HI-e6LJlKb4VCKJh9ZKoJKOIJZWqYUEOuy4DCpeBf62rAnGO8KH2m7RyBAn20oY1h5D9_Dz_YHkgLyIOtUESVdQ0x81fxSQiNnm2E4jD0g_4pATr1B0l09fYMBowu8OAMMR9CS7XRX3HwCdf3SFKwLkTF1oRfEo5xgzfC2cQwZTNsw7w2EsJom6NrR-_RDQllLgUR9y8TdV4pHuTCjy7CkFVVyhz7h0iUQyuA4-KghMroX5A7SEhdJNmyiqHVoxdUDFec61q5j5WKjzKLv3NC3KIulXCCOaLusOS059nU-W641jJFc8dccURfKoe5Ea65xQ3KGO6x0sYt0y7BZUreNLXEBVpuROVNQg5doPPP4woEVGmlhXIH19F868quDbQyOkjs3LuuYO7oXAsMKtYEE_dwmA9j8hnhSInGM9qnv8d2MbqqqgUVJfZe8LU7QzVI6kDFiYKQ3ty76WM1OhkNCm3JUpAUwgJ9_aproRjtYfLRBAKGa8qNHmDyagono8PRTse5E-oh0ma4Wv0pe-AFLYkhR4WGSfEr9SyrQTiwtdmIDVpY_jwHox3zBA6Jc0ZbXSKc9N315oeN79DnOtJ3u5O-9vsO7v8a_rc1zIzvZYo3S_VOqNqhjWaX4zgiGtBsmLzRtaHQZDg-FOiBTOjNSNUpRF50dZszMqk2Pvy2KxDNlcIZTJAXSviWGc0-R8lk_PLVcDye0HQyeXn5gsY_hTFNhN_p2Mem0ReyNdK1QvdLiukV95gEEd2TbnAbCM1qous7fc63Pz8vjs3GNzi_CnoMPO0jXqYkBaohseOMVrlsgGtj9Fobepi2YJwaIRO56g_hVnMKB2TqokWY7mRFPJ9d6FSltjwx8b4mCiALAmKyscKS4qyWHiogBA-AyOhslQlTIvW1cAZ127Av01Lq7UCrM-X7BfOp1xZ2rx5gUWaDFCVZhs6gsnNWudq0x2TUfuFbTRqVjS87PTXVcIFZICjQ-nl3iCZN5Q39jm52ovK4eEmXI4mQVu6iY-OdnYZ7Eo29shbp9ciZGvdf9n8A-iiyCnsJAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows in a clean window. Hidden-window PowerShell is common on its own, but the combination of a hidden window **and** a download primitive **and** a `%Temp%`/AppData path **and** a `.exe` target is highly selective, so the filter stays low-noise rather than firing on routine administrative scripting. Any hit with a `.bat`/`cmd.exe` parent is a strong Campaign-B indicator.
 
 ---
@@ -347,11 +347,11 @@ EmailAttachmentInfo
 | where FileName endswith ".eml" or FileType =~ "eml"
 | where FileName has_any ("Teams Archive Recording","Archive Recording","Teams Recording","voicemail","voice mail","voice message","new voice")
 | project Timestamp, NetworkMessageId, SenderFromAddress, RecipientEmailAddress,
-    FileName, FileType, FileExtension, SHA256, ThreatTypes
+    FileName, FileType, FileExtension, SHA256, ThreatTypes, ReportId
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VXW_aSBT9K1d-AskQQA0PkbaS2xAVqYmaxtqXuoom4wuejT3jzoxJEGV_-56xDaRRqtW-Ly_G9_uec2a8i7SoOLqIbth5zmlx_Zn-NEpyJVRJZ5SyqNwosbJQGx59ZWlsrvSaPjeWKfFeyKJi7aM4-tGw3ab87FHs7IxuZzSbzOak27qjUFeKqhZqrS9o87oDia4D2WOHMnQQxw6ZXoSEU8ulXplM_6SnghGIDDRSRt97VfFgSO9JrM1gWgxPMVeq5BtsS6xz96R8QVk05qrMIjK29abbmumPv2FvzW-kFsLdC72lQRZ1g_fQ0BGaLIqz6G1rl_Gr7QjF6Y1ev7JzYs2tRfNTh14WtZvV1vzF0lOKrZ0HwDHdsH8y9vG6y1rmMd1hYbZX1lRJnlvY4zCEqhVg7FDtzZkm_A7LxkdMun-LZ8_aAWNU_JTMzucxpYVl4UOIgwRsU_IlO2lVHaiAEC7Zh-l8wb0QKAD-gla4hKePvTLoAzUOQd5ACGHmNvOkllYTgP4rX9Bv4KcVuLxM0sWso3Y4puTQO4iwNi5ECUiuL3GSHDJPvRQiNIkHbWwlfh05qEToHBWctwaJB2VDhrmSwqMQbxjZK48dlF5ZgchG-jC_NV54dmMAJkq2PlW-fHUCj1Ocdefvt6eCsmY2mb6j3e5NQvf7Q5P_afkPtKws4zbTcrvU10o3sEYX80kcKY28jSg_mcbCNB1PenTvUNYqvwW0FeeqqQ6wf0TJtbHBsdTKK1EmUoIY-CvlLacsC63QDOW-Ren0fD4fTybT6DsOE_avqgB3nsjAG0KA8BH-_lbAGv0ppMVzXRoLdwBBaVe_4jjgHGgQ_6av9m4EijCUgLTtTg-N93jUBii0VHkqzVrpcaWkNc6s4C2V5jHGpoHDfaH9yAH9ESa0QAVNPGi_bYQVoQS_XCPuhl5RuFztQcvUIo4BGLdYrTbGBw3ehi8NvaMB2j2SLJV8HLbpneOcBkCpnZNya-qa7TCwinqg6JJXKjDR4vlt11vDDQZ4rwHJg3k-Bi_zK8VljsjdwffFqkrYbX_AWkreOHjRHmpxiXOMzyEkxvvv-38A-_-sMGsHAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. **Before saving, add to the query's final projection: `ReportId`.**
+**Detection Wizard:** [Open Query 7 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VXW_aSBT9K1d-AskQQA0PkbaS2xAVqYmaxtqXuoom4wuejT3jzoxJEGV_-56xDaRRqtW-Ly_G9_uec2a8i7SoOLqIbth5zmlx_Zn-NEpyJVRJZ5SyqNwosbJQGx59ZWlsrvSaPjeWKfFeyKJi7aM4-tGw3ab87FHs7IxuZzSbzOak27qjUFeKqhZqrS9o87oDia4D2WOHMnQQxw6ZXoSEU8ulXplM_6SnghGIDDRSRt97VfFgSO9JrM1gWgxPMVeq5BtsS6xz96R8QVk05qrMIjK29abbmumPv2FvzW-kFsLdC72lQRZ1g_fQ0BGaLIqz6G1rl_Gr7QjF6Y1ev7JzYs2tRfNTh14WtZvV1vzF0lOKrZ0HwDHdsH8y9vG6y1rmMd1hYbZX1lRJnlvY4zCEqhVg7FDtzZkm_A7LxkdMun-LZ8_aAWNU_JTMzucxpYVl4UNIW7M21i9ziME2JV-yk1bVgRRI4pJ9mNMX3EuCAvQvCIZLePrYa4Q-UOMQ5A0kEaZvM0-6adUBEr7yBf2GCFqB1cskXcw6kodjSg69gxxr40KUgPj6EifxIfPUSyFCk3jQxlbi15GDXoTOUcF5a5B40DgEmSspPArxhpG98thB6ZUViGykD_Nb44VnNwZgomTrU-XLV2fxOMVZdxJ_ez4oa2aT6Tva7d6kdr8_NPmflv9Ay8oy7jUtt0t9rXQDa3Qxn8SR0sjbiPKTaSxM0_GkR_cOZa3yW0Bbca6a6gD7R5RcGxscS628EmUiJYiBv1Lecsqy0ArNUO5blE7P5_PxZDKNvuMwYf-qCnDniQy8IQQIH-Hv7wes0Z9HWjzXpbFwBxCUdvUrjgPOgQbxb_pqb0mgCEMJSNvu9NB4j0dtgEJLlafSrJUeV0pa48wK3lJpHmNsGjjcHNqPHNAfYUILVNDEg_bbRlgRSvDLNeJu6BWFa9YetEwt4hiAcZ_VamN80OBt-ObQOxqg3SPJUsnHYZveOc5pAJTaOSm3pq7ZDgOrqAeKLnmlAhMtnt92vTXcZYD3GpA8mOdj8DK_UlzmiNwdfF-sqoTd9gespeSNgxftoRaXOMf4MEJivP--_weO7H8rdQcAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows in a clean window. Nested `.eml` attachments carrying a voicemail/Teams-recording lure name are rare relative to overall attachment volume, so any match is high-priority and warrants message inspection.
 
 ---

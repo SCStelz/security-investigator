@@ -425,11 +425,32 @@ python .github/skills/detection-authoring/wizard_link.py selftest
 python .github/skills/detection-authoring/query_file_wizard_links.py queries/<domain>/<file>.md [--dry-run] [--refresh] [--check]
 #   --report r.json            per-query status (ok / existing / skip + reason + adaptations)
 #   --emit-json q.json --chunk 14000   write the converted detection-form KQL (chunked) so it can be executed in Advanced Hunting first
-#   --annotate-file a.json     [{id, miss:[cols]}] -> link says "add these columns before saving"
+#   --annotate-file a.json     [{id, miss:[cols], cols:[output cols]}] hand-written column data (legacy)
+#   --cols-file cols.json      {id: {cols:[...]}} from run_ah_columns.py -> computes required columns per table family, maps device entities to deviceId on Defender tables
+#   --only-ids ids.json        process only these query IDs and leave every other link untouched
 #   --exclude-file ids.txt     skip queries that failed execution testing
+# Execute the converted queries and get their output columns (Device* tables via your `az login`; see the script docstring for other tables):
+python .github/skills/detection-authoring/query_file_wizard_links.py queries --dry-run --refresh --emit-json temp/all_q.json --quiet
+python .github/skills/detection-authoring/run_ah_columns.py temp/all_q.json temp/cols.json --only-device
 ```
 
-**`query_file_wizard_links.py` rules of thumb.** Every new `cd_ready: true` query in `queries/**` gets a link from this helper (never hand-typed). It converts the hunting KQL to detection form (NRT: no time filter and no `let`/`union`/`join`/`summarize`/dynamic `tostring`, otherwise it falls back to `1H` and says so in the link line; scheduled: `ingestion_time() > ago(<frequency>)`), keeps the metadata schedule in step, and **skips and lists** anything it cannot convert safely (no impacted entity, variable or multi-window time logic, placeholders). Execute the converted queries in Advanced Hunting (`--emit-json`) before applying; queries that do not project `Timestamp`, `ReportId`, `DeviceId` or the entity column get a "before saving, add these columns" note rather than being skipped. Run `wizard_link.py verify <file>` (exit 0) afterwards. Pitfall: tool outputs are limited to ~20 KB, so read emitted chunks one file at a time.
+**`query_file_wizard_links.py` rules of thumb.** Every new `cd_ready: true` query in `queries/**` gets a link from this helper (never hand-typed). It converts the hunting KQL to detection form (NRT: no time filter and no `let`/`union`/`join`/`summarize`/dynamic `tostring`, otherwise it falls back to `1H` and says so in the link line; scheduled: `ingestion_time() > ago(<frequency>)`), keeps the metadata schedule in step, prunes the link when a query is set to `cd_ready: false`, and **skips and lists** anything it cannot convert safely (no impacted entity, variable or multi-window time logic, placeholders). Execute the converted queries (`--emit-json`, then `run_ah_columns.py`, or `RunAdvancedHuntingQuery` with `| getschema | project ColumnName` for non-Device tables) and pass the result with `--cols-file`. **Fix the query rather than leave a note:** the query itself must output the columns the rule needs, so the link carries no "before saving" warning (the helper only adds that warning for what is still missing). Run `wizard_link.py verify <file>` (exit 0) afterwards. Pitfall: tool outputs are limited to ~20 KB, so read emitted chunks one file at a time.
+
+**Required output columns by table family** (what `--cols-file` checks):
+
+| Tables | Output must contain | Impacted entity |
+|---|---|---|
+| Defender device tables (`DeviceProcessEvents`, `DeviceFileEvents`, `DeviceNetworkEvents`, `DeviceLogonEvents`, …) | `Timestamp`, `ReportId`, `DeviceId` | Machine → **`DeviceId`** (unique and stable; a name can be reused or renamed) |
+| Other Defender XDR tables (`EmailEvents`, `UrlClickEvents`, `CloudAppEvents`, `EntraIdSignInEvents`, …) | `Timestamp` (or `TimeGenerated`), `ReportId` | user / mailbox column the query outputs (`AccountObjectId`, `AccountUpn`, `RecipientEmailAddress`) |
+| Sentinel / Log Analytics tables (`SigninLogs`, `AuditLogs`, `SecurityEvent`, `AzureActivity`, …) | `TimeGenerated` as-is (never alias `Timestamp`); a proxy `ReportId` (e.g. `CorrelationId`) is only recommended | column the query outputs |
+
+Patterns that satisfy this without changing what the hunt returns:
+- **Row-level `project`:** append `ReportId`, `DeviceId` (and `Timestamp`) to the final `project`.
+- **`summarize`:** add `arg_max(Timestamp, ReportId, DeviceId)` (add `DeviceName` too when it is not a `by` key); if a `bin(Timestamp, …)` is a `by` key use `ReportId = take_any(ReportId)` instead; for Sentinel tables add `TimeGenerated = max(TimeGenerated)`. Add `DeviceId` to the `by` list when `DeviceName` is already there.
+- **Joins:** take `ReportId`, `DeviceId` and the time from the device-side event (right-hand columns are suffixed `ReportId1`/`TimeGenerated1`).
+- **Unions over tables with different `ReportId` types** (Device tables are `long`, Email/Url tables are `string`): use `ReportId = tostring(ReportId)` in every branch.
+- **Snapshot tables** (`DeviceTvm*`) have no `Timestamp` or `ReportId` and cannot back a custom detection: set `cd_ready: false`.
+- **No row-level entity** (a source IP with a list of targets): set `cd_ready: false` and say why in `adaptation_notes`.
 
 - `validate` ports the deploy script's pre-flight checks (non-empty `impactedAssets`, case-sensitive identifier enum, ≤ 3 unique `{{Column}}` across title + description, schedule/severity/category enums, no `responseActions`, NRT query rules) so **no link is produced for a rule the API would reject**.
 - `from-manifest` reads the **same manifest** as `Deploy-CustomDetections.ps1` (no second format), refuses rules that fail validation, prints what it could **not** carry, and writes `<slug>.txt` (the link) and `<slug>.rule.json`. `?tid=` defaults to `tenant_id` from `config.json`.

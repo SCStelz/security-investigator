@@ -273,6 +273,35 @@ def clean_asset(a: dict, notes: list[str]) -> dict | None:
     return None
 
 
+MDE_TABLE_RE = re.compile(r"\bDevice(?:Logon|Process|File|Network|Registry|ImageLoad|Events|Info|FileCertificate)\w*\b")
+XDR_TABLE_RE = re.compile(
+    r"\b(?:Email(?:Events|AttachmentInfo|UrlInfo|PostDeliveryEvents)|UrlClickEvents|CloudAppEvents|CloudAuditEvents|"
+    r"Alert(?:Info|Evidence)|Identity(?:Info|LogonEvents|QueryEvents|DirectoryEvents|AccountInfo)|EntraId(?:Spn)?SignInEvents|"
+    r"OAuthAppInfo|GraphAPIAuditEvents|ExposureGraph(?:Nodes|Edges)|AgentsInfo|DataSecurityEvents|Behavior(?:Info|Entities)|"
+    r"Message(?:Events|PostDeliveryEvents|UrlInfo|AttachmentInfo))\b"
+)
+
+
+def required_missing(kql: str, cols: list[str]) -> list[str]:
+    """Columns a custom detection needs but the executed query does not output (by table family)."""
+    have = set(cols)
+    if MDE_TABLE_RE.search(kql):
+        need = [c for c in ("ReportId", "DeviceId") if c not in have]
+        time_col = "Timestamp"
+    elif XDR_TABLE_RE.search(kql):
+        need = [c for c in ("ReportId",) if c not in have]
+        time_col = "Timestamp"
+    else:  # Sentinel / Log Analytics tables: TimeGenerated as-is, a proxy ReportId is only recommended
+        need = []
+        time_col = "TimeGenerated"
+    if time_col == "TimeGenerated":
+        if "TimeGenerated" not in have:
+            need.insert(0, "TimeGenerated")
+    elif "Timestamp" not in have and "TimeGenerated" not in have:
+        need.insert(0, "Timestamp")
+    return need
+
+
 ALT_ENTITY_COLUMNS = {  # query output column (older files use many names) -> wizard identifier it can stand in for
     "device": [("Computer", "deviceName"), ("TargetComputer", "deviceName"), ("ComputerName", "deviceName"),
                ("HostName", "deviceName"), ("Hostname", "deviceName"), ("Dvc", "deviceName"),
@@ -313,6 +342,11 @@ def remap_assets(assets: list[dict], cols: list[str], notes: list[str]) -> tuple
 def resolve_assets(meta: dict, kql: str, notes: list[str]) -> list[dict]:
     assets: list[dict] = []
     for a in meta.get("impactedAssets") or []:
+        if isinstance(a, str):  # legacy form: impactedAssets: ["DeviceId"]
+            a = asset_from_column(a)
+            if a:
+                assets.append(a)
+            continue
         if isinstance(a, dict) and a.get("type") and a.get("identifier"):
             ca = clean_asset(a, notes)
             if ca:
@@ -498,8 +532,17 @@ def process_file(path: Path, args, exclude: set[str], annotate: dict[str, dict])
     for i, m in enumerate(metas):
         meta = parse_meta(m.group(1))
         if str(meta.get("cd_ready", "")).lower() != "true":
+            # a query downgraded to hunting-only must not keep a stale wizard link
+            limit = metas[i + 1].start() if i + 1 < len(metas) else len(text)
+            fm = FENCE_RE.search(text, m.end(), limit)
+            if fm and not HEAD_RE.search(text, m.end(), fm.start()):
+                stale = re.match(r"\n+\*\*Detection Wizard:\*\*[^\n]*", text[fm.end():fm.end() + 20000])
+                if stale:
+                    edits.append((fm.end(), fm.end() + stale.end(), ""))
             continue
         entry = {"id": f"{rel}#{i}", "file": rel, "index": i, "status": "skip", "reason": None, "notes": []}
+        if getattr(args, "only", None) is not None and entry["id"] not in args.only:
+            continue
         results.append(entry)
         try:
             limit = metas[i + 1].start() if i + 1 < len(metas) else len(text)
@@ -586,6 +629,14 @@ def process_file(path: Path, args, exclude: set[str], annotate: dict[str, dict])
             info = annotate.get(entry["id"]) or {}
             need = list(info.get("miss") or [])
             if info.get("cols"):
+                if info.get("auto"):
+                    need = required_missing(cd_kql, info["cols"])
+                if "DeviceId" in info["cols"] and MDE_TABLE_RE.search(cd_kql):
+                    # MDE tables: DeviceId is the unique, stable device key; a name can be reused or renamed
+                    for a in assets:
+                        if a["type"] == "device" and a["identifier"] != "deviceId":
+                            a["identifier"], a["column"] = "deviceId", "DeviceId"
+                            notes.append("device entity set to deviceId (MDE table outputs DeviceId)")
                 assets, unresolved = remap_assets(assets, info["cols"], notes)
                 entity_cols = {a.get("column") or a["identifier"][:1].upper() + a["identifier"][1:] for a in assets}
                 known_entity = {c for c, _ in ALT_ENTITY_COLUMNS["device"] + ALT_ENTITY_COLUMNS["user"]} | {"DeviceName", "DeviceId", "AccountUpn", "AccountObjectId", "AccountName", "AccountSid", "ServicePrincipalId", "ServicePrincipalName", "TargetAccountUpn", "InitiatingAccountName", "RecipientEmailAddress", "SenderFromAddress", "AccountId"}
@@ -693,9 +744,16 @@ def main() -> int:
     ap.add_argument("--chunk", type=int, default=0, help="with --emit-json, also write chunk files <name>_000.json ... of at most this many bytes each (tool outputs are limited to ~20 KB)")
     ap.add_argument("--exclude-file", help="text file of query IDs to skip, one per line")
     ap.add_argument("--annotate-file", help="JSON list of {id, miss:[columns], cols:[output columns]} from execution testing: adds a 'add these columns before saving' note and remaps the impacted entity to a column the query actually outputs")
+    ap.add_argument("--only-ids", help="JSON list (or object keys) of query IDs; process only these and leave every other link untouched")
     ap.add_argument("--manifest-out", help="write the converted rules as a Deploy-CustomDetections manifest (use temp/)")
+    ap.add_argument("--cols-file", help="JSON {id: {cols:[...]}} from run_ah_columns.py (executed output columns): computes the required Timestamp/ReportId/DeviceId/entity columns per table family, maps device entities to DeviceId on Defender tables, and notes only what is still missing")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
+    if args.only_ids:
+        _o = json.loads(Path(args.only_ids).read_text(encoding="utf-8-sig"))
+        args.only = set(_o if isinstance(_o, list) else _o.keys())
+    else:
+        args.only = None
 
     exclude = set()
     if args.exclude_file:
@@ -708,6 +766,10 @@ def main() -> int:
         for item in json.loads(Path(args.annotate_file).read_text(encoding="utf-8-sig")):
             if item.get("miss") or item.get("cols"):
                 annotate[item["id"]] = {"miss": sorted(set(item.get("miss") or [])), "cols": list(item.get("cols") or [])}
+    if args.cols_file:  # {id: {"cols": [...]}} from run_ah_columns.py; missing columns are computed per table family
+        for qid, item in json.loads(Path(args.cols_file).read_text(encoding="utf-8-sig")).items():
+            if item.get("cols"):
+                annotate[qid] = {"miss": [], "cols": list(item["cols"]), "auto": True}
     for path in collect_files(args.paths):
         results, edits = process_file(path, args, exclude, annotate)
         all_results.extend(results)

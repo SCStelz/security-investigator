@@ -11,16 +11,24 @@ Checks
        - FAIL on private-key blocks, JWT-like tokens, common API-key shapes
        - FAIL on e-mail addresses outside placeholder domains
        - WARN (informational) on GUIDs and public-looking IPv4 addresses, so you can eyeball them
+  5. Detection Wizard ("Deploy to Defender") links in site/data/queries/*.json:
+       - FAIL on a URL outside the exact wizard prefix, or a token that does not decode to a rule with name + queryText
+       - the DECODED rule is also scanned for local secrets / local e-mail domains (the base64 hides it from check 4)
+       - WARN when a decoded rule shares no identifiers with the KQL shown beside it (possible link/query mix-up),
+         when two queries in one file share a link, and for detection-ready queries that have no link
 
 Usage:
     python scripts/build_site_data.py && python scripts/check_site.py
 Exit code is non-zero when any FAIL is reported.
 """
 
+import base64
+import gzip
 import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SITE = REPO_ROOT / "site"
@@ -197,10 +205,80 @@ def scan_sensitive():
     return len(secrets)
 
 
+WIZARD_PREFIX = "https://security.microsoft.com/v2/custom_detection#customDetectionRule="
+WIZARD_URL_RE = re.compile(re.escape(WIZARD_PREFIX) + r"[A-Za-z0-9_\-%=]+$")
+IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{3,}")
+
+
+def decode_wizard(url: str) -> dict:
+    """Decode a wizard link token (base64url -> gzip -> JSON). Raises on any problem."""
+    token = unquote(url[len(WIZARD_PREFIX):])
+    raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+    return json.loads(gzip.decompress(raw).decode("utf-8"))
+
+
+def check_wizard_links() -> None:
+    qdir = DATA / "queries"
+    if not qdir.exists():
+        return
+    secrets = load_local_secrets()
+    local_domains = {d.lower() for d in re.findall(r"@?([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)", " ".join(secrets.keys())) if "." in d}
+    total = bad_map = 0
+    no_link, mixups = [], []
+    for p in sorted(qdir.rglob("*.json")):
+        rel = p.relative_to(DATA).as_posix()
+        d = json.loads(p.read_text(encoding="utf-8"))
+        seen = {}
+        for x in d["queries"]:
+            w = x.get("wizard")
+            if not w:
+                if x.get("cdReady"):
+                    no_link.append(f"{d['id']}: {x['title']}")
+                continue
+            total += 1
+            url = w.get("url", "")
+            if not WIZARD_URL_RE.match(url):
+                fail(f"{rel}: wizard URL for '{x['title']}' is outside the expected Detection Wizard format")
+                continue
+            try:
+                rule = decode_wizard(url)
+            except Exception as e:
+                fail(f"{rel}: wizard link for '{x['title']}' does not decode ({e.__class__.__name__}); it may be truncated or edited")
+                continue
+            if not rule.get("name") or not rule.get("queryText"):
+                fail(f"{rel}: decoded wizard rule for '{x['title']}' lacks name or queryText")
+                continue
+            if url in seen:
+                bad_map += 1
+                warn(f"{rel}: '{x['title']}' and '{seen[url]}' share the same wizard link (mapping error?)")
+            seen[url] = x["title"]
+            blob = json.dumps(rule, ensure_ascii=False)
+            low = blob.lower()
+            for value, label in secrets.items():
+                if value.lower() in low:
+                    fail(f"{rel}: decoded wizard rule for '{x['title']}' contains a local secret/identifier ({label} = {mask(value)})")
+            for rx_name, rx in SECRET_PATTERNS.items():
+                if rx.search(blob):
+                    fail(f"{rel}: decoded wizard rule for '{x['title']}' matches secret pattern: {rx_name}")
+            for m in EMAIL_RE.finditer(blob):
+                if m.group(1).lower() in local_domains:
+                    fail(f"{rel}: decoded wizard rule for '{x['title']}' contains an e-mail on a domain from your local config")
+            shown = set(IDENT_RE.findall(x.get("kql", "")))
+            wiz = set(IDENT_RE.findall(rule["queryText"]))
+            if len(shown & wiz) < 3:
+                mixups.append(f"{d['id']}: {x['title']}")
+    if mixups:
+        warn(f"{len(mixups)} wizard link(s) whose decoded rule shares <3 identifiers with the KQL shown beside it (possible mix-up): {'; '.join(mixups[:4])}{' …' if len(mixups) > 4 else ''}")
+    if no_link:
+        warn(f"{len(no_link)} detection-ready (cd_ready) queries have no Detection Wizard link, so no Deploy button: {'; '.join(no_link[:4])}{' …' if len(no_link) > 4 else ''}")
+    print(f"Verified {total} Detection Wizard links (decoded and scanned)")
+
+
 def main() -> int:
     check_files()
     check_refs()
     n = scan_sensitive()
+    check_wizard_links()
     print(f"Checked site/ against {n} local secret/identifier values from config*.json and .env")
     for w in warns:
         print(f"  WARN  {w}")

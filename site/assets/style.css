@@ -272,7 +272,28 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
 
 .src-link { margin: 2px 0 6px; display: inline-flex; }
 
+/* Deploy to Defender (Detection Wizard) */
+.kql-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }
+.btn.deploy { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.deploy:hover { filter: brightness(1.1); text-decoration: none; }
+.deploy-note { margin: 8px 0 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg); font-size: .8rem; color: var(--muted); }
+.deploy-meta { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.deploy-meta .tag { flex: none; }
+.deploy-warn { margin-top: 6px; color: var(--warn); }
+.deploy-warn code { margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); background: var(--bg2); }
+.ready-chip.on { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); border-color: var(--good); }
+@media (max-width: 600px) {
+  .kql-actions { justify-content: stretch; } .kql-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .drawer .kv { grid-template-columns: 1fr; gap: 2px 0; }
+  .drawer .kv dt { margin-top: 8px; }
+  .drawer .kv dd { min-width: 0; overflow-wrap: anywhere; }
+  .drawer .kv .tag { white-space: normal; overflow-wrap: anywhere; }
+}
+.qitem > summary b { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+
 /* section accents (--sec is set per page by the router) */
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
 .layer-tag { color: var(--sec, var(--accent)); }
 .page-head h1 { background: linear-gradient(90deg, var(--text) 35%, var(--sec, var(--accent))); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
 .page-head::after { content: ""; display: block; width: 56px; height: 3px; border-radius: 2px; margin-top: 14px; background: linear-gradient(90deg, var(--sec, var(--accent)), transparent); }

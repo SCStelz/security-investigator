@@ -46,7 +46,7 @@ async function copy(text) {
 }
 const copyBtn = (text, label = 'Copy') => h('button', { class: 'btn sm', onclick: (e) => { e.stopPropagation(); copy(text); } }, label);
 const domTag = (d) => h('span', { class: `tag dom d-${d}` }, d);
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const plural = (n, w) => `${n} ${n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's'}`;
 const skillById = (id) => S.skills.find((s) => s.id === id || s.name === id);
 const queryById = (id) => S.queries.find((q) => q.id === id);
 
@@ -66,9 +66,20 @@ function highlightKql(text) {
   if (last < text.length) frag.append(text.slice(last));
   return frag;
 }
-function kqlBlock(text) {
+const WIZ_PREFIX = 'https://security.microsoft.com/v2/custom_detection#customDetectionRule=';
+const wizOk = (u) => typeof u === 'string' && u.startsWith(WIZ_PREFIX) && /^[A-Za-z0-9_\-%=]+$/.test(u.slice(WIZ_PREFIX.length));
+function wizSchedule(s) { return !s ? '' : s === 'NRT' ? 'Near real-time (NRT)' : `Runs ${s}`; }
+function kqlBlock(text, wiz) {
   const pre = h('pre', { class: 'code' }); const code = h('code'); code.append(highlightKql(text)); pre.append(code);
-  return h('div', null, h('div', { style: 'text-align:right' }, copyBtn(text, 'Copy KQL')), pre);
+  const ok = wiz && wizOk(wiz.url);
+  const actions = h('div', { class: 'kql-actions' },
+    ok ? h('a', { class: 'btn sm primary deploy', href: wiz.url, target: '_blank', rel: 'noopener noreferrer', title: 'Opens the Microsoft Defender Detection Wizard in a new tab, prefilled. Nothing is deployed until you click Save.' }, 'Deploy to Defender ↗') : null,
+    copyBtn(text, 'Copy KQL'));
+  const note = ok ? h('div', { class: 'deploy-note' },
+    h('div', { class: 'deploy-meta' }, wiz.schedule ? h('span', { class: 'tag good' }, wizSchedule(wiz.schedule)) : null,
+      h('span', null, 'Opens the Detection Wizard prefilled (an adapted detection version of this query). Review and Save; nothing is deployed until you do. Confirm you are in the right tenant.')),
+    wiz.addColumns && wiz.addColumns.length ? h('div', { class: 'deploy-warn' }, '⚠ Before saving, add to the query’s final projection: ', wiz.addColumns.map((c) => h('code', null, c))) : null) : null;
+  return h('div', null, actions, note, pre);
 }
 
 /* ── Drawer ───────────────────────────────────────────────────── */
@@ -314,7 +325,7 @@ function skillCard(s) {
 }
 
 /* ── Queries ──────────────────────────────────────────────────── */
-const FQ = { q: '', folder: '', dom: '', mitre: '', table: '', sort: 'newest' };
+const FQ = { q: '', folder: '', dom: '', mitre: '', table: '', sort: 'newest', ready: false };
 const QSORTS = {
   newest: ['Newest first', (a, b) => (b.created || '').localeCompare(a.created || '') || a.title.localeCompare(b.title)],
   oldest: ['Oldest first', (a, b) => (a.created || '9999').localeCompare(b.created || '9999') || a.title.localeCompare(b.title)],
@@ -324,7 +335,7 @@ const QSORTS = {
 const qIndex = () => { if (!S._qi) S._qi = new Map(S.queries.map((q) => [q.id, [q.title, q.tables.join(' '), q.keywords.join(' '), q.mitre.join(' '), q.domains.join(' '), q.overview, q.queries.map((x) => x.title + ' ' + x.purpose).join(' ')].join(' ').toLowerCase()])); return S._qi; };
 VIEWS.queries = {
   render(main, params) {
-    if (params.mitre || params.table) { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: params.mitre || '', table: params.table || '', sort: 'newest' }); }
+    if (params.mitre || params.table || params.ready) { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: params.mitre || '', table: params.table || '', sort: 'newest', ready: params.ready === '1' }); }
     const list = h('div', { class: 'cards' }); const count = h('div', { class: 'count' });
     const folders = [...new Set(S.queries.map((q) => q.folder))].sort();
     const tableCounts = {}; S.queries.forEach((q) => q.tables.forEach((t) => { tableCounts[t] = (tableCounts[t] || 0) + 1; }));
@@ -335,18 +346,20 @@ VIEWS.queries = {
     const tsel = h('select', { 'aria-label': 'Filter by table', onchange: (e) => { FQ.table = e.target.value; refresh(); } }, h('option', { value: '' }, 'Any table'), ...tables.map(([t, n]) => h('option', { value: t }, `${t} (${n})`)));
     const ssel = h('select', { 'aria-label': 'Sort queries', onchange: (e) => { FQ.sort = e.target.value; refresh(); } }, ...Object.entries(QSORTS).map(([k, [label]]) => h('option', { value: k }, label)));
     const mitreChip = h('span');
+    const readyBtn = h('button', { class: 'chip-btn ready-chip', 'aria-pressed': 'false', title: 'Only query files with detection-ready queries (Deploy to Defender available)', onclick: () => { FQ.ready = !FQ.ready; refresh(); } }, 'Detection-ready only');
     function refresh() {
       ssel.value = FQ.sort;
+      readyBtn.classList.toggle('on', FQ.ready); readyBtn.setAttribute('aria-pressed', String(FQ.ready));
       mkChips(fChips, 'Folder', folders, 'folder'); mkChips(dChips, 'Domain', S.meta.domains.filter((d) => S.queries.some((q) => q.domains.includes(d))), 'dom'); tsel.value = FQ.table;
       mitreChip.replaceChildren(FQ.mitre ? h('button', { class: 'chip-btn on', onclick: () => { FQ.mitre = ''; refresh(); } }, `MITRE ${FQ.mitre} ✕`) : '');
       const terms = FQ.q.trim().toLowerCase().split(/\s+/).filter(Boolean); const idx = qIndex();
-      const rows = S.queries.filter((q) => (!FQ.folder || q.folder === FQ.folder) && (!FQ.dom || q.domains.includes(FQ.dom)) && (!FQ.table || q.tables.includes(FQ.table)) &&
+      const rows = S.queries.filter((q) => (!FQ.ready || q.cdReadyCount > 0) && (!FQ.folder || q.folder === FQ.folder) && (!FQ.dom || q.domains.includes(FQ.dom)) && (!FQ.table || q.tables.includes(FQ.table)) &&
         (!FQ.mitre || q.mitre.some((m) => m === FQ.mitre || m.startsWith(FQ.mitre + '.'))) && terms.every((t) => idx.get(q.id).includes(t))).sort(QSORTS[FQ.sort][1]);
       count.textContent = `${plural(rows.length, 'file')} · ${plural(rows.reduce((n, q) => n + q.queryCount, 0), 'query')}`;
       list.replaceChildren(...(rows.length ? rows.map(queryCard) : [h('div', { class: 'empty' }, 'No query files match these filters.')]));
     }
     main.append(h('div', { class: 'page-head' }, h('h1', null, 'Query library'), h('p', null, 'Verified KQL grouped by scenario. Each file documents its tables, MITRE techniques and known pitfalls. Open a file to read and copy individual queries.')),
-      h('div', { class: 'toolbar' }, search, tsel, ssel, mitreChip, h('button', { class: 'btn', onclick: () => { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: '', table: '', sort: 'newest' }); search.value = ''; refresh(); } }, 'Reset')), fChips, dChips, count, list);
+      h('div', { class: 'toolbar' }, search, tsel, ssel, readyBtn, mitreChip, h('button', { class: 'btn', onclick: () => { Object.assign(FQ, { q: '', folder: '', dom: '', mitre: '', table: '', sort: 'newest', ready: false }); search.value = ''; refresh(); } }, 'Reset')), fChips, dChips, count, list);
     refresh();
   },
   async detail(id) {
@@ -369,7 +382,7 @@ VIEWS.queries = {
       body.replaceChildren(...d.queries.map((x, i) => {
         const det = h('details', { class: 'qitem' }, h('summary', null, h('b', null, x.title), x.cdReady ? h('span', { class: 'tag good' }, 'detection-ready') : null, x.category ? h('span', { class: 'tag' }, x.category) : null));
         const holder = h('div', { class: 'qbody' }); det.append(holder);
-        det.addEventListener('toggle', () => { if (det.open && !holder.childNodes.length) holder.append(x.purpose ? h('p', { class: 'purpose' }, x.purpose) : '', kqlBlock(x.kql)); });
+        det.addEventListener('toggle', () => { if (det.open && !holder.childNodes.length) holder.append(x.purpose ? h('p', { class: 'purpose' }, x.purpose) : '', kqlBlock(x.kql, x.wizard)); });
         if (d.queries.length === 1) { det.open = true; }
         return det;
       }));
