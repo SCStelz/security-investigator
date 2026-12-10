@@ -421,9 +421,12 @@ export function renderPage(prefs = {}) {
   .modal-head .mt { font-weight: 620; font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .modal-head .mp { color: var(--muted); font-size: 11.5px; margin-left: 2px; }
   .modal-head .spacer { margin-left: auto; }
-  .modal-head a.raw { color: var(--muted); font-size: 12px; text-decoration: none; border: 1px solid var(--border);
-    border-radius: 7px; padding: 4px 9px; }
-  .modal-head a.raw:hover { color: var(--text); border-color: var(--accent2); }
+  .modal-head a.raw, .modal-head button.raw { color: var(--muted); font-size: 12px; text-decoration: none; border: 1px solid var(--border);
+    border-radius: 7px; padding: 4px 9px; background: transparent; cursor: pointer; font-family: inherit; }
+  .modal-head a.raw:hover, .modal-head button.raw:hover { color: var(--text); border-color: var(--accent2); }
+  /* Full-screen preview: the box fills the whole canvas */
+  .modal.full { padding: 0; }
+  .modal.full .modal-box { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; border-radius: 0; resize: none; }
   .modal-head .x { cursor: pointer; color: var(--soft); font-size: 20px; line-height: 1; padding: 0 4px; }
   .modal-head .x:hover { color: var(--hi); }
   .modal iframe { border: 0; width: 100%; height: 100%; background: var(--bg); flex: 1; }
@@ -797,8 +800,7 @@ export function renderPage(prefs = {}) {
             <div class="reppane-head">
               <span class="rt" id="repTitle">No report selected</span>
               <span class="rp" id="repPath"></span>
-              <a class="raw" id="repRaw" target="_blank" rel="noopener" style="display:none">Raw ↗</a>
-              <button class="rbtn" id="repExpand" title="Open in the full-screen viewer" style="display:none">⤢ Expand</button>
+              <button class="rbtn" id="repExpand" title="Open full screen" style="display:none">⤢ Full screen</button>
             </div>
             <div class="rep-blank" id="repBlank">
               <span class="em">📄</span>
@@ -827,7 +829,7 @@ export function renderPage(prefs = {}) {
       <span class="mt" id="reportTitle">Report</span>
       <span class="mp" id="reportPath"></span>
       <span class="spacer"></span>
-      <a class="raw" id="reportRaw" target="_blank" rel="noopener">Raw ↗</a>
+      <button class="raw" id="reportFull" title="Toggle full screen">⤢ Full screen</button>
       <span class="x" id="reportClose" title="Close">×</span>
     </div>
     <iframe id="reportFrame" title="Report preview"></iframe>
@@ -1768,7 +1770,6 @@ function openMemPreview() {
   var q = "/api/memfile";
   document.getElementById("reportTitle").textContent = file;
   document.getElementById("reportPath").textContent = "~/.copilot/memories/repo/" + file;
-  document.getElementById("reportRaw").href = q + "?raw=1";
   document.getElementById("reportFrame").src = q + "?t=" + Date.now();
   document.getElementById("reportModal").classList.add("on");
 }
@@ -3775,15 +3776,22 @@ function openReport(pathRel, label) {
   const q = "/api/report?path=" + encodeURIComponent(pathRel);
   document.getElementById("reportTitle").textContent = label || (pathRel || "").split(/[\\/]/).pop();
   document.getElementById("reportPath").textContent = pathRel || "";
-  document.getElementById("reportRaw").href = q + "&raw=1";
   document.getElementById("reportFrame").src = q;
   document.getElementById("reportModal").classList.add("on");
+}
+function setReportFull(on) {
+  document.getElementById("reportModal").classList.toggle("full", on);
+  const b = document.getElementById("reportFull");
+  b.textContent = on ? "\u2921 Exit full screen" : "\u2922 Full screen";
+  try { localStorage.setItem("mc.report.full", on ? "1" : "0"); } catch (e) {}
 }
 function closeReport() {
   document.getElementById("reportModal").classList.remove("on");
   document.getElementById("reportFrame").src = "about:blank";
 }
 document.getElementById("reportClose").onclick = closeReport;
+document.getElementById("reportFull").onclick = () => setReportFull(!document.getElementById("reportModal").classList.contains("full"));
+try { if (localStorage.getItem("mc.report.full") === "1") setReportFull(true); } catch (e) {}
 bindBackdropClose("reportModal", closeReport);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeReport(); closeCompose(); closeConfirm(); closeMemFile(); } });
 
@@ -3975,9 +3983,6 @@ function selectReport(f) {
   document.getElementById("repBlank").style.display = "none";
   document.getElementById("repTitle").textContent = f.name;
   document.getElementById("repPath").textContent = f.dir ? "reports/" + f.dir : "reports";
-  const raw = document.getElementById("repRaw");
-  raw.href = q + "&raw=1";
-  raw.style.display = "";
   document.getElementById("repExpand").style.display = "";
   // Selection only moves a highlight, so nudge the two affected rows rather
   // than rebuilding several hundred of them (which would also fight scrolling).
@@ -3994,7 +3999,7 @@ document.getElementById("repTypeSel").addEventListener("change", (e) => {
 });
 document.getElementById("repTypeSel").value = repType;
 document.getElementById("repRefresh").onclick = () => { toast("Re-scanning reports\u2026"); loadReports(true); };
-document.getElementById("repExpand").onclick = () => { if (repSelected) openReport(repSelected.path, repSelected.name); };
+document.getElementById("repExpand").onclick = () => { if (repSelected) { openReport(repSelected.path, repSelected.name); setReportFull(true); } };
 document.querySelectorAll("#repViewToggle button").forEach(b => b.addEventListener("click", () => {
   repMode = b.dataset.mode;
   try { localStorage.setItem("mc.reports.mode", repMode); } catch (e) {}
