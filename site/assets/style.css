@@ -158,8 +158,8 @@ pre.code { background: var(--bg2); border: 1px solid var(--line); border-radius:
 
 /* mitre */
 .matrix-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2); }
-.matrix { display: grid; grid-auto-flow: column; grid-auto-columns: 190px; gap: 0; min-width: max-content; }
-.mcol { border-right: 1px solid var(--line); min-width: 150px; }
+.matrix { display: grid; grid-auto-flow: column; grid-auto-columns: 164px; gap: 0; min-width: max-content; }
+.mcol { border-right: 1px solid var(--line); min-width: 0; }
 .mcol:last-child { border-right: 0; }
 .mhead { padding: 8px 8px; font-size: .78rem; font-weight: 600; background: var(--bg3); border-bottom: 1px solid var(--line); position: sticky; top: 0; }
 .mhead small { display: block; font-weight: 400; color: var(--muted); }
@@ -345,3 +345,19 @@ body.lb-open { overflow: hidden; }
   .arch .panel h2 { margin-right: 40px; }
 }
 @keyframes sheetup { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* MITRE coverage map: full-screen mode (fixed overlay; Esc, the button, or picking a technique exits) */
+.legend .spacer { margin-left: auto; }
+.mapbox.full { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; padding: 10px 14px 14px; }
+.mapbox.full .legend { margin: 0 0 8px; }
+.mapbox.full .matrix-wrap { flex: 1; min-height: 0; overflow: auto; }
+.mapbox.full .matrix { grid-auto-columns: 138px; min-width: max-content; }
+.mapbox.full .mhead { padding: 5px 6px; font-size: .7rem; }
+.mapbox.full .mhead small { font-size: .64rem; }
+.mapbox.full .mcell { padding: 2px 6px; font-size: .66rem; line-height: 1.25; }
+.mapbox.full .mcell i { margin-right: 3px; font-size: .62rem; }
+.mapbox.full .mhead { top: 0; z-index: 1; }
+body.map-full { overflow: hidden; }
+body.map-full .site-header, body.map-full header { visibility: hidden; }
+body.map-full #drawer { z-index: 56; }
+body.map-full #drawerMask { z-index: 55; }

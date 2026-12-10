@@ -79,6 +79,7 @@ function openDrawer(section, node) {
 }
 function closeDrawer(navigate) {
   $('#drawer').hidden = true; $('#drawerMask').hidden = true;
+  if (navigate && drawerSection === 'queries' && mapReturn) { mapReturn = false; drawerSection = null; location.hash = '#/mitre'; return; }
   if (navigate && drawerSection) { const base = `#/${drawerSection}`; const qs = location.hash.split('?')[1]; history.replaceState(null, '', base + (qs ? '?' + qs : '')); }
   drawerSection = null;
 }
@@ -108,7 +109,9 @@ function route() {
   setMenu(false);
   document.documentElement.style.setProperty('--sec', SECTION_ACCENT[section] || SECTION_ACCENT['']);
   if (current.key !== key) {
-    clearTimers(); closeDrawer(false); document.body.classList.remove('sheet-open');
+    clearTimers(); closeDrawer(false); document.body.classList.remove('sheet-open', 'map-full');
+    if (section !== 'queries') mapReturn = false;
+    if (section !== 'mitre' && !(section === 'queries' && mapReturn)) mapFullState = false;
     const main = $('#main'); main.replaceChildren();
     view.render(main, params);
     main.querySelectorAll('.cards').forEach((grid) => [...grid.children].forEach((c, i) => {
@@ -452,8 +455,11 @@ VIEWS['mission-control'] = {
 };
 
 /* ── MITRE ────────────────────────────────────────────────────── */
+let mapFullState = false;   // full-screen state of the coverage map, kept across drawer / query round-trips
+let mapReturn = false;      // a query was opened from a MITRE technique drawer: closing it goes back to the map
 VIEWS.mitre = {
   render(main) {
+    // Coming back from a query opened out of the map: restore the map (and its full-screen state) instead of the query list.
     const M = S.mitre; const max = Math.max(...M.techniques.map((t) => t.files.length));
     const cols = M.tactics.map((tac) => {
       const ts = M.techniques.filter((t) => t.tactics.includes(tac.shortname)).sort((a, b) => b.files.length - a.files.length || a.id.localeCompare(b.id));
@@ -461,9 +467,20 @@ VIEWS.mitre = {
         ts.map((t) => h('button', { class: 'mcell', style: `--i:${(0.2 + 0.8 * t.files.length / max).toFixed(2)}`, title: `${t.id} ${t.name} · ${plural(t.files.length, 'file')}`, onclick: () => { location.hash = `#/mitre/${t.id}`; } }, h('i', null, t.id), t.name)));
     });
     const top = [...M.techniques].sort((a, b) => b.files.length - a.files.length).slice(0, 6);
+    const fsBtn = h('button', { class: 'btn sm fs-btn', title: 'Toggle full screen', 'aria-pressed': 'false' }, '⤢ Full screen');
+    const mapBox = h('div', { class: 'mapbox' },
+      h('div', { class: 'legend' }, 'Fewer files', h('span', { class: 'bar' }), 'More files', h('span', { class: 'spacer' }), fsBtn),
+      h('div', { class: 'matrix-wrap' }, h('div', { class: 'matrix' }, cols)));
+    function setFull(on) {
+      mapFullState = on;
+      mapBox.classList.toggle('full', on); document.body.classList.toggle('map-full', on);
+      fsBtn.textContent = on ? '⤡ Exit full screen' : '⤢ Full screen'; fsBtn.setAttribute('aria-pressed', on);
+    }
+    fsBtn.onclick = () => setFull(!mapBox.classList.contains('full'));
+    document.addEventListener('keydown', function esc(e) { if (!mapBox.isConnected) { document.removeEventListener('keydown', esc); return; } if (e.key === 'Escape' && mapBox.classList.contains('full') && $('#drawer').hidden) setFull(false); });
+    if (mapFullState) setFull(true);
     main.append(h('div', { class: 'page-head' }, h('h1', null, 'MITRE ATT&CK coverage'), h('p', null, `${M.totals.techniques} techniques and ${M.totals.subTechniques} sub-techniques are referenced by the query library. Darker cells are covered by more query files. Click a technique to see them.`)),
-      h('div', { class: 'legend' }, 'Fewer files', h('span', { class: 'bar' }), 'More files'),
-      h('div', { class: 'matrix-wrap' }, h('div', { class: 'matrix' }, cols)),
+      mapBox,
       h('div', { class: 'section' }, h('h3', null, 'Most-covered techniques'),
         h('div', { class: 'meta' }, top.map((t) => h('a', { class: 'tag mitre', href: `#/mitre/${t.id}` }, `${t.id} ${t.name} · ${t.files.length}`)))),
       h('p', { class: 'count' }, M.attribution, ' Newer ATT&CK versions split Defense Evasion into Stealth and Defense Impairment; some techniques appear under more than one tactic. Coverage reflects what the query files declare, not detection quality.'));
@@ -473,7 +490,7 @@ VIEWS.mitre = {
     openDrawer('mitre', h('div', null, h('span', { class: 'layer-tag' }, t.tactics.join(' · ')), h('h2', null, `${t.id} ${t.name}`),
       h('p', null, h('a', { href: `https://attack.mitre.org/techniques/${t.id}/`, target: '_blank', rel: 'noopener' }, 'View on attack.mitre.org')),
       t.subs.length ? [h('h3', null, 'Sub-techniques referenced'), h('ul', null, t.subs.map((s) => h('li', null, h('a', { href: `https://attack.mitre.org/techniques/${s.id.replace('.', '/')}/`, target: '_blank', rel: 'noopener' }, s.id), ` ${s.name} · ${plural(s.files.length, 'file')}`)))] : null,
-      h('h3', null, `Query files (${t.files.length})`), h('ul', null, t.files.map((f) => h('li', null, h('a', { href: `#/queries/${f}` }, queryById(f)?.title || f)))),
+      h('h3', null, `Query files (${t.files.length})`), h('ul', null, t.files.map((f) => h('li', null, h('a', { href: `#/queries/${f}`, onclick: () => { mapReturn = true; } }, queryById(f)?.title || f)))),
       h('p', null, h('a', { class: 'btn sm', href: `#/queries?mitre=${t.id}` }, 'Filter the query library'))));
   },
 };
