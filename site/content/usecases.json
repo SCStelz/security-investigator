@@ -14,13 +14,30 @@
         {"title": "Score and rank", "detail": "Each finding gets a verdict: Escalate, Investigate, Monitor or Clear, with the evidence that drove it.", "skill": "threat-pulse"},
         {"title": "Hand off", "detail": "Every finding carries a ready-to-run prompt for the specialized skill that goes deeper.", "skill": "threat-pulse"}
       ],
-      "sample": {
-        "label": "Sample dashboard excerpt (synthetic)",
-        "rows": [
-          ["🔴 Escalate", "Incident #1042 - password spray followed by successful sign-in", "Next: investigate user alex@contoso.com"],
-          ["🟠 Investigate", "Service principal 'ci-deploy' touched 14 new resources vs 90-day baseline", "Next: scope drift on the SPN"],
-          ["🟡 Monitor", "3 delivered phishing messages, all ZAP-remediated", "Next: email threat posture"],
-          ["✅ Clear", "No internet-facing critical assets with RCE CVEs", "-"]
+      "finding": {
+        "skill": "threat-pulse",
+        "title": "Threat Pulse: 7-day scan, 1 critical, 3 to investigate",
+        "severity": "high",
+        "scope": "org-wide (contoso tenant)",
+        "summary": "No confirmed compromise, but three items need a decision: a password spray that ended in a successful sign-in for alex@contoso.com, a CI service principal that touched 14 new resources, and a finance server newly reachable from the internet. Phishing delivery and CVE backlog are within normal range.",
+        "metrics": [
+          {"label": "Open incidents", "value": "212 (14 High)", "severity": "high"},
+          {"label": "Password-spray successes", "value": "1", "severity": "critical"},
+          {"label": "SPN new resources (vs 90d)", "value": "14", "severity": "medium"},
+          {"label": "Phish delivered", "value": "3, all ZAP-remediated", "severity": "low"},
+          {"label": "Internet-facing RCE assets", "value": "0", "severity": "clean"}
+        ],
+        "entities": [
+          {"type": "user", "value": "alex@contoso.com"},
+          {"type": "spn", "value": "ci-deploy"},
+          {"type": "device", "value": "finance-app-01"},
+          {"type": "incident", "value": "1042"}
+        ],
+        "reports": ["Threat Pulse full report"],
+        "followups": [
+          {"skill": "user-investigation", "entity": "alex@contoso.com", "reason": "Successful sign-in after 212 failures from one IP in 20 minutes"},
+          {"skill": "scope-drift-detection/spn", "entity": "ci-deploy", "reason": "Footprint grew 14 resources beyond its 90-day baseline"},
+          {"skill": "exposure-investigation", "entity": "finance-app-01", "reason": "Port 80 now reachable from the internet; not a documented honeypot"}
         ]
       },
       "takeaway": "You never start from a blank query window: the scan tells you where to look first."
@@ -39,13 +56,29 @@
         {"title": "Trace the session", "detail": "If a foreign IP appears, authentication-tracing follows the SessionId back to the interactive MFA that minted the token.", "skill": "authentication-tracing"},
         {"title": "Check Conditional Access", "detail": "If the user was blocked then unblocked, ca-policy-investigation correlates policy changes with the failures.", "skill": "ca-policy-investigation"}
       ],
-      "sample": {
-        "label": "Sample verdict table (synthetic)",
-        "rows": [
-          ["🟢 Auth method", "Phishing-resistant passkey, device-bound"],
-          ["🟠 IP reputation", "203.0.113.42 is a VPN exit node, 14 abuse reports, low confidence"],
-          ["🔴 Unresolved risk", "unfamiliarFeatures detection still atRisk"],
-          ["⚠️ CA gap", "'Require MFA for risky sign-ins' is report-only"]
+      "finding": {
+        "skill": "user-investigation",
+        "title": "alex@contoso.com: likely credential exposure, MFA held, one risk unresolved",
+        "severity": "medium",
+        "scope": "alex@contoso.com / last 7 days",
+        "summary": "Sign-ins from a new VPN exit IP (203.0.113.42) succeeded with a device-bound passkey, so token theft is unlikely. An Identity Protection unfamiliarFeatures detection is still atRisk and the CA policy that would require MFA on risky sign-ins is report-only, which leaves a policy gap rather than a confirmed compromise.",
+        "metrics": [
+          {"label": "Sign-ins (7d)", "value": "46 from 3 IPs", "severity": "info"},
+          {"label": "New-IP anomalies", "value": "2 (1 country novel)", "severity": "medium"},
+          {"label": "Unresolved risk", "value": "unfamiliarFeatures", "severity": "high"},
+          {"label": "Auth method", "value": "passkey, device-bound", "severity": "clean"},
+          {"label": "IP 203.0.113.42", "value": "VPN, 14 abuse reports", "severity": "low"}
+        ],
+        "entities": [
+          {"type": "user", "value": "alex@contoso.com"},
+          {"type": "ip", "value": "203.0.113.42"},
+          {"type": "ip", "value": "198.51.100.10"},
+          {"type": "device", "value": "wks-0231"}
+        ],
+        "reports": ["User investigation report"],
+        "followups": [
+          {"skill": "authentication-tracing", "entity": "alex@contoso.com", "reason": "Confirm the foreign-IP session traces back to the interactive passkey sign-in"},
+          {"skill": "ca-policy-investigation", "entity": "alex@contoso.com", "reason": "MFA-for-risky-sign-ins policy is report-only; check when and why it changed"}
         ]
       },
       "takeaway": "Every risk rating cites the evidence behind it, and mitigating factors are shown next to the red flags."
@@ -63,12 +96,30 @@
         {"title": "Drill into entities", "detail": "Each relevant entity is handed to the matching skill (user, device or IoC investigation).", "skill": "ioc-investigation"},
         {"title": "Write it up", "detail": "A timeline, verdict and portal links come back as a report you can paste into the ticket.", "skill": "incident-investigation"}
       ],
-      "sample": {
-        "label": "Sample entity routing (synthetic)",
-        "rows": [
-          ["user", "alex@contoso.com", "user-investigation"],
-          ["device", "wks-0231", "computer-investigation"],
-          ["ip", "198.51.100.10", "ioc-investigation"]
+      "finding": {
+        "skill": "incident-investigation",
+        "title": "Incident #1042: password spray then success, contained to one mailbox",
+        "severity": "high",
+        "scope": "incident 1042 / alex@contoso.com / wks-0231",
+        "summary": "Defender grouped 9 alerts into one incident: a spray from one IP followed by a successful sign-in and an inbox rule created 6 minutes later. The rule forwards to an external address. No lateral movement or endpoint execution was found, so impact looks limited to mail forwarding.",
+        "metrics": [
+          {"label": "Alerts in incident", "value": "9", "severity": "info"},
+          {"label": "Spray failures before success", "value": "212 in 20 min", "severity": "high"},
+          {"label": "Inbox rule", "value": "forward to external", "severity": "critical"},
+          {"label": "Endpoint execution", "value": "0", "severity": "clean"},
+          {"label": "Classification", "value": "not set", "severity": "medium"}
+        ],
+        "entities": [
+          {"type": "user", "value": "alex@contoso.com"},
+          {"type": "ip", "value": "198.51.100.10"},
+          {"type": "device", "value": "wks-0231"},
+          {"type": "incident", "value": "1042"}
+        ],
+        "reports": ["Incident 1042 investigation"],
+        "followups": [
+          {"skill": "user-investigation", "entity": "alex@contoso.com", "reason": "Scope the account: other sign-ins, MFA changes and mailbox activity"},
+          {"skill": "ioc-investigation", "entity": "198.51.100.10", "reason": "Spray source: reputation and any other tenant contact"},
+          {"skill": "computer-investigation", "entity": "wks-0231", "reason": "Rule out a compromised device as the credential source"}
         ]
       },
       "takeaway": "One prompt fans out into the same checks a senior analyst would run, consistently."
@@ -85,12 +136,28 @@
         {"title": "Search your tenant", "detail": "Network, sign-in and alert tables are searched for any contact with the indicator.", "mcp": "sentinel-triage-mcp", "tool": "RunAdvancedHuntingQuery"},
         {"title": "Assess exposure", "detail": "Affected devices are listed and related CVEs correlated.", "skill": "ioc-investigation"}
       ],
-      "sample": {
-        "label": "Sample answer (synthetic)",
-        "rows": [
-          ["Reputation", "AbuseIPDB 87/100, hosting provider, no VPN"],
-          ["Your tenant", "2 devices connected in the last 7 days"],
-          ["Verdict", "🔴 Investigate those devices now"]
+      "finding": {
+        "skill": "ioc-investigation",
+        "title": "IP 203.0.113.42: abusive hosting IP, two devices made contact",
+        "severity": "high",
+        "scope": "203.0.113.42 / 7-day tenant lookback",
+        "summary": "The IP is a hosting-provider address with a high abuse score and recent brute-force reports, not a VPN. Two devices connected to it on port 443 in the last 7 days and no user signed in from it, so the next step is to check what those devices ran around the connections.",
+        "metrics": [
+          {"label": "AbuseIPDB", "value": "87 / 100", "severity": "high"},
+          {"label": "VPN / Tor", "value": "no / no", "severity": "info"},
+          {"label": "Devices connected", "value": "2", "severity": "high"},
+          {"label": "Sign-ins from IP", "value": "0", "severity": "clean"},
+          {"label": "Open ports (Shodan)", "value": "22, 80, 8080", "severity": "medium"}
+        ],
+        "entities": [
+          {"type": "ip", "value": "203.0.113.42"},
+          {"type": "device", "value": "wks-0231"},
+          {"type": "device", "value": "build-agent-07"}
+        ],
+        "reports": ["IoC investigation report"],
+        "followups": [
+          {"skill": "computer-investigation", "entity": "build-agent-07", "reason": "Server-class device with the most connections to the IP"},
+          {"skill": "computer-investigation", "entity": "wks-0231", "reason": "Single connection; confirm the process that made it"}
         ]
       },
       "takeaway": "'Is it bad?' and 'did it touch us?' are answered together."
@@ -107,12 +174,29 @@
         {"title": "Chain detection", "detail": "KQL checks for abuse chains such as credential add followed by sign-in from a new IP.", "mcp": "sentinel-data-mcp", "tool": "query_lake", "skill": "app-registration-posture"},
         {"title": "Score and report", "detail": "A risk score per dimension plus prioritized findings, inline or as a markdown report.", "skill": "app-registration-posture"}
       ],
-      "sample": {
-        "label": "Sample findings (synthetic)",
-        "rows": [
-          ["🔴 High", "3 apps hold Mail.ReadWrite application permission, 1 with an expired owner"],
-          ["🟠 Medium", "11 secrets older than 2 years"],
-          ["🟢 Good", "No cross-tenant service principals with write permissions"]
+      "finding": {
+        "skill": "app-registration-posture",
+        "title": "App posture: 3 apps hold Mail.ReadWrite, one with an ownerless registration",
+        "severity": "high",
+        "scope": "tenant-wide app registrations and service principals",
+        "summary": "Posture score 41/100 (Elevated). Three apps hold the Mail.ReadWrite application permission, which reads every mailbox, and one of them has no active owner. 11 client secrets are older than two years, and no service principal has write access across tenants.",
+        "metrics": [
+          {"label": "Risk score", "value": "41/100 Elevated", "severity": "high"},
+          {"label": "Mail.ReadWrite (app perm)", "value": "3 apps", "severity": "critical"},
+          {"label": "Ownerless apps", "value": "1", "severity": "high"},
+          {"label": "Secrets older than 2 yrs", "value": "11", "severity": "medium"},
+          {"label": "Cross-tenant SPN writes", "value": "0", "severity": "clean"}
+        ],
+        "entities": [
+          {"type": "app", "value": "contoso-mail-sync"},
+          {"type": "app", "value": "legacy-crm-connector"},
+          {"type": "spn", "value": "ci-deploy"},
+          {"type": "user", "value": "jordan@contoso.com"}
+        ],
+        "reports": ["App registration posture report"],
+        "followups": [
+          {"skill": "app-registration-posture", "entity": "legacy-crm-connector", "reason": "Ownerless app with mailbox-wide access: deep-dive credentials and sign-ins"},
+          {"skill": "scope-drift-detection/spn", "entity": "contoso-mail-sync", "reason": "Check whether its activity matches its 90-day baseline"}
         ]
       },
       "takeaway": "Posture reviews become repeatable: same questions, comparable scores each time."
@@ -130,12 +214,28 @@
         {"title": "Test against the tenant", "detail": "Each hunt is executed; zero-result queries are sanity-checked, noisy ones tuned.", "mcp": "sentinel-triage-mcp", "tool": "RunAdvancedHuntingQuery"},
         {"title": "Publish or deploy", "detail": "Tested hunts land in the query library with metadata; promising ones get a Detection Wizard link or a deployed custom detection.", "skill": "detection-authoring"}
       ],
-      "sample": {
-        "label": "Sample output (synthetic)",
-        "rows": [
-          ["Article", "Info-stealer campaign abusing signed installers"],
-          ["Hunts written", "9 (6 tested with results, 3 tuned to cut noise)"],
-          ["CD-ready", "4 queries with deployment metadata"]
+      "finding": {
+        "skill": "threat-intel-campaign",
+        "title": "Info-stealer campaign via signed installers: 9 hunts, none matched",
+        "severity": "low",
+        "scope": "article analysis / 30-day tenant sweep",
+        "summary": "The article's TTPs apply to the tenant's endpoint and email telemetry, so 9 hunts were written. Six returned data and were tuned to cut noise, none matched campaign indicators, and 4 are packaged with detection metadata for deployment. Two indicators were missing from threat-intel feeds.",
+        "metrics": [
+          {"label": "Hunts written", "value": "9", "severity": "info"},
+          {"label": "Tested with results", "value": "6 (3 tuned)", "severity": "info"},
+          {"label": "Tenant IoC hits (30d)", "value": "0", "severity": "clean"},
+          {"label": "Detection-ready", "value": "4 queries", "severity": "low"},
+          {"label": "Indicators missing from TI", "value": "2", "severity": "medium"}
+        ],
+        "entities": [
+          {"type": "domain", "value": "update-check.example.net"},
+          {"type": "hash", "value": "9f2c…e41a"},
+          {"type": "ip", "value": "192.0.2.77"}
+        ],
+        "reports": ["Campaign hunts file", "Detection rules"],
+        "followups": [
+          {"skill": "detection-authoring", "entity": "4 detection-ready hunts", "reason": "Open prefilled Detection Wizard links or deploy as custom detections"},
+          {"skill": "ioc-investigation", "entity": "192.0.2.77", "reason": "Enrich the staging IP that is not yet in threat-intel feeds"}
         ]
       },
       "takeaway": "Threat intel becomes validated detection content instead of a bookmark."

@@ -135,6 +135,16 @@ def check_refs():
         if not (DATA / "queries" / f"{q['id']}.json").exists(): fail(f"missing per-file detail for query file {q['id']}")
         if not q["domains"]: warn(f"query file {q['id']} has no Domains")
     for u in uc["useCases"]:
+        f = u.get("finding")
+        if not f:
+            fail(f"use case {u['id']} has no finding")
+        else:
+            for k in ("skill", "title", "severity", "scope", "summary", "metrics", "entities", "followups"):
+                if not f.get(k): fail(f"use case {u['id']} finding missing '{k}'")
+            if f.get("skill") not in skill_ids: fail(f"use case {u['id']} finding references unknown skill {f.get('skill')}")
+            for x in f.get("followups", []):
+                if x["skill"] not in skill_ids: fail(f"use case {u['id']} follow-up references unknown skill {x['skill']}")
+            if f.get("severity") not in {"critical", "high", "medium", "low", "info", "clean"}: fail(f"use case {u['id']} finding has invalid severity")
         for s in u["skills"]:
             if s not in skill_ids: fail(f"use case {u['id']} references unknown skill {s}")
         for st in u["steps"]:
