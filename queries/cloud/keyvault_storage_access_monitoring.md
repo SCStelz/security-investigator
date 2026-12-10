@@ -143,8 +143,9 @@ schedule: "1H"
 category: "CredentialAccess"
 title: "New Key Vault Caller: {{CallerAppId}} first-time access to {{Resource}} ({{AccessCount}} ops)"
 impactedAssets:
-  - type: "other"
-    identifier: "deviceName"
+  - type: "user"
+    identifier: "accountObjectId"
+    column: "CallerObjectId"
 adaptation_notes: "Baseline-vs-recent anti-join pattern. Uses extended CallerAppId alias. Requires 30d data. Remove `order by` for CD."
 -->
 ```kql
@@ -168,11 +169,15 @@ AzureDiagnostics
     Secrets = make_set(id_s, 5),
     FirstAccess = min(TimeGenerated),
     LastAccess = max(TimeGenerated),
-    ClientInfo = take_any(clientInfo_s)
+    ClientInfo = take_any(clientInfo_s),
+    CallerObjectId = take_any(tostring(identity_claim_http_schemas_microsoft_com_identity_claims_objectidentifier_g)),
+    TimeGenerated = max(TimeGenerated)
     by CallerAppId, Resource
 | join kind=leftanti BaselineCallers on CallerAppId, Resource
 | order by AccessCount desc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1W32_bNhD-Vw56kgHXsbNmWzNkgOegrbE0CRq3L1MhMOTZvoYiNZJyqmr-33eULMde070PWF5iHz_ej-_uPrpJjCgwOU-u8RFmQmt0cIkBZSBrIKtOx5OX8JqcDy8WVCBMpUTvIVj4KCodkmHyZ4WuXuCXwE5OTiD6-R3r7vhbj-lEwcZD6cg6OH2l4F541GRwkBm-fatFWFpXnMP0LaQ_jBWbNQb4bYfq_Hm4gOnXyuEliZWxPpD0mfkLHtfoEGKeb9CgEwHZP4ZHRA4sVrZ1CKMRxM8TNRg8XXqP3lZO4qIuES4uIEs-Tj9cLe6y5AlzU0afXMU1UwbEPrPkDqXD8AZDlgyh_3pFfvedmdifzdAFWpLktFpbG515Q6N2PE3Lcq64tsAlOTKrlBSaQKHOpRZU5KIsSeWr9qLiGGRkOLw63JfxS2a-TxB7Rh_ryANTlQ7g146Q9X-ZD18VhXD0FSEzwH_doM5sZQJ7kPF_Ohh2Z_vE4yAV4gFzjyE9KmcIZz16fnsE61Kb306VchzhANgVewTm9A4R7SLtVohRZNKjYe1hV-IQJb48j5ppYjbmZmkjRTGiMHUq99bc75Ftyjf3n3kJO0J79PeYXYdQ5l6usRA-L0g66-0y5NIW-THS57Z121mXhI770cc93sTnSulw9_XzUxz7-tnyYD2QURcal0FwkG_EgGXl2essTq7SeIleOipjZ1mi5l2iNfDw6Dh8bD7x6DYkMcqSkVQKzQq3FgFE2wTOXRxoGucT1giamwQTUKKG-yrAY9yI65sF-Kg2O0wvcxHlR602yqekS2dV1cniJnr2INjHmlbrF55WRuhef9lVzeTV7Fa1-8LzXPDtgmJuPHRtTZz1EJxdVQiiCrZoSxsCJyBCEPKBdZjVlYnXUNgNFnxnxBQJTicsKOj-Ffinep9D0xzwu93Csn0PonjsGIrvQdP0vDMibZqDBWSDLf2gD_Z_Q_61IUuH_KYaWc_NOzJVQJ-c_zgeJmQYuxH6LZPMpslovOPzDjfoeCOZzAIVVUVP9Iy9r6yLB7N9Tl1fGFJQcLhAuTbE8djjH8liMv7p59F4_JKPF5Ozs1P-PEk-DZNu5S9xSYZa4WR0s7PGJ4IjfOCeJT1yrl4TasWwJpkKFc_mKqZxpETJlqvyU24o_3gIrsLtp-3fWqaWqpEIAAA) — prefilled every 1 h rule (adapted: time window ago(1d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Tuning:**
 - **Expand baseline:** Change `ago(30d)` to `ago(90d)` when using Azure MCP `workspace_log_query`
@@ -193,8 +198,9 @@ schedule: "1H"
 category: "CredentialAccess"
 title: "Key Vault Auth Failure: {{CallerAppId}} → {{Resource}} ({{FailedOps}} failures)"
 impactedAssets:
-  - type: "other"
-    identifier: "deviceName"
+  - type: "user"
+    identifier: "accountObjectId"
+    column: "CallerObjectId"
 adaptation_notes: "Filters ResultType != Success and excludes AzurePolicyEvaulation (always fails with 403 but is expected). Remove `order by` for CD."
 -->
 ```kql
@@ -208,18 +214,22 @@ AzureDiagnostics
 | extend 
     CallerAppId = tostring(identity_claim_appid_g),
     CallerUPN = tostring(identity_claim_http_schemas_xmlsoap_org_ws_2005_05_identity_claims_upn_s),
-    HttpStatus = toint(httpStatusCode_d)
+    HttpStatus = toint(httpStatusCode_d),
+    CallerObjectId = tostring(identity_claim_http_schemas_microsoft_com_identity_claims_objectidentifier_g)
 | summarize 
     FailedOps = count(),
     Operations = make_set(OperationName, 5),
     StatusCodes = make_set(HttpStatus, 5),
     Results = make_set(ResultSignature, 3),
     FirstFailure = min(TimeGenerated),
-    LastFailure = max(TimeGenerated)
-    by Resource, CallerIPAddress, CallerAppId, CallerUPN
+    LastFailure = max(TimeGenerated),
+    TimeGenerated = max(TimeGenerated)
+    by Resource, CallerIPAddress, CallerAppId, CallerUPN, CallerObjectId
 | order by FailedOps desc
 | take 25
 ```
+
+**Detection Wizard:** [Open Query 3 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCuVV227aQBD9lakfKqNaicmlF6RUskjTRM0FFdKXUlmb3QG2sXfdvSShlH_vrMGAe_uBIh5g9szlnJ2ZXUSKlRj1og84h0_MFw4y72aonOTMSa3gjMnCG7RREn3zaOYjfHKE39-Hv7o8rw3ayO_tEGNFXoOCuYk2ZQ-yc4gPU9EBbSD7TgC46g8gfpOKF52xqi2nkk2VthSZnH_A4wwJJdUUbQicO1li3IG3wKY67s46W8xHtNobjqN5hXByAuPoU3Z7ORqOoxaGiq8RzwJi6DlHa3chNxWamsM1qbRC1XUNdCH5_N0Dsa-PxxEAcXv3VCF3KKCqz4HPkN_DZEP_B5B4qASMFdCnz4oCTVZVFwJOwBFPQ9xiKYKWbp7zgskyZ1UlRT7tJLtOt4Prf7jMnKtyS9lLZvOnsrCaVbk20_zR5gdpepzTt-1ic1-p3DZJzinA0DHnbZ1FKhfPNqa-FpiLdj03d1-J-T95tIoqJTfa6onLuS5_q0XX0VbWiURD7IN41pclo67CtX6hr1DcVKFIrj0V2RS1ubdwVLJ7zC26uHWbCRw36C2tFnwrwg521TQt3Mo0lFNFWEOBDxvwmTTWrbs_eEgVj6hl36MKheBGw0vWgrGnP8Naxj8CV7i7-ab_k_X9XAwyIagHbbLbdcm2m5JfLpLG3fgCT9FyI6sgGg39KTo6rBuaChDMMagKphBYPTnAnMOyInXG_iDtHsFR2t0_Sg8BjdHG0uCKsCIQvGLrBUFheJ1340ydQy0EBpkAi9ygs3twxeZbb7LVncEKsM5PJuSRkLaWazWRU9JQwHBwTUxprzAV4jJ-jwYqo-9C9EfpZuSpC1SU6R6V3SO2jIpwI-mK37dhs8B6sFjsqLdcBp7dNwdkbvQmW7xYbBqT_jbT32ly_D-STgzSk6H4_EJdSeUdPSK9l2kS0TpB88CKc5KMTN29dC3NEB_Q0B4gXUoU0peNZn0qcqpNOOhvSs1qhQhSSmdwhHymJOWjiJ-jUff4-GAvTbt0POqmr17T76PoSxKtFs0pEkVZLwhCL9bW8BRQhluLJmqQF-JMYiEItogyJsIZDQeV0Z6WJbGymaV1EPWc8bj8svwJW4-zalsHAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Verdict guidance:**
 - **401 (Unauthorized):** Authentication failure — invalid/expired token, wrong tenant
@@ -241,8 +251,9 @@ schedule: "1H"
 category: "Persistence"
 title: "Key Vault Write Op: {{OperationName}} on {{Resource}} by {{CallerAppId}}"
 impactedAssets:
-  - type: "other"
-    identifier: "deviceName"
+  - type: "user"
+    identifier: "accountObjectId"
+    column: "CallerObjectId"
 adaptation_notes: "Monitors all modification operations. High-fidelity — each row is a write event. Remove `order by` for CD."
 -->
 ```kql
@@ -264,6 +275,8 @@ AzureDiagnostics
     requestUri_s, clientInfo_s
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1V247bNhD9lYGebFTYldOkSAxsAMOLJkabxIi1yUMUCFxyJLGVSJUXJ4rrf-9Q8kVKgHxADcHQDGcOZw7PUIdIsQajZbRDZaWTe4Q_sIMPzNcOPhrpEN61aJiTWtkojv7xaLoUvzpKub0dxV7zv8_KFAVua-YKbZolrF7D7NdEzEEbWH3zBuHNeguzF4n4ZZ6p3nMvWam0dZJT8r_wpUKKkqpEGwBzJxuczeElsFLPFtX8GvMerfaGY9q1CHd3kEUfVg9_prssusZcCntLjRMqzDJqnht0O3RZFMPZvMcaHY49W2_KiYP2c9oEV6aAfllEhKwNsnMemWMYMkcYZF0BBnvTtNq4Ed4ajZOF5IQ4xh25x_gj9wVp6j5vf8bvD2_LHK-G0MH2FyLcinO0dqtrybvB-R4bvcepvz8DUgUqAQP0mtU1mlXbbgTcgaPTNHSCMylQOem6nNdMNjlrWynych6Pkx62b3-SUjnX5pZX2DCbf21qq1mba1PmX2z-JEme5fRMU2zuW5Xb6SbvHv9C7n5a3GSnRnKjrS5cznXzwwa6Rxu8hURDLQVGWqODH1JS7CtUQXgo4otMr2-vjPZtPNVmfKp0s10JYYjsU_2UQ2cUJB5T6VK5WSh055jzdq0F5mIej-mPr7TG3zV_QjRIY23dg5G5jYHXktrYqELnYeKNr0ljlhvZhsrCVeFNwTgCQUGjxaAsWgJ9mXnI_JNk8RRsPybAg3TJfyuCWOklhr_p5miYYiU2tFsMrNcTtL2ggFcsjHsM-_5y4VoVsvQDOPhWEI_2BtIKLZVBQ23or-5AIQoUYaiJeeF5H85Ik7bSvhbwiOBkWTkKJUhnNJEhbqhJRqS4VLo6XIU_XoBLOBwmZ3M8AiEfDufzI_uxI3tE-_F4xv3fs1f0AlK826g3UnlCj5a_JXFE2kSzZ_Vr4ohci5vkxMgO90jUdkRHg0L65kzVmkortQkLWzRWWrpRONJqI53BFHmlZNBqtPwUpYvkxfObJFnQcrp4-vxZ9DmOhrG8x0IqOXyzlp8OJ28YGQJ-sGiic-RG_C6xFhR2iFZMhLWNoKDpnERHasaurEX67jnj8fj5-B_2oZcNOgcAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **High-priority operations:**
 - `SecretSet` on production vaults — new credential injection

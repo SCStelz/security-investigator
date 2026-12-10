@@ -461,7 +461,8 @@ category: InitialAccess
 title: "Malicious Teams content detected — {{ThreatTypes}} from {{SenderDisplayName}}"
 impactedAssets:
   - type: mailbox
-    identifier: senderEmailAddress
+    identifier: senderFromAddress
+    column: SenderEmailAddress
 adaptation_notes: "SenderEmailAddress identifies the threat source. Parse RecipientDetails to extract the targeted internal user for impactedAssets if needed."
 -->
 ```kql
@@ -478,6 +479,8 @@ MessageEvents
     IsExternalThread, ThreatTypes, ReportId
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUTW_aQBD9KyOfiGQl0DQcOFRCgSo-0ETgQ6U6qjbeMZ5qP9zdNcEi_u8d26A0ocq1HGffzHtv3phDZITGaBYtMGAeYCUU5WRrDykK7eHWmoAmwI4ErNB7scXljgs-iqPfNbomxX3g9qurdw1p6VAEP4OHknxJZhuDFupZOIxBGAm-EhrIHLv0MNpnhgc9KBEK6_QMFligkejg-2INc7kTJkcJd7UJPLDHrpJ0vZxBOrmZTi_H42sYnfh6yRt0O8rxIjNvxGfmBZ5LdMgKmDWQNT8DaRxdwBcQWzualBevmMFK2lTooRQesqjnyKLMAP-s-wdiNXj9ELPhFXSAF6ic_dVtP2UNPghdxay8M74gXynRfOOMTqWlFqTmUjo2FA_T15hTRWyMQ-RHH0Pi758Nyp5TxgO37LhjGFoSv9wHdEaoN5hBX8wTK-tCIjllVytcoM8dVd2eOOtEMhUVxEaqD8LNj5cg-8vi3M7ShqfmNWJOHO6LgtOC6-nNJTMLhS6kFFR3n-8P82x6Vn8aTz7D4fCXkbaFwlnNxbN1tu2J4f-YKxzy92PyJjErMnVAH82m4zginut2Qt3Z2nFpcjk-ytzgDh2FhjVqlFTrk_5bEXBrXfeQGAok1DzPWQS_awoOU8xLQ0zG4348xlHnLzQsjTq0NV35cKx2W-uXTerJ7qMTOJFfCZVk5OH09uBIC9ccD5F7zq8zatmOn3uP_A8RXI3tY_sHMPcL8HAEAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 3: Detect Email Bombing Preceding Teams Vishing (Storm-1811 Pattern)
 
@@ -560,7 +563,8 @@ category: InitialAccess
 title: "External Teams help desk impersonation by {{SenderDisplayName}}"
 impactedAssets:
   - type: mailbox
-    identifier: senderEmailAddress
+    identifier: senderFromAddress
+    column: SenderEmailAddress
 adaptation_notes: "SenderEmailAddress is the external impersonator. RecipientDetails contains the internal victim but requires parsing for clean impactedAssets."
 recommendedActions: "Verify whether internal users interacted with the external sender. Check for subsequent RMM tool installation or credential harvesting."
 -->
@@ -579,10 +583,12 @@ MessageEvents
     or (SenderDisplayName contains "working" and SenderDisplayName contains "home")
     or SenderDisplayName has_any ("Microsoft Security", "Microsoft  Security",
         "Help Desk Team", "Help Desk IT", "IT Admin", "Tech Support")
-| project Timestamp, SenderDisplayName, SenderEmailAddress, 
+| project Timestamp, ReportId, SenderDisplayName, SenderEmailAddress, 
     RecipientDetails, IsOwnedThread, ThreadType
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCtVV32_TQAz-V6w8dVIYK780Kg2psKLloTCtEUJaJnS7uI3Z5S7cXdplpf87vqRdtxUKr-Sljc_5bH--z15GWpQYDaJJ7SqSZGoHo1uPVgsFZ6gqOEV3A0lZoXVGC09GA2lIUZQuiqMfNdomxVvPEM-fw8RI4g9HekYa0ZKeDbZwRYDLAxz9Fi7TjHCuhJ8aWw448BR1jha-nl7AMJ8LLTGHs1p7hm19x0l6MRpA2n_98hX0Er2OM6lQ2KogV7DjQRzO3x5neozOiRmO5qg9x_oJiwItcvQZupDHN08l9g7gHYiZ6fWLg61P4jZFpIVFkcPJCXhb49ajd4GSKmLoU_SClANpNP_RDrIoFJ5FIHQO-9wCNVnEYYEfY_djkv8HRFdXlbH-n0EXxt4Ecv-OXJgSH8FO2l6dkquUaD7xnfoDAXv9dhjY631PwV6v33Gw94PHJOyv6wkLu86FcN-EbqCXRWOS1jgz9ewma0u-yaIYHtofHnSY4cmirQ6DTrqvHmgz7SxJyiopSXdvKcoCJg9q_wmVNd9Rekj5njsvyirmFofzJI93U9-YRiX3fpjnluXDwG1aT29GzAr5vNCYd_JgybW_aVMhzwhbK-RMpaUq6IwnBX_GiTjAzWho9Q-yEGzsBOULBNfpfzst0HG1sO5ovB0ocSDfUUlKWLBGsV9WvzjqvwLBHVCqFPYGzBQmnifLs_5xvx_DmHJNs8LDe0V3d8Jy1qHfn6U3nA6HdP6QkxcKrU_JqzAkR4_z_dNAu25gudwhdLXawP23ZEwt8sDXskn0mHTNKUSDN0dxRGH0zoU6M7VlU__waF3pBOcYLjSXWWJOdbmh4APnPzM2HCSaPC-NoZR8w_i8JG8xXF9NHIzhLq_4DqE0ZRkoyIcyEMf26AtjT5vAERPE1GwWQO2You5VSM9LY0G-aEm857hj8xA-FChvYBoYq69dW52Hi_EYvDGKIVgnSnVdZR9pMWeHsOIKYedhb-hZICYYfcMbi0IxbXaXy7W1VcEgGrNQrs3tvXOSfyRUOXsuN2fnlrg5zVpsYSnvKDBaMdtu6Bzyxg0raHW1-gUhaxL-xAcAAA) — prefilled every 1 h rule (adapted: time window ago(5d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 6: Help Desk Impersonation → Process Execution Correlation
 
@@ -598,6 +604,7 @@ impactedAssets:
     identifier: deviceName
   - type: user
     identifier: accountUpn
+    column: VictimUPN
 recommendedActions: "Isolate device immediately. Review DeviceProcessEvents timeline for post-RMM lateral movement, credential theft, and payload drops."
 responseActions:
   - "Isolate device via MDE"
@@ -614,9 +621,8 @@ let suspiciousRMM = dynamic([
     "TeamViewer.exe", "ScreenConnect.exe", 
     "ConnectWise.exe", "RustDesk.exe",
     "msra.exe", "ScreenConnect.ClientService.exe"]);
-let timeAgo = ago(7d);
 MessageEvents
-| where Timestamp > timeAgo
+| where Timestamp > ago(7d)
 | where IsExternalThread == true
 | where (SenderDisplayName contains "help" and SenderDisplayName contains "desk")
     or (SenderDisplayName contains "it" and SenderDisplayName contains "support")
@@ -625,18 +631,20 @@ MessageEvents
 | summarize FirstChat = min(Timestamp) by SenderEmailAddress, VictimUPN
 | join kind=inner (
     DeviceProcessEvents
-    | where Timestamp > timeAgo
+    | where Timestamp > ago(7d)
     | where FileName in~ (suspiciousRMM)
         or ProcessCommandLine has_any ("QuickAssist", "AnyDesk", 
             "TeamViewer", "ScreenConnect", "ConnectWise", "RustDesk")
     ) on $left.VictimUPN == $right.InitiatingProcessAccountUpn
 | where Timestamp > FirstChat
 | where Timestamp < FirstChat + 2h // RMM launched within 2 hours of chat
-| project ChatTime = FirstChat, RMMTime = Timestamp, 
+| project Timestamp, ReportId, DeviceId, ChatTime = FirstChat, RMMTime = Timestamp, 
     VictimUPN, SenderEmailAddress,
     DeviceName, FileName, ProcessCommandLine
 | order by ChatTime desc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1WbW_bRgz-K4RQYDamuUnaAZs3DzAcBzUwF6ntdAPioLidaOsa6U67OznRXO-3j9SLpTRe18_LJ4fHe3h8-JDUPtAixWAYvMEkg0t09zBLM7TOaOGV0bDOL85_vIBrayQ6B9NHlHl5MDHWYlI6BWHwZ462WOGjJ6iXL-G9crHS2-b2Yj4fQhkh4ggyFr45crnLlFQmd5DVMbCJsdYEdU0xNsamQ3rdBnWEFn6_XMA42gktMYI3ufYUqvSdz1aL6RBW5wQNvQWmxiOMZYm6NBv_ICz2Qz4_ew29G0dYx4T6a52g77yHHg0jiAoiSMne7VoD_a2Dd7mS92PnlPMDeuk6CMk41gVz1xqELqKuob68QpG-V_iAtnVdSouoJ0ZrlP7zC7X5N-WwvbHIne-Ea3xTZ8W_wU4Shdov0e6UrJHu-j-t9ZyoEVuc7ujUrfUneIjRIhCh6JiVD16l2OvDLyC2pvcq7rc-Mzd99Gi1SFaxRRHBaATe5th69JZlvS6VyxJRvCWhgTTaC6UdPTAmPawDEDqCL_oxj-ugX2Vp7H-gKv81mC7PMmN9F_a5fyzcB6oj9NbBXElrHCmI3GRulS8qktuu4cpWthXKGJadAJ9I0Z7QqSsk0Xlz_ZZ05Y3zlmjuUTzlSatSZVyiS6Q3Jo6BQrp9e3ZXIrg8TYVVfyFcKev8hDtoBKnSvRUVyHmRZn34o6izmKaEMY4iS9UN27AM9NEoDfdKRyNFyiA2KwIukYVRd3mjBj74GkV0_a5UgiV7Sv8NvSfdVHvWfNexJoYS09GvSj8hvNNlTzqs7Y3mr9tUJ5RfmTpt9LSFjgroA820Fwlu_KBTphG8sGob-8FMK68ED5r63TRVDE2em0y3ej-Wgsg5lunU8c-dKn4LFzHQ7OJxk4hcy5iG2oPyND_hAmKTWwdmU85MhqIh-ZEyacFCWCBLbRaFdRX5F0OzC4nkGCrkGLWxc73K_5h0eEpDXZFwdcNjncMThaR9YPMEiV9pVVZuiGEwLXvAwTveFPA9i5W1yFsC6zlSNpGD-LgolKYDIRnBlZx8cV04LqGPEbywW_TfOALhB_OqOTt_Tf95Ys6VLps8SWD3bEtRRGIlqdYac670gLIRCVqi0ye8KU_ttv2-4eNwaKtIEPt9SxodiQ0l1Emw3IRlYvv9sQKHQxPy_8PgxiJ9ImhZzPRc6dyjC4bnP5yFQfnAnUjesNCD4avBWZ37EnfIg5YSTzFSedqQMhEet8YWJSP1w-ksVd4iz16tKBJB3d6RDFGSLFnP0bgigW7NnKHnYZObShmfDEkxoF7a0SQ5NQ6B517CY4q-RiCj8f1d1bJMcAKp2SEFoiaj6RPRD0VG4mlDFl5HmSgSQ0sysiZzzAi7eJppG8WjpXzZ7b62roqMlTYXMq7aqTLPoiuFSUSe-6BpdXI7_jwQnY6GJtJXGG_iQ_gZIH_xnEQj1ZXKrhX4HOnu8A_uIgAJKgoAAA) — prefilled every 3 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 7: Device Code Phishing Attempts (Storm-2372 Pattern)
 
@@ -948,6 +956,7 @@ title: "TeamsPhisher pattern: external chat → {{FileName}} execution by {{Targ
 impactedAssets:
   - type: user
     identifier: targetAccountUpn
+    column: TargetUPN
   - type: device
     identifier: deviceName
 recommendedActions: "Isolate device. Review process chain for malware payload (DarkGate, JSSloader). Block attacker tenant."
@@ -966,8 +975,8 @@ let suspiciousUpns = DeviceProcessEvents
 | where FileName !in~ ("ms-teams.exe", "Teams.exe", "msteams.exe",
     "chrome.exe", "msedge.exe", "firefox.exe")
 | where isnotempty(InitiatingProcessAccountUpn)
-| project InitiatingProcessAccountUpn, DeviceName, FileName, 
-    ProcessCommandLine, Timestamp;
+| project InitiatingProcessAccountUpn, DeviceName, DeviceId, FileName, 
+    ProcessCommandLine, ExecTime = Timestamp, ExecReportId = ReportId;
 CloudAppEvents
 | where Timestamp > ago(7d)
 | where Application == "Microsoft Teams"
@@ -977,12 +986,14 @@ CloudAppEvents
 | extend TargetUPN = tolower(tostring(parse_json(RawEventData).Members[1].UPN))
 | join kind=inner suspiciousUpns 
     on $left.TargetUPN == $right.InitiatingProcessAccountUpn
-| where suspiciousUpns.Timestamp > Timestamp
-| project ChatTime = Timestamp, ExecTime = suspiciousUpns.Timestamp,
+| where ExecTime > Timestamp
+| project Timestamp = ExecTime, ReportId = ExecReportId, DeviceId, ChatTime = Timestamp,
     TargetUPN, DeviceName, FileName, ProcessCommandLine,
     IPAddress, CountryCode
 | order by ChatTime desc
 ```
+
+**Detection Wizard:** [Open Query 15 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1WbW_iRhD-K1PrPhjJdSC9RjoqTkohaajKHUocqVIcnfZ2B9jE3nV31xBE6W-_Wb-AL4mu6n0qQmBmZ595e2aGXaBYjsEwSJDldr6SdoXmZMLM42_MIaTlaX_wFi6eHBrFMhivmIOxQToTsJFuBXOjOVpLKshLJ7UKouCvEs02wSdHuCcn0IUeHrG4xyIDg3enkLNMcqlLC0WDhy2e15MqVQQ0z5hbaJMPYYILVAIN_Dm5hnOxZoqTQ1elclItK93ZNLm-GEIy-PnsLO73f4Kw8oCOYS0Z3KBZS469iDRO-28hvLWEdgiil6oMHdjSFrVft4WyMCK7_lYT88UalbOp-hs2FBkCYaP1tz85mWPYg_fAljocrHpHnamSTjLvZQNyKTP8QCWg2_9AmAa5_dH5fMWUgDSIIK0rc_yZ2855B_kA9MN3IUWpAnqlAV8ZnWNXC8Wy83shDS700wv70irtMC_cNnwR5DnnmmpDSawuUI0fkDv4hl7UpNpH1D5PRXSIkjyp_G0ujnWeMyX-kIpOfBUTqgDVy39Zx_Kill5joY2bCjppH39J1TjTpTgviu-pJ10j5rKKqKMRpWcmudFWL1xN-zTo6HKvlmwLrFV9MzW91FVz2jpDtsOCGYufHqxW4TXbVN5NmGO9eM6MI1oWTLmpWuj4itlLbVAuVYKKhJ7LtlcbcabE_4buc1mqJijvbYP0UeFHRR81GnU3dSAkzCzR3c4_UEqdzvQGTfjvJmaYfyYX7wb3MV3tVfl80FLBo1RiJJWiXnzWe3W5KctvMly4uGN3BG-MXK5c_A06HeM_kOP9kRxdTh6EFFCrG0GHOF0edZnpq_mCdbXXB2e_ZvWRy6-wuL45nZ8LYeiI8H0oZjvWAmnEmjLDCVpuZFEN3WEwQUf-W3Ar_GrigsBMrmkgQ8GcH73DqnbVCK706kHMPRE9ixc682UU8HnbqcErc5nejN4ZGr8MRBVYTK5VkkS67PlaecWB7g7Y7dqE7PcdM-TGbnfIIB2RbLc75nG_b23-T_OxMEgLUfHtVM2kKh3aYHjWjwKpyOqaZVe6NCQaxP0mjhsk96TbUhA5ClnmbYBjGhVLbfxBd93m0hlMkK-UJEMEdXdPBEFObPJLUtRzh-TB1OrMr_XGOaL1WuLmEEu1aSlg4_fxhlG3FGybaSYgbP8RRPD7zY0XoenF8Gum-SNQGhl_pMy6avr4mKnTKQDa0tL3ZGX8btdI_UghX_yQOmhOxaXETJDaLqAqe-K0FQ_2lCp7bi3S3wk_zfbRM6QZ47TX8VWwtj8rQjSPLwDv918AK1T4-AcJAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 16: Teams URL Click-Through to Malicious Sites
 

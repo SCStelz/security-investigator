@@ -932,6 +932,8 @@ MCPGraphAnomalies_KQL_CL
     Description
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTQW7bMBD8CsGTAwhFfOnBQAIYdhMLtYPUVk5VYBDSxNpCIhWSciqo-ntXjlgHOSWobpyd3RnuUJ3UqoKcyW1TQkxn4g4vYgftyNMR4taquhDfdF4b0l4cSYnN4l5G8rmBbRP89tzKyIk316ZSJcHtv_9Y7xfrVP8RLwUsBOkDnCej954qTC7EtVAHM5kWF2fOa3ebtDXE1ZVIJTv5ZyQ4SOW5YYcjLPmWp4tJKld0KFIZceMGOTVVKk_Da2t-IfOpFvwlrH4LDas88ugVe3CwcTgEnQUTDsa2IxykxuMWGbRfkXcjsCS-nc58aA_4TlV1iffoFq422mFhcgRsrZyfZ3zVs8oSLrNUD2vjhVvO5y3y6cRUCesT8uWQ9kd6ZqLr3u-j78Ok__LyZMEPSGdtrDekGw8nZ18vI8ks2KMqV6axDE2_XI5qIQCWqk7pBhvBGBdizaqqnGcZnON6Rd4iQVZoYjEe9_Mxkpwbj1niiQY2p8BwN6LD0-M5w4OQgRnnN4QyZ1onH-7vxnKcy57durlz4D_A2wb9Y_8XEuYxC0wDAAA) — prefilled every 1 h rule (adapted: no time filter in source; added ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 **Entity mapping:**
 
 | Section | Entity Type | Identifier | Column |
@@ -989,6 +991,8 @@ MCPGraphAnomalies_KQL_CL
     LastActivity,
     Description
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCo1Sy27bMBD8FYInBxCKJIccDKSAK-Vh1C5SR-mlCgxW2kibUqS6pFwLqv69K1mC8wCK8sbZ4cwuZ1tpVAlyLje1BnE-F-vwTnyzui5B3Ff4E2Qgf9VATQx7zzQu35CqioWxpdIIbvv562obrhLzR_wugECgycF5tGbrsYTZifgoVG5nZ8XJkXN43cRNBeLyUiTy4DgYJvLIu4cdEPqGRcUskbeYF4kMmL-GDOsykYNmRfYZUp8YwSdm0xswQMpDFhywBwe0nC6T5njdQArGR6oJbW38CC52eaRQv8KG5jaKJxuBtdq_I31SDjQaYD03QhHyb5jUX5mssmj8hMe2egtdEVl6KbdSzi9Sj7tjvxG4lLDqP5ijIU7tJfLPHJUG8jF63ec9pPiONRdtexy06_bixzjR9P6_3Z4IeHFM2izNGk3twcn5xWkgeV6gndK3tiaGzj6cjspTMCxbDvFOliFHmVvqC6HVmqM-DF-iJ4ghLQyyE2t9fwwkh8kaETyhwZ7Xw-2I9vvGIv06yIm5zK4RdMa0Vj7cfRnLy0x23KpbOAe89p5q6B67v14ZGs8tAwAA) — prefilled every 1 h rule (adapted: no time filter in source; added ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 **Entity mapping:**
 
@@ -1050,6 +1054,8 @@ MCPCrossMCPCorrelation_KQL_CL
     Description
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVTwW7bMAz9FUGnFsiGFgN2CNABgbu2wZKhrd3TUhSqzcYcZMmjpGye538flVhLsp2G5uLo8enxmY_upVENyKm8DxrEu6nIyDr3Zpndijy4Fku0wYlZ6XGDvhNZrdDIifwWgLoCfni-ydztpfi0RKCVR2uePt0tnrLFyvwS32sgEGjW4LYVjw2cnIoPQq3tyXl9uufMjG2U7oquBXFxIVYyCScDK7kn57ABiqa2zBtc17tqS_YrlH5lBP8K7nUNBkh5qCY77MEBzdMhqYxH7pUDMeSYVf0NLtD5Ebsm1daZ0jqzwRyBORiHbBcOwY-mai0a70Zw9jMQ5OAcD-RQYYvfg7OBSnB_PBqPBvRdnPohOxUK9azhSPof6iW4krCNAXB-xGkfIv-bv9JAvkCv4-rsryTeVPT98SSHQbjdSTx3XN1lMAxJ6zVmXgh4H03Zzc0STfDg5PT92UTyuLml0jc8TIbO356NzVLm3KmBCkOTXGS8JWtLsbDgv6T00m6g4Skzo0FPUEBZG-R2LPjlcSJjAL67hBc0GM1HuB_RuMasFF9VJua8ukLQFdN6-XD7eSzPKzmwXzdzDviT8hRgeBx-A8Ev6JqcAwAA) — prefilled every 1 h rule (adapted: no time filter in source; added ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 **Entity mapping:**
 
 | Section | Entity Type | Identifier | Column |
@@ -1108,6 +1114,8 @@ MCPAzureAnomalies_KQL_CL
     Description
 ```
 
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCpVS0UorMRD9lZAnhXJREB8KXlha1MVaqq5PVkpIx3YkO1uTid513X93Yre2Ihd0nzJnTs6ZnNlGkylB9_V1dKCO-moMLyp7jR7U5WCibsA_g1e3Abzu6acIvi7gHwtfuh-0jKrSOIQwu7gazQajKb2plyXIfaQFBMaKZowl7O2rv8osqr3D5f6Ws75dF_UK1MmJmmqx_5AV-WQ61Ym78tUjWJ6Skq8QsTMg8IZh3ltjiZrvFhOPZHFl3Fhe1-E3IE9Brj_LEGS4QRWJO2iIMi9ZziehQ7anawhV9BZ26ug4DR52fLMFfKqNTODMMj5vPYcQrMdVCkXi9BL5LvKzJRgHngtkl7b2X2JfNc23INp2c__3tg8eZP1k65wukSJD0P3jg55GYuEZdy7pCHT456Cz2MQt-iXMMZYb74EsblH51MgJGY3LrOQapF8ieyjALgnFTOTu7ntaEhWZITxgYleU4KZDU_6i0824xvL5KYKbC63Rt5Nx1_4ShG5l8JCFAPIrs4_Q3rfvwHPe9AoDAAA) — prefilled every 1 h rule (adapted: no time filter in source; added ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+
 **Entity mapping:**
 
 | Section | Entity Type | Identifier | Column |
@@ -1163,6 +1171,8 @@ MCPSentinelAnomalies_KQL_CL
     LastActivity,
     Description
 ```
+
+**Detection Wizard:** [Open in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1SwW7bMAz9FUGnFDCG9rAdAnSA4XRrsGRoHfdUF4HgMA4HWUopOq3h-d9HJ3ZTdJdhuvHxkY96ZKudqUBPdVpbUJ-namGoBDUzbFQKTAgHY9UBjVomdzrSzzVQk8ErS4kgK3CMDmzsfGUsQlj_uF-sk0XufquXHRAodCUERu_WjBVMLtRXZUo_udpdnDmn6iZr9qCur1Wuj0OkEGrLK-Bcn6krOAAhN9JXTXJ9i-Uu15GULGGDdZXrY9s9-V9QcO6UvEx0v4MDMgyb6ITF8eymMmiHcOw6hMePkUBndiKfczwf61MoJLzvzUh87XiAM8_Gpv4liHU1uTe5lan2Fnq6WDRgCxM4LhgPZ90ZhIJw37slVpNs5D3yzzsyFogzZNvv9cSVxAf-VLXtX-N2nSIJxx7_pb4lkCNxRTN3S3Q1Q9DTL5eRRsfiqbG3viaBrj5dDiqj-SJRHZc4yieysNJTn7h53aJl2eDJmgqZIINi51C0pNvjU6T7U-RmBlt02PN6uB3Q_rSkzUMA0iNzvvmGYDdCa_XD3U9Jj1ehOxk3xCGAnDlTDd1T9wdeVJnRKQMAAA) — prefilled every 1 h rule (adapted: no time filter in source; added ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 **Entity mapping:**
 

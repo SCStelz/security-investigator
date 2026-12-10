@@ -344,14 +344,14 @@ EntraIdSignInEvents
 Same logic adapted for Sentinel Data Lake using `SigninLogs`.
 
 <!-- cd-metadata
-cd_ready: true
+cd_ready: false
 schedule: "1H"
 category: "CredentialAccess"
 title: "AiTM Token Replay: {{UserPrincipalName}} session from {{OriginalCountry}} replayed from {{ReplayCountry}}"
 impactedAssets:
   - type: "user"
     identifier: "accountUpn"
-adaptation_notes: "Sentinel Data Lake variant of Q1. Uses `parse_json(LocationDetails)` for country extraction."
+adaptation_notes: "Hunting only. Sentinel Data Lake variant of Q1 (the rule version is Q1, which has a Detection Wizard link). Uses `parse_json(LocationDetails)` for country extraction and projects a renamed time column, which a custom detection cannot use."
 -->
 ```kql
 // AiTM Detection: OfficeHome proxy with cross-country sessions
@@ -551,6 +551,8 @@ CloudAppEvents
 | where ActionType == "New-InboxRule"
 | where tostring(parse_json(tostring(RawEventData)).SessionId) in (suspiciousSessionIds)
 ```
+
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCsVUYWvbMBD9K4c_2ZCm7RgbZHTgJRkNrN1oMxjMpajSJVFrnzxJTupl-e872XET2qxfp4-607t37-5pHZEoMBpEE7ozj3BV5ehgaFF4VDCqrKY5pGQKkZvKwdQ8IME1OqcNOYhTtRQkOfO8Is-pSdSLflVo6yk-egY9PoZvxvmjVE8v4NN4OIC2jG3KqBZePMH7Bt618BmF17nwM2OLAYxwhqTQwo_RFTyvm1GOHlzlSi01I20ZTpSDMyi4F6tFrn9jnFGao_UTmpmM_sBqgRZhqgt0XhQlfAQxN_F7lewHfY5wdgZZ9EyHLApZ90YTCxFQx0utkGlBRsDnFfhnGWNuwtfTutwWGnIR9cXMDW0bCaXaB6U19yg9tG2oHkuhtOcUkX_WmCuXgKEuGvh1D1wnCSvieSZB-rgU1uHtvTMUv8DpP4mYJB9agRfCXR_WWDsyHovS1zGDS5ELGx8aRwPVtJeW5XiJ5N1OambEQnHirWfJ4mSr1-libxz_oLBLSGVA2Gl5iaujZunCarcjaxMPifB0dyVWDbuR8CLZlwLCtA92xqsf1nqETlpdBhJsgBF6Ft_xq27tQQZzcRT8QniQxlrkJWc7rLRfvPCaCJN0kFVvTk7fwgPWwUYwM3luVkcMoklpKbyxfa7fJDcLy6V3xttZewDr9X5r_Us2_2bTcmI7ve7IrsL_bHFmkT8YkvWELjRVDBoN3p30Ik1s8qXIz01l-eq0f7Ile41Ldr-vmWmBSldF18WQGc2NDYEh18JmbzhYaG9xinJBmisx1s-bXoSNQ_kP0tS4JFyvt7dh1xjku0MbdZkT1booGqyjVKgQmyhOSqU0_GV9vQue5JsNM3epc8i_pbcVbm42fwGMUOELkgUAAA) — prefilled every 1 h rule (adapted: time window ago(21d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 6: Suspicious Inbox Rules for Forwarding/Redirect (Sentinel Data Lake)
 

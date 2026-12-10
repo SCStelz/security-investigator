@@ -168,8 +168,9 @@ schedule: "24H"
 category: "CredentialAccess"
 title: "RDP Brute Force: {{FailedAttempts}} failed logons on {{Computer}} from {{SourceIP}}"
 impactedAssets:
-  - type: "host"
-    identifier: "hostName"
+  - type: "device"
+    identifier: "deviceName"
+    column: "Computer"
 adaptation_notes: "Remove `| take 30` and `| order by` for production CD deployment. Threshold (>=5 attempts) is tunable. IpAddress extraction fallback (EventData parsing) can be removed if IpAddress column is reliably populated in your workspace. Use `SecurityEvent` table — requires Sentinel Data Lake or AH with connected workspace."
 -->
 ```kql
@@ -188,15 +189,18 @@ SecurityEvent
     Accounts = make_set(TargetAccount, 10),
     LogonTypes = make_set(LogonType),
     FirstFailed = min(TimeGenerated),
-    LastFailed = max(TimeGenerated)
+    LastFailed = max(TimeGenerated),
+    TimeGenerated = max(TimeGenerated)
     by Computer, SourceIP
 | where FailedAttempts >= 5
 | extend Duration = LastFailed - FirstFailed
-| project Computer, SourceIP, FailedAttempts, UniqueAccounts, Accounts,
+| project TimeGenerated, Computer, SourceIP, FailedAttempts, UniqueAccounts, Accounts,
     LogonTypes, FirstFailed, LastFailed, Duration
 | order by FailedAttempts desc
 | take 30
 ```
+
+**Detection Wizard:** [Open Query 1B in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1V0Y7TOhD9lcFPicjutlUBqVLRLVv2UgkQsL26D2RB3mTamk2cXNvpbij9d8ZOnSZ7i8QH0D5UHZ_MnDmeOdkxyXNkE3bFRYYpfJp_uJhVZgNbweEak0oJU7_eojQQvOU1KhhBXI0GwzFYGMVFwo0oZMgi9l-Fql7ig6F8Fxfw0f6F4asJ_EZySpjyWoexpCctqKBDyrxF0EWlEoRVoeBfIdPiXkNWrAsJK0pbKdSeUcJL4_7fb7iBOW5Fgm8t0tXQkAutUceyVzqWPwiPCkHINWrby1cjcgxCeAl8XQSj8SY8gtwzizlMpzB-Pnrm6L5-MIonBhYfPJNS4Yq0WpSzNCVCGpIiq3IZEeUsg1ue3IEpmlxzbjiUXGkqb8uQfChTuHZNU8YpiNUqOGZ6MoWYncUMOKGEloXBvDT1ERFGx7pRLIE-2BAM_opZkxfeo7kv1B0ccJM41k-Dz1_o5-ZpGLMIhhEx1EYRq6DlGYYdJTq1PdnQkWqp96j2o8PRi_MBfYcxsxl1ledcie_Y8G3mZWZcek0SJEUlTRAe2vlHChq1WeKi9jhtzpdcrdEc4h7cgeX8Dr9qfASkXgce7KZlWZfYg7dRD7sSSpvDUBNOyGBJE_M3SlTcYNpm410UfziN6gVPAhvcbQ2XRV5WBlXUqnm8jkeavZzCs844zSvl1pTyd1iddTux6FIV35AmuVc_OlE3elQvenQpUav7_5SNukWjDp2oZUleoqoM56gTJUoXmbA5Gktt1XrJwQW4b7myK9RahF_yZsss1i8n2RbwXzkM77naWeY871ZR9_aYQFTRl9Cotqj0OSw3QoNzv6MHeaOwLgFBz7BCujKRbE45FK-dSzkq9uqU5Jnrlbok19DnJA3PUJmlMJn1bXv2ytG7svQmsNv1b2a_95I5Dto2sNv5G7Wnqsgp4m92v_cl_sh_Uv6VQqolk3oh3wlJzDSbDMfjQcSEpCe2PHtD_VBwND4fHKS8RmJKapCOOaaiyr3Gl7Rg60LZg0uFqW2dZ7Q65MkEyYVRuMRk43aLUn6-iZjFmHqOKyGFFcmGd4eoXTBK9Y4nGyGRefAivRKYpYTcsTfk6u-bd74fArYn7npGL0d6cxtV4f5m_xM7hs3sGQgAAA) — prefilled every 24 h rule (adapted: time window ago(14d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected Results:**
 - **Computer**: Target device (often UPPERCASE in SecurityEvent)

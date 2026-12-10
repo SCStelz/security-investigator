@@ -321,7 +321,8 @@ category: "InitialAccess"
 title: "Copilot jailbreak / prompt injection detected for {{ActorName}}"
 impactedAssets:
   - type: user
-    identifier: ActorName
+    identifier: accountUpn
+    column: ActorName
 recommendedActions: "Review the flagged Copilot message and the user's surrounding AI activity (see copilot_activity_investigation.md Q12). Confirm whether the prompt was an intentional jailbreak attempt, and check the agent/surface involved for data exposure."
 adaptation_notes: "Row-level security signal. Filter to JailbreakDetected == true; already one row per flagged message."
 -->
@@ -346,6 +347,8 @@ CopilotActivity
 | order by TimeGenerated desc
 ```
 
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VTW_bMAz9K4QvS4DETYZ9FuiAoNlWD03RtRl2aItAtWhbrSx5kuw0yPLfR_krwVZgp92WUyxS5ON7z_Q2UCzH4Dj4woS8N8ge4Qgujc4LB5F6wNgJrWCOrvkXjIIfJZrNEp8cXTrVhZDazShWCbe5VT9hnaFBECpF6y-snMhxMIQPwFI9mGbDfc4Vxtrw5aZAODmB265YpBwaVne7DXw2tULFYYHWMqoKJ1AwY3H1YLUaOG2doW6D8_PFxwqVmzPHwi53WLfLqzE-Feygxh6E0_day0EXCHsampGRDz04Z0r0dwqjPSW3Cui3pMk-oyKwlDZqzogJbS6I0cPnbxZN1GekBPIwoyjOaIb26bs2j1KzLvnaxFEx49y0zy3MiBMJ_eQ99ogP27w_pqjz_zYpiWtKiXO0sRFFLfdxcF2ahMVEu9jrYjvyMoRCMpdok0MiWZpSJwYPB1YqaiuNRW8l5hx6c_VAbu7CZ-A2nA9DWGaCetu6VybSjGw1rpgsESzGpSHXgRWpYpIAwm9-DOFKr8cSK5Tg5belcOxeIhBgwmnjDDkNzCEurdM58M7mIcw4KzyQhPDXvRciNtrqxME5MqPAsrygSmvhsjo-O3vWlmEYDoeQiKeQ2GUSjVsKJ3H_7jzDFuzZ4h0hHvF229trt-vK_VfrX6mVGKRdp-JNpBZClQ5tcPxmMgpqammoM10aOpqGk1aKa4LuRyQd_OydQqe0H1Jt_HGkhBNMzmKSyFI8F87gEuNMCWpFxW6C5XTy9l04mbyiMP1__T64o9eSVmWe0xZEPms0pWJXWAlc1-N0anaeyhu1ahp9vKQN9MISo8boUnEaFWYRsJZ4GFhEiJu7q-50JVTld3jKao5zDl-nL0niU60SQQ4iU1Fp09iq8e2aWWpZe0_5SyTz3l2tlUY1KNIyfqyvMr8Pj2zjW7paaVm1fue0ymn7F5qi6BXxVd1mjonwPNYs3GzbU_8dIVL8ru0zI_5JoOSUtg2-XV5QuH-Bgh0JaWfWIn3HvHl3d7tfbLHlKAwHAAA) — prefilled every 1 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+
 ---
 
 ### Query 9: Anomalous Copilot Volume per User-Hour
@@ -362,7 +365,8 @@ category: "Exfiltration"
 title: "Anomalous Copilot interaction burst from {{ActorName}}"
 impactedAssets:
   - type: user
-    identifier: ActorName
+    identifier: accountUpn
+    column: ActorName
 recommendedActions: "Review the user's Copilot timeline (copilot_activity_investigation.md Q12) and accessed resources (Q4) for that hour. Determine whether the burst is scripted/automated and whether sensitive data was accessed."
 adaptation_notes: "Hourly summarize with threshold. Exclude synthetic service identities. Scheduled (not NRT) due to aggregation."
 -->
@@ -373,10 +377,12 @@ CopilotActivity
 | where RecordType == "CopilotInteraction"
 | where ActorUserType !~ "System"
 | where ActorName !startswith "SecurityCopilotAgentUser-"
-| summarize EventCount = count(), Surfaces = make_set(AppHost, 5) by ActorName, ActorUserId, Hour = bin(TimeGenerated, 1h)
+| summarize EventCount = count(), Surfaces = make_set(AppHost, 5), TimeGenerated = max(TimeGenerated) by ActorName, ActorUserId, Hour = bin(TimeGenerated, 1h)
 | where EventCount > 50
 | order by EventCount desc
 ```
+
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1VTU8bQQz9K2YvTaQlTSj0gARSxEfJoahA6IWgaLLrZK3uzKQzng3bNP3t9Wy-QO2xx54QXtvv-T2Ps0yM0picJn1jtSpt8HBh51Rahq-2DBphjg4ePbrDGxtckibfA7p6iC8sRZvUfsZUEdcj8xMWBToEMjP0TNaMmTS22nAOamZbvaK9z7nHzLp8WM8Rzs5gtG02MIxOZbF4lOyzBcO6yKMpOPglBQ-1Z9R_JN3KQHDgWTn2C-IiZmIWnBDc8p2h4WamdbEPWitHPxCuKvlyYYNhOIMs_m21U3gIbqoy9BLT6huOPXKrP5_fWM8pnEjCUIb8hEZ4M-ZN1kvrTawNk3rPLt1PM8hTiMJK0YTM26IU3uj1its5nHTFChdKvESfOZpHucSQS2TM2IMCLxaUCEXQyoCKcDBbN5YPILFggg-qLGsoaFbAJDjPYKc7-2nvg5d_wBrpFpmOwlG3dwxz6z1NBGKNL3OrSfAyW65YHRbKVXEDBKsitW2agtBQIqyeO6vJx6KskRnwZUolb-hx4WwQUv1BB64ljM6DDQy-NlwgUwZbR3d0RcuKMtm8XFQiJnFrUVBWgJUKtxAsyAXSiLDQ8ih7TTyV8X27I0qqEh0Picu_P4VXWmyEmgp_WC53lq5W2y7_DfkXhkwdyqExWT0wn8kERp-cfuymSSNCpcr4ZiTU63Q3sj9ghRFfNNeYU9BbPy4EYGZd_HC1G0m8SRNN7HCIWWFIsKTbUzLsnXzoJs_ytOQ4aY0mx7y_llzq77EiXIgYCCKse7dfkHjlShJDWtk6Mlabmzgm0-g-a1A7Ooe73lFb_G6URh8ld-hlnHhgWnfHbZiKJ1wobtztQFwhp2NzuQNRu4bAej3I79x-rwLL3ja-S_NtrkfjRf0KmzWAhfI73Khz4019iVMytBnzabmJxksrU8cztcsc5NeEZS5py-Txy218LdsnkKzEHt-XzvLTwC7g6nn1G8qMAqRfBgAA) — prefilled every 1 h rule (adapted: time window ago(1d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 > **Off-hours variant (Hunt Playbook step 3):** to surface after-hours bursts specifically, swap the per-hour summarize for an off-hours per-day window. Tune the hour boundary and `> 30` threshold to the tenant. (`ActorUserType` is `Regular` for all rows in many tenants, so do **not** rely on it for a guest filter.)
 >
@@ -409,7 +415,8 @@ category: "Persistence"
 title: "Copilot plugin {{RecordType}} by {{ActorName}}"
 impactedAssets:
   - type: user
-    identifier: ActorName
+    identifier: accountUpn
+    column: ActorName
 recommendedActions: "Confirm the actor is an authorized Copilot Studio maker/admin and the plugin/agent change was expected. Review the agent's configuration in the ai-agent-posture skill."
 adaptation_notes: "Row-level admin/governance events. Already one row per lifecycle action."
 -->
@@ -421,6 +428,8 @@ CopilotActivity
 | project TimeGenerated, ActorName, ActorUserType, RecordType, AgentName, AgentId, SrcIpAddr, AppHost
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 10 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1U204bMRD9lZFfGqQlhIJUxEOlCNoSCRAq4YmgytiTXRevvR3bgTTNv3e8F9IH2i_o2-6c8cycM5eNcLJGcSpubCqNg0uzRLVWFuFKOllijS7CVEWzMnEtCvEjIa3n-BL5yZlvjPVxQBfuFzxXSAjGlRii8e5bNDWO9uAjyNKPjqq9nc9XVJ70fN1kdxgtxBmhjNjH7KpZiAIW4q7RbwOfnHy0bwHnJvwNQYtvxhq4lMx3x3wh2oob8t9RRZgzmy_okLgeXWRZPF2zfP3nXUDKhIo_yDGUQ_Ze-XPGL29JzZqp1sS2prnwIbK0lCyeY1BkmqwdCzwnqZ4CqKwMWwpIrRQFYMu8AN0RLUA6DTpzYzfwS-jpQNNSDAcyZw6wSO8nh8cgofQrJCedwvZplHWDxG2DYEon7RimDmSMnB4JRp6AfJkQasn_e1367C2hMmW13xAPgMUS-3zAD7rSOqeAKhFPyACHyj8HJgN5EjiXlg0LCkvyNcSKR88o8sEvI1yiJPbn8iyOWSNpkeLcRIu7-RuibjY72bdbeFyz5bVF2-3w-r_E_5Z4SchL7tR65q6MSxGDOD08mRTCuIi0kvbCJ2Lb0XjSK3qLzDSfh1NRozapHqQ-YyVLTxm4QQomRI6LjNYmEs5RVc5wLg52L-aHkw8n48nkWDzwKnAja15AjTpfF-9C2263NNSVL3NfwQSWFmSKlSfzk-kNPbmNSRvfaXkgdc2CtD2oBvm6boGqJJ8qeJYB8KXhFUc95uVdGXzu0mSvdzweOXWZqJ2RfK9a0Oy3-H7D-5v4pIUnY22WkI0sxzkujTN99feb3pqnk8nkW_HqOdOfDVrNbhtxd3PN8Ovcii0LH6YhIF_cSAm3D9vfleo5e7QFAAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 

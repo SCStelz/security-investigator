@@ -170,7 +170,7 @@ def parse_meta(block: str) -> dict:
         item = re.match(r"^\s*-\s*(.*)$", line)
         if item and key is not None:
             body = item.group(1)
-            if ":" in body and key == "impactedAssets":
+            if ":" in body and key in ("impactedAssets", "impacted_entities"):
                 k, _, v = body.partition(":")
                 cur = {k.strip(): strip_quotes(v)}
                 meta.setdefault(key, []).append(cur)
@@ -285,6 +285,7 @@ XDR_TABLE_RE = re.compile(
 def required_missing(kql: str, cols: list[str]) -> list[str]:
     """Columns a custom detection needs but the executed query does not output (by table family)."""
     have = set(cols)
+    kql = strip_comments(kql)
     if MDE_TABLE_RE.search(kql):
         need = [c for c in ("ReportId", "DeviceId") if c not in have]
         time_col = "Timestamp"
@@ -307,7 +308,7 @@ ALT_ENTITY_COLUMNS = {  # query output column (older files use many names) -> wi
                ("HostName", "deviceName"), ("Hostname", "deviceName"), ("Dvc", "deviceName"),
                ("DestinationDeviceName", "destinationDeviceName"),
                ("RemoteDeviceName", "remoteDeviceName"), ("TargetDeviceName", "targetDeviceName"), ("DeviceId", "deviceId")],
-    "user": [("UserPrincipalName", "accountUpn"), ("RequesterUpn", "accountUpn"), ("UPN", "accountUpn"),
+    "user": [("UserPrincipalName", "accountUpn"), ("UserUpn", "accountUpn"), ("AADEmail", "accountUpn"), ("RequesterUpn", "accountUpn"), ("UPN", "accountUpn"),
              ("SenderUPN", "accountUpn"), ("Actor", "accountUpn"), ("OwnerAddedBy", "accountUpn"),
              ("CredentialChangeBy", "accountUpn"), ("InitiatedByUpn", "accountUpn"),
              ("TargetUpn", "accountUpn"), ("AccountUpn", "accountUpn"), ("AccountObjectId", "accountObjectId"),
@@ -351,6 +352,19 @@ def resolve_assets(meta: dict, kql: str, notes: list[str]) -> list[dict]:
             ca = clean_asset(a, notes)
             if ca:
                 assets.append(ca)
+    if not assets and meta.get("impacted_entities"):  # legacy form: [{entity_type: User, column: UserUpn}]
+        kinds = {"user": "accountUpn", "account": "accountUpn", "device": "deviceName", "host": "deviceName", "mailbox": "recipientEmailAddress"}
+        for e in meta["impacted_entities"]:
+            if not isinstance(e, dict):
+                continue
+            kind = str(e.get("entity_type", "")).strip().lower()
+            if kind not in kinds:
+                notes.append(f"entity type {e.get('entity_type')} has no wizard equivalent; ignored")
+                continue
+            typ = "user" if kind in ("user", "account") else ("device" if kind in ("device", "host") else "mailbox")
+            ca = clean_asset({"type": typ, "identifier": kinds[kind], "column": e.get("column")}, notes)
+            if ca:
+                assets.append(ca)
     if not assets and meta.get("impacted_entity"):
         a = asset_from_column(str(meta["impacted_entity"]))
         if a:
@@ -360,6 +374,8 @@ def resolve_assets(meta: dict, kql: str, notes: list[str]) -> list[dict]:
         for a in infer_assets(kql):
             if a["type"] in wanted:
                 assets.append(a)
+        if "mailbox" in wanted and not any(a["type"] == "mailbox" for a in assets) and re.search(r"\bRecipientEmailAddress\b", strip_comments(kql)):
+            assets.append(asset_from_column("RecipientEmailAddress"))
     if not assets:
         assets = infer_assets(kql)
         if assets:
@@ -379,10 +395,14 @@ def span_hours(span: str) -> float:
     return n * {"s": 1 / 3600, "m": 1 / 60, "h": 1, "d": 24}[unit]
 
 
+def is_table(name: str) -> bool:
+    return name in known_tables() or bool(re.fullmatch(r"[A-Z][A-Za-z0-9_]*_CL", name))  # custom log tables
+
+
 def referenced_tables(kql: str) -> set[str]:
     code = strip_comments(kql)
     code = re.sub(r'@?"(?:[^"\\\n]|\\.)*"|@?\'(?:[^\'\\\n]|\\.)*\'', '""', code)
-    return {t for t in re.findall(r"\b[A-Z][A-Za-z0-9_]{3,}\b", code) if t in known_tables()}
+    return {t for t in re.findall(r"\b[A-Z][A-Za-z0-9_]{3,}\b", code) if is_table(t)}
 
 
 def nrt_blockers(kql: str) -> list[str]:
@@ -421,12 +441,36 @@ def drop_trailing_ops(kql: str) -> tuple[str, bool]:
     return "\n".join(lines).rstrip(), changed
 
 
+LET_STMT_RE = re.compile(r"(?ms)^let\s+(\w+)\s*=.*?;[ \t]*(?://[^\n]*)?$")
+
+
+def protect_baseline_lets(text: str) -> tuple[str, dict[str, str], list[str]]:
+    """Hide `let` reference sets (used via leftanti / in (...) / toscalar) so their own windows (<= 30d) are kept, not rewritten."""
+    protected: dict[str, str] = {}
+    names: list[str] = []
+    for m in reversed(list(LET_STMT_RE.finditer(text))):
+        name, body = m.group(1), m.group(0)
+        windows = re.findall(r"\bago\(\s*(\d+(?:\.\d+)?[smhd])\s*\)", body)
+        if not windows or any(span_hours(w) > 30 * 24 for w in windows):
+            continue
+        rest = text[:m.start()] + text[m.end():]
+        if re.search(rf"leftanti\s+{re.escape(name)}\b|\bin~?\s*\(\s*{re.escape(name)}\s*\)|toscalar\(\s*{re.escape(name)}\s*\)", rest):
+            token = f"__KEEP{len(protected)}__"
+            protected[token] = body
+            names.append(name)
+            text = text[:m.start()] + token + text[m.end():]
+    return text, protected, names
+
+
 def adapt_time(kql: str, schedule: str) -> tuple[str, list[str]]:
     """Return (cd_form_kql, notes). Raises Skip when the time logic cannot be adapted safely."""
     notes: list[str] = []
     text = kql.strip("\n")
     if PLACEHOLDER_RE.search(strip_comments(text)):
         raise Skip("placeholder values in query")
+    text, protected, kept = protect_baseline_lets(text)
+    if kept:
+        notes.append("baseline window kept in let " + ", ".join(sorted(kept)))
     lets = {m.group(1): m.group(2) for m in LET_SPAN_RE.finditer(text)}
 
     preds = list(PRED_RE.finditer(text))
@@ -459,7 +503,7 @@ def adapt_time(kql: str, schedule: str) -> tuple[str, list[str]]:
         else:
             lines = text.split("\n")
             first = next((i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith("//")), None)
-            if first is not None and re.fullmatch(r"[A-Z][A-Za-z0-9_]+\s*", lines[first]) and lines[first].strip() in known_tables():
+            if first is not None and re.fullmatch(r"[A-Z][A-Za-z0-9_]+\s*", lines[first]) and is_table(lines[first].strip()):
                 lines.insert(first + 1, f"| where ingestion_time() > ago({new_window})")
                 text = "\n".join(lines)
                 notes.append(f"no time filter in source; added ingestion_time() > ago({new_window})")
@@ -477,6 +521,8 @@ def adapt_time(kql: str, schedule: str) -> tuple[str, list[str]]:
     text, dropped = drop_trailing_ops(text)
     if dropped:
         notes.append("removed trailing order by / take")
+    for token, body in protected.items():
+        text = text.replace(token, body)
     text = re.sub(r"\n{3,}", "\n\n", text).strip("\n")
     return text, notes
 
@@ -631,7 +677,7 @@ def process_file(path: Path, args, exclude: set[str], annotate: dict[str, dict])
             if info.get("cols"):
                 if info.get("auto"):
                     need = required_missing(cd_kql, info["cols"])
-                if "DeviceId" in info["cols"] and MDE_TABLE_RE.search(cd_kql):
+                if "DeviceId" in info["cols"] and MDE_TABLE_RE.search(strip_comments(cd_kql)):
                     # MDE tables: DeviceId is the unique, stable device key; a name can be reused or renamed
                     for a in assets:
                         if a["type"] == "device" and a["identifier"] != "deviceId":

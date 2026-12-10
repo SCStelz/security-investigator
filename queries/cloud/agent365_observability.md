@@ -1528,11 +1528,13 @@ adaptation_notes: "NRT-eligible if 5-min lookback is preferred. Severity column 
 A365_JailbreakIncidents_KQL_CL
 | where TimeGenerated > ago(1h)
 | where Severity in ("Medium", "High")   // drop to surface only acted-on incidents; remove for full audit
-| project EventTime, UserUpn, AgentName, AgentSpnId, AppHost, ThreadId,
+| project TimeGenerated, EventTime, UserUpn, AgentName, AgentSpnId, AppHost, ThreadId,
           SafetyVerdicts, FlaggedMessageCount,
           PromptPreview, PromptLength, PromptHash, PromptCount,
           ToolList, ToolCount, Severity, EventId
 ```
+
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVT247TMBD9lZGfWilsU9gLFAmp6rI00K6KmvJCVpVJJonBsYPtZIlK_51x2xQQT0CexjNnzpy5ZMcUr5BN2DSCaYHKTWBldFU7iNRnTJ3QCkbwlgv5ySD_Qt5UZARjAfvaoOli_OZ89rPrq-0Z1YPs9t37xXa2SNR3eCzRIAhVoPWkWycqHAzhFfBCD8bl8CdmjS0a4ToCwyBhS8xEUyUsgITNRVEmbAgAoxFkRtfgNNjG5DxF0Ep2wFOH2RMSLXoNL8FgpVuEXBvIGymBN5lwvl5ttO8RYtLyBhUaTskBvG4pz_sC2Fg0m1oFx9ncc-87mOtaRQSd1vVcWxdAXFLjGbkSBedvzXN03Qc0mUidDeBO8qLAbInW8gJnulHuN_xx8iuDrcDH4PRcoCpc2b_m3J7tPwlireVCHPSQdYyf53lqLMpod6aReIs2NaL22_in_XOJhsbk5K_nA0nzNBxf_h3J_yrJDdIxqrSL1FKoxqFlk-swYEI5NC2Xc90Yco0vwlPBfiRUrTqcV69kRhdQaOMDkRJOcDlNU1oXxSvhDMaYlkpQMaL7yOJxePP8IgwvKUz21Qv2EDCSRMy3mAtPoJVH7k7euKv9sPxVsR4ZZXcCZUawHdus7k9hOjq2pw7s1FqkP8yZBvcP-x_XpmZrrwMAAA) — prefilled every 1 h rule (adapted: no schedule in metadata; defaulted to 1H); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Tuning:** 
 - For lower-latency alerting, deploy as an NRT rule with `where TimeGenerated > ago(5m)` and a 5-min period.
@@ -1549,7 +1551,7 @@ A365_JailbreakIncidents_KQL_CL
 **MITRE:** T1530, TA0009  
 
 <!-- cd-metadata
-cd_ready: true
+cd_ready: false
 recommended_frequency: "1 hour"
 recommended_period: "1 hour"
 mitre_techniques: ["T1530"]
@@ -1560,7 +1562,7 @@ impacted_entities:
 severity: "Low"
 title: "AI Agent — KQL Query Against Sensitive Tables"
 description: "An AI agent executed an MCP query_lake call against one or more sensitive tables (identity, email, DLP, sign-in, or behavior analytics). Source: A365_QueryLakeAudit_KQL_CL (populated hourly by KQL Job A365_QueryLake_Audit_Hourly)."
-adaptation_notes: "For SOC-purpose agents that legitimately query identity/sign-in data, scope by AgentId allow-list (where AgentId !in ('<sanctioned-agent-id>')) or remove tables from the SensitiveTablePattern in Job 2."
+adaptation_notes: "Hunting only for the Detection Wizard: the only entity is the AI agent (CloudApplication), which the wizard cannot map to a user, device or mailbox. Deploy it as a Sentinel analytics rule, which supports that entity, or add a user column to the job output. For SOC-purpose agents that legitimately query identity/sign-in data, scope by AgentId allow-list (where AgentId !in ('<sanctioned-agent-id>')) or remove tables from the SensitiveTablePattern in Job 2."
 -->
 
 ```kql
@@ -1582,7 +1584,7 @@ A365_QueryLakeAudit_KQL_CL
 **MITRE:** T1078.004  
 
 <!-- cd-metadata
-cd_ready: true
+cd_ready: false
 recommended_frequency: "1 day"
 recommended_period: "1 day"
 mitre_techniques: ["T1078.004"]
@@ -1593,7 +1595,7 @@ impacted_entities:
 severity: "Medium"
 title: "AI Agent — New Tool Invocation First-Seen vs 30-Day Baseline"
 description: "An AI agent invoked an MCP tool / connector that was not present in its prior 30-day baseline. Possible unauthorized tool addition, agent scope drift, or a benign deployment change. Source: A365_AgentToolDaily_KQL_CL (populated daily by KQL Job A365_AgentTool_Inventory_Daily)."
-adaptation_notes: "After legitimate agent changes, expect a transient spike. Suppress benign new-tool events by maintaining an allow-list join, or temporarily lower severity to Low after announced deployments."
+adaptation_notes: "Hunting only for the Detection Wizard: the only entity is the AI agent (CloudApplication), which the wizard cannot map to a user, device or mailbox, and the 31-day baseline is beyond the 30-day Advanced Hunting retention. Deploy it as a Sentinel analytics rule, which supports that entity. After legitimate agent changes, expect a transient spike. Suppress benign new-tool events by maintaining an allow-list join, or temporarily lower severity to Low after announced deployments."
 -->
 
 ```kql

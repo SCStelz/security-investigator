@@ -317,7 +317,7 @@ EmailUrlInfo
     | where Timestamp > ago(lookback)
     | where EmailDirection == "Inbound"
     | where ThreatTypes has "Phish"
-    | project NetworkMessageId, RecipientEmailAddress, SenderFromAddress, SenderIPv4,
+    | project NetworkMessageId, RecipientEmailAddress, SenderFromAddress, SenderFromDomain, SenderIPv4,
               Subject, ThreatTypes, DeliveryAction
   ) on NetworkMessageId
 | extend tld = tolower(tostring(split(UrlDomain, ".")[-1]))
@@ -339,10 +339,13 @@ EmailUrlInfo
 | where MarkerScore >= 1
 | summarize Count=count(), Recipients=dcount(RecipientEmailAddress), Senders=dcount(SenderFromAddress),
             SampleHosts=make_set(host, 25), SampleSenders=make_set(SenderFromAddress, 10),
-            MaxScore=max(MarkerScore), FirstSeen=min(Timestamp), LastSeen=max(Timestamp)
+            MaxScore=max(MarkerScore), FirstSeen=min(Timestamp), LastSeen=max(Timestamp),
+            arg_max(Timestamp, ReportId, RecipientEmailAddress)
             by SenderFromDomain
 | order by Count desc
 ```
+
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WXW_bNhT9Kxd6kgBZjtOuKAK4gBc3qIF4S2t3L3EQ0OS1xZoiNZKyo2X577uULdv5aLLXAfODH8TDc7_P5X2kWYHRWTSpXCm5NJWDTCBML4fw_dulA6lhpOem0gKuculymFWnJ733cG6KUkmmOXavjJK8hmmOxJRGf1Zo6yneeWLtdgkosGMWHW60qLiHgZyOgbOiZHKpz_bG5M5I2RjZSJ8DP5gotyZWWG-MFW6mPxdMqu9WjfTCzPTfsMnRIpEs0Xlp9K2XBcYJfAK2NPG7PAmYH4aCWUkt-lJrtBDPNNCvofq8Ru3d9sO_YTvGNQRDaZEHMPT7MIt2OZtFj6HT3CLz07pEBzlzBGySeoCV1vwgHvgNPUW6GqNzbIkjkcI35LKU5GVjbiCEpbMUJqgF2gtrihc-DQ1hdftldLV-n24NHX6Tah4MpseupTBEJddUxkETUriTAIX21KuQVSo0sYNXAvrgjTIbtLE3zlvKX-yogj6mQrWuzKJsFiXXnd5NkhwK19wOeRMYcrFnzYnniHbPkxxhDp07ZnaF1tGFkvHVLbOW1bsiy8Uibsi2WT-01ixKe-lJkr4I27bdqxBTeWXM6lUMZ4ocVa8T5aiUcTQTr6KE4dWbIItriZs3XHKvh-6QV_Z1yG6i33BlWSnmjW2DP67ctl4TbqgDQpGl9nFTtFtXFfGzuh43zPHVT33ohRO6VDAr_0LSnEr7Pg__cXI0Oq4vth9fHKakHZQ97NlwJU_mZ0I6pvALxev6BVvhrUPfhJ_C6S-BrzlvWfeIF4a2d_KUe8zumvjo2l18FC_RXkjr_ARR9wup4ympk_NkiU4uWXtAl44OHlMzu7x9BAg5Ko31PxWa5DHBvH6mMqT8tlI4RMetLINskP7TToCymivSOBQw-v3cQeVwL_rMexpUtGE5eGuUIpBo2NxPVkC3naXufl7arQDOV4sFiQ7EmC2z9Ohyh2TVb-V5N6_X2Y3AFBjnWHo2V9ghvzpbG53WRgNKMpJGSYvQAQONm8bxkjxHq0EbT2ZIKclxyomncL_24PTk9ANMa26MPr0YQCnXBIs3ueQ5LMIAE5rUNLNVNxNyKT1T3WxOc61Dpnf2mjUKObWho0v2yYJsdnPgoEw-yhjzoJCagA5xv2Y7ztcK94miNRg8DX0atn9GpaOIrZ9Kr8JbYPTU1GNLT0vT8p7B_X3gfHhoCf9vhv9kMywskkHN65EeS115dNFZ7-NJGpFAo10z9cVUlr69y052hZ4ghS19TVUuUMiqaDvgnHlckvo3XSW9ZGpAWXaOzgvpLU6R51qSNaK7viEJQSpUEaRFbN8e9D36gykpiKhxNLQj37EG58fD6SiD0QIqvdJmo7sFoZu1QRUV9DAxMEXNNL08qUc23V-V4Su4lM5ncG6Ncx2LC6pZaGS7XxTb_NF745zIVtvXIcRfmzJ8SAKpFPRNLurQw_Tm2OQmPN44IrkezoOvzVuXvt7VIa0B7-shUlvKXWjX97uv4d1FkY5Jcefmbg8eiQuJShDyvj27spK2XL3TZbrzol5HD1QtN3C0baIzbyt8uHn4B-RqelLsCwAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Tuning:**
 - `MaxScore >= 2` is a higher-confidence subset — multi-keyword stuffing in a `.de` hostname is rare in legitimate German business infrastructure.

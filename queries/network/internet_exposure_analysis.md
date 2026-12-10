@@ -587,7 +587,7 @@ ExposedDevices
 Template query for hunting inbound connections on a specific port — replace `<TARGET_PORT>` with the port of interest (e.g., 18789 for OpenClaw gateway).
 
 <!-- cd-metadata
-cd_ready: true
+cd_ready: false
 schedule: "1H"
 category: "InitialAccess"
 title: "Inbound connection activity on monitored port {{LocalPort}} on {{DeviceName}}"
@@ -595,7 +595,7 @@ impactedAssets:
   - type: device
     identifier: deviceName
 recommendedActions: "Verify whether this port should be reachable from the internet. Investigate the listening process. Enrich source IPs for threat intel. If port is OpenClaw (18789), check for Shadow AI agent installation."
-adaptation_notes: "Replace <TARGET_PORT> with specific port value. Remove summarize — convert to per-connection rows. Add DeviceId, ReportId, RemoteIP columns. Split into separate CD rules per target port for clarity"
+adaptation_notes: "Hunting only. Parameterized template: replace <TARGET_PORT> with one port, then (for a rule) remove the summarize so it returns per-connection rows with Timestamp, ReportId, DeviceId and RemoteIP, and split into one rule per port."
 -->
 
 ```kql

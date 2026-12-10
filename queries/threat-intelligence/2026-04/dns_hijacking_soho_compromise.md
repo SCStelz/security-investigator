@@ -377,7 +377,7 @@ category: "InitialAccess"
 title: "High-Risk Sign-In by {{AccountDisplayName}} from {{IPAddress}}"
 impactedAssets:
   - type: user
-    identifier: AccountDisplayName
+    identifier: accountUpn
 recommendedActions: "Investigate the high-risk sign-in. Check if the user's device had DNS settings modified (SOHO router compromise). Verify the sign-in location and device. If credentials were stolen via AiTM, force password reset and revoke sessions."
 adaptation_notes: "Single table, row-level output. Replace Timestamp column reference with proper AH format. Add ReportId."
 -->
@@ -389,10 +389,12 @@ EntraIdSignInEvents
 | where Timestamp > ago(30d)
 | where RiskLevelDuringSignIn == 100
 | where ErrorCode == 0 or ErrorCode == 50140
-| project Timestamp, Application, LogonType, AccountDisplayName, UserAgent, IPAddress, 
+| project Timestamp, Application, LogonType, AccountDisplayName, AccountUpn, UserAgent, IPAddress, 
     ReportId
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1V0W4bNxD8lcW9VAJkRSrqpgiQAqrlwAfYjhGd-xIHAU3u3TG-I68kT66i6t87e1Kspn5J3iMIELBczu7ODFfbzKmWs1fZjY_p5My3XfCtjUwLW1zRXf_zbP4LXdiqPnln4wOtbOVOchezSfZXz2FT8N8Jl1-8oO-7T6MSeXRldfDRl4nuG19NSBnVJTbjOwfEVR9KpTlS7DV-Ytk3FOW-xf1Hm2qqgcsxURDohtfc0KjziV2yCrnJN-xIBzb7SATuuUtB5Ub6yN35Ggfxzv1DjzUHJusqwFnvPibb8mhMv5Oq_Ghej485MsallFr2Afl7IHr9muaz2THrPAQfzrxhOZmRD19HTsHKkA22PrFOVKBeTKrtJrTousZqJW1M6NJX3hWbjhHX2vcuLW3sGrW5hmpPsdsOqbeRw6LCQBPKbxbGBFA2oTtH-LzjzoeUG8gW-oaXHHWwnZSAeBdAoBItdiKhPkqodLJrmzakysSBltcrMP5J6QfMTezUfQNxROcpvfFBhPijsZ8_q2DAPYPv_3JPa6uouFztjZFqKKMGWYGhG98bAoLvgwiu8IWelYUMKjH1GG1KRW0jDa6j0cEoNLgIYP9z0hieOZhHPHIyGOTJO6lWiVq1gd5GmObnVpGSU7ClGg6psKmRJ_LMxnS_oe32uTC73b6x7fZJid3uC9oP8r-V_DIwKjq9yd2VdX3imL36dTbJrAMja9VcoGOE5tPZgdoV3mUAZ-BVKn9h_AxVKh8knDsrFRbD8DhvbQpcsK6dRSmAvc-K-enpSxwV89nL37IPeDEMWVp2hs1Ci2xxAFrLqqhkAKHg2aRTOqtZP5Ath3Nh8adIhtdWI1uZQdHIKUHPSK03trTgdLR6e_GWgu9F9KMdxlP6E6OVmwHsUIIav98TpJw5QE8pL79S_lHW0YFicYE4YCKOQxudivHRh0F9TgNK4LV_wAXQI5OKDIKUNksurZA3jP9-e4jKagIbsnueMnPzxnJjkLbNbm-ucXxcU9kO8sUFjIe_jRR63n3Y_Qsx6lT-gwYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 

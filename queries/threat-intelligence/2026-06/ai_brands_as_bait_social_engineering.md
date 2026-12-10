@@ -126,7 +126,7 @@ EmailEvents
 <!-- cd-metadata
 cd_ready: true
 cd_table: EmailAttachmentInfo
-cd_frequency: NRT
+cd_frequency: 1H
 cd_severity: High
 cd_mitre: ["T1566.001"]
 cd_entities: ["account", "mailbox", "file"]
@@ -137,9 +137,11 @@ let pdfHash = "791efb555eefb7215e96659a1353a97416743b66bdd72705493129c64057d40e"
 EmailAttachmentInfo
 | where Timestamp > ago(30d)
 | where SHA256 == pdfHash or FileName has "Claude Appeal Form"
-| project Timestamp, NetworkMessageId, SenderFromAddress, RecipientEmailAddress, FileName, FileType, SHA256, ThreatTypes
+| project Timestamp, ReportId, NetworkMessageId, SenderFromAddress, RecipientEmailAddress, FileName, FileType, SHA256, ThreatTypes
 | order by Timestamp desc
 ```
+
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UwW7bMAz9FUKHoQWcwE5iG2nRAUGzoDl0K5bclmKQJSbSZkueJDc1uv77qKRpN2C3XXey8Eg-Pj6JfmKGN8gu2HXNO4kwa1vkNdzNF7DpRmk2gVkIXKgGTYAb7hW8g49UAas9YssS9qND16_xMRBHjQFauT2kXcGGldMMt1We50ifcpTlOC2KfMqzcT7m03KSFeVkXBVFJWU5KtN8Mh1no6koJmleykmKG3a5MR8arus3EUuztRvzE_YKHYI2O_RBW_M16AbPzuE98J09y9T5W87qZjbKC7i6etVmHSx0jYc5FPek9M_pF9Y1GxYZWme_oQiwJnYfeNMm8Blb68JSJvARw96677foPd9hRFZoJLqFs81MSkd4TBe61ST8OMcJPvU_ntZ9S6ej0ATWyiEPEfNksOtqnKMXTrdxULJ5rh1pGjQ8CAU-3gNsaaSgEI5zDOjYoIRWaa_IonidCVQ2KKh6aLuqJpzi1HAQreFGxkAkkJrsNCLoBwT-dvPxkQwhBWf3HrQ_pOJjSzKIRtTIDdguCEuGnsXY8tM1eYeSBzwmj9OB5D3stZF2f34JHJQO0FDhMS7IW6535vem5IKIMjlE6yr7OCQ7eI0urHWo_-XRHkj-m_pq6tYh7bER_dLcatMRP7so0oRpE9A98PrGdo6gbJi-eLfCB3Q69GSc0jt1svSapO2si_DS6KB5PROC3jvFGx0crlEoo6kVkX1h6ywvimGaZuw-YaSN-Oa41bHQmpjx9ILGVSDK26NgdkpeyoXGWlLm0yl253TDXf-yZlTz1_VjzzSan3mP9NcKrsPn--dfi9kOIAkFAAA) — prefilled every 1 h rule (adapted: NRT not eligible (let statement); scheduled hourly instead; time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 **Expected results:** 0 rows (direct IOC sweep, clean = good). Investigate any match as a delivered campaign attachment; pivot to `UrlClickEvents` (Query 3) for the same `NetworkMessageId`.
 
 ---

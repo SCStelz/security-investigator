@@ -393,12 +393,14 @@ ASimDnsActivityLogs
     DnsQuery,
     DnsQueryTypeName,
     DnsResponseName,
-    DnsResponseCodeName,
+    EventResultDetails,
     EventResult,
     Dvc,
     EventProduct
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCp1U22rbQBD9lUFPCZjENqGFPBSM3daGJqS13uJQtrsja-q9qLsjpcb1v2fWlzhtoYTqReyZmTOjM2e1KbxyWFwX4yFMglPkYXI7hy-Ygm2Zgoez0Xx2k8Hzolf8aDGuS_zJUnF5CdPWM1Qh7mriqSZUYInRWgfCa_a8HSk4coENy7Twozm5iU8jzdQRrz_twF_wWGNEIL_ElOm-Mjk8O4d3oJbhbFCfn3Kk-HMeCWqVYFEcmi6KnNHE8B01w8KDPKVwfESPUTGa3h6bRz1rRsbEw_nI9sexXDd4KyqdYJGnCT69RN936Fnw1vIEWZFNfweOBJ1-GbuLwbSaRd3YWpxg0pGa_N2v3oqyGLkktnmRr1mFQRZl0EAVg4PN5lmI7fZI9z9zVBHFIF6vZ_6GfMuYius3_V5BnjF2yk5DGwUaXPQPTebYYZTFSweHhlp37D6WLS1DzIFxcE55M_JmHDzHYCXHEUcsUdeepKFQ3hfloH81kJC830qD_qB4EEFRSzV6gyZ7TFZ2EMiGsGqbnXX_oc6iHfYHVyBDeqAKuEaYluUd6OA97vjgUXz3zQa9ElOBkogT2zlKUt0ovVJLBMWMrsl8HPab6XDHNR5ewMyIA6ha74Ak-miU_h3JK9-Xk0NB16hXv01MPrGyVuVBehADi2iQUEfkdCFSZGZeT7AiT4ePv98c0Oxp0eJG6Zo8PifPzAdCayRzU0xD4tv9z0EcW2xlj2mUEsrd59ji9mH7BKT60ew9BAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ---
 
@@ -882,7 +884,10 @@ category: "Exfiltration"
 title: "PyPI Supply Chain — checkmarx.zone C2 DNS Lookup"
 description: "Detects DNS queries for the checkmarx.zone typosquat domain used as C2 by compromised litellm v1.82.7. Any resolution of this domain is a strong compromise indicator."
 severity: "High"
-impactedAssets: ["DeviceId"]
+impactedAssets:
+  - type: device
+    identifier: deviceName
+    column: SrcHostname
 -->
 
 ```kql
@@ -901,6 +906,8 @@ ASimDnsActivityLogs
     EventResult
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 19 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCq1TTW_aQBD9K6M9gYQIRlFTcaiEcNogBZTWvsWoWq0Hexp719kPikv5751NIbRVb61P3rdv3ny82YPQskUxExkqo0tYTCE1rSQ9A1Wjemql3T-ON9-MRkjXGdwb8xQ6B4N5tlxFZChG4jmg7XPce9a5uoJdMn47Hd9ErfJFC4ownSTX4PvOuOcgPZgtNFiRp1Z6hMU5EzhUwZLvYYe6NLbQ84zaVLu58rRj_N5UrtDf4WuNFoF0hc6T0Z9ZCAdDeAeyMoOkHl44HPwxlge1dFCI16bGsaVCRGJnzRdUHgoN_OUs9QE1Wq6sHP3EMquW3bws7eV8Z5yPozsh5zSX4yd0ndEO1xfSLXflGQ-NT9FLatwf0Xnf_YXLE7ahwRSdstTFfv_RL9mg9Tn5Jhr_0D8sIQtd1_RsxC9u_T6ql0yvgmeR_1fT1iKvkVb9Uq9IB49OzN5MRoK0R7uTzZ0JlqFkPDmlznCHcVU4b01Vfa5owbZVxkb4dr-lxrOPsbqRaMlbzFHVmjgTaz2KPJncsOIk4Wv-v07EZiR47iyb4pY0xdDIPJzQaBArr6SqSaM4k5fle8KmZOZBxMVYn97UZU3EkVtxc-eQH4m3AY-b4w9eS1G1fAMAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ---
 

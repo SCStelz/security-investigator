@@ -335,7 +335,7 @@ NetworkAccessTraffic
 **Tuning Notes:** After legitimate agent/tool deployments, expect a transient first-seen spike. Maintain an allow-list join or temporarily lower severity after announced changes. Returns 0 rows in a steady-state tenant (no drift) — that is the expected clean result.
 
 <!-- cd-metadata
-cd_ready: true
+cd_ready: false
 schedule: "24H"
 category: "Discovery"
 title: "GSA: new MCP tool {{ToolName}} first-seen on {{DestinationUrl}}"
@@ -343,7 +343,7 @@ impactedAssets:
   - type: user
     identifier: AccountUpn
 recommendedActions: "Confirm whether the new MCP server/tool was an approved deployment. If unexpected, investigate the calling agent (gsa_generative_ai_insights.md Q8) and the MCP server endpoint. Compare against agent365_observability.md (runtime SDK tool inventory) for the same agent."
-adaptation_notes: "First-seen baseline detection. UserPrincipalName is often EMPTY on agent-initiated MCP rows (calls run under the agent identity) — AccountUpn is best-effort; the true entity is the MCP server URL (DestinationUrl), which is not an impactedAssets type. Schedule daily; uses a 30d baseline let-join (scheduled, not NRT)."
+adaptation_notes: "Hunting only. First-seen baseline over a 31-day lookback, which is beyond the 30-day Advanced Hunting retention a custom detection can read. UserPrincipalName is often EMPTY on agent-initiated MCP rows (calls run under the agent identity) and the true entity is the MCP server URL (DestinationUrl), which is not a supported impacted-asset type. Run it as a scheduled hunt or Data Lake job."
 -->
 
 ```kql
