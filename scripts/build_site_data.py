@@ -121,6 +121,11 @@ def first_paragraph(lines: list[str]) -> str:
         line = raw.strip()
         if line.startswith("```") or line.startswith("<!--"):
             break
+        if line.startswith("#"):
+            # a heading ends a paragraph; before any prose it is just skipped (never used as text)
+            if out:
+                break
+            continue
         if line.startswith(">"):
             continue
         if not line:
@@ -216,7 +221,9 @@ def parse_query_file(path: Path) -> tuple[dict, dict] | None:
 def _after_header(lines: list[str]) -> list[str]:
     idx = 0
     for n, l in enumerate(lines[:25]):
-        if re.match(r"\*\*(Created|Platform|Tables|Keywords|MITRE|Domains|Timeframe):\*\*", l):
+        if l.startswith("## ") or l.strip() == "---":
+            break  # the metadata header ends at the first separator or section heading
+        if re.match(r"\*\*(Created|Platform|Tables|Keywords|MITRE|Domains|Timeframe|Source|Source date):\*\*", l):
             idx = n + 1
     rest = lines[idx:]
     # skip separators and the first heading line (e.g. "## Overview")

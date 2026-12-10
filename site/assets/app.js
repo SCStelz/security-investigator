@@ -124,29 +124,37 @@ function route() {
 const EXAMPLES = [
   { label: 'Investigate a user', prompt: 'Investigate alex@contoso.com for the last 7 days', skill: 'user-investigation',
     steps: ['Skill loaded: user-investigation', 'Graph MCP → roles, PIM eligibility, auth methods', 'Sentinel MCP → sign-ins, risk events, anomalies', 'Enrichment → 3 unfamiliar IPs checked (VPN, abuse score)'],
-    answer: '🟢 Passkey-protected account · 🟠 1 VPN exit IP · 🔴 unresolved risk detection. Evidence cited for each.' },
+    color: '#a371f7',
+    answer: '🟢 Passkey-protected account · 🟠 1 VPN exit IP · 🔴 unresolved risk detection. Evidence cited for each.',
+    chips: [['good', '🟢 Passkey-protected'], ['warn', '🟠 1 VPN exit IP'], ['bad', '🔴 Unresolved risk detection']] },
   { label: 'Check an IP', prompt: 'Is this IP malicious? 203.0.113.42', skill: 'ioc-investigation',
     steps: ['Skill loaded: ioc-investigation', 'Enrichment → reputation, ISP, open ports', 'Triage MCP → did any device or sign-in touch it?'],
-    answer: '🔴 Abuse score 87/100 and 2 devices connected in the last 7 days. Recommends device investigation.' },
+    color: '#f0883e',
+    answer: '🔴 Abuse score 87/100 and 2 devices connected in the last 7 days. Recommends device investigation.',
+    chips: [['bad', '🔴 Abuse score 87/100'], ['bad', '🔴 2 devices connected'], ['info', '🔵 Next: device investigation']] },
   { label: 'Morning scan', prompt: 'Run a threat pulse scan', skill: 'threat-pulse',
     steps: ['Skill loaded: threat-pulse', '12 verified queries run in parallel across 7 domains', 'Findings scored: Escalate / Investigate / Monitor / Clear'],
-    answer: '1 Escalate, 2 Investigate, 3 Monitor. Each with a one-click prompt for the right deep-dive skill.' },
+    color: '#3fb950',
+    answer: '1 Escalate, 2 Investigate, 3 Monitor. Each with a one-click prompt for the right deep-dive skill.',
+    chips: [['bad', '🔴 1 Escalate'], ['warn', '🟠 2 Investigate'], ['mute', '🟡 3 Monitor'], ['good', '✅ Everything else clear']] },
 ];
 let exIdx = 0;
 const ACCENTS = ['#4493f8', '#a371f7', '#3fb950', '#d29922', '#f0883e', '#39c5cf'];
 function playExample(box, i) {
   clearTimers(); exIdx = i; const ex = EXAMPLES[i]; box.replaceChildren();
-  const add = (cls, tag, text, delay) => later(() => box.append(h('div', { class: `bubble ${cls}` }, h('span', { class: 'tag' }, tag), text)), delay);
+  const card = box.closest('.flowcard'); if (card) card.style.setProperty('--ex', ex.color || '#4493f8');
+  const add = (cls, tag, text, delay, extra) => later(() => box.append(h('div', { class: `bubble ${cls}` }, h('span', { class: 'tag' }, tag), text, extra || null)), delay);
   add('you', 'You', ex.prompt, 100);
   ex.steps.forEach((s, n) => add('sys', 'GitHub Copilot works', s, 700 + n * 650));
-  add('sys', 'Answer', ex.answer, 700 + ex.steps.length * 650);
+  const chips = ex.chips ? h('div', { class: 'rchips' }, ex.chips.map(([k, t]) => h('span', { class: `rchip ${k}` }, t))) : null;
+  add('sys answer', 'Answer', ex.answer, 700 + ex.steps.length * 650, chips);
 }
 const VIEWS = {};
 VIEWS[''] = {
   render(main) {
     const c = S.meta.counts;
     const box = h('div');
-    const tabs = h('div', { class: 'tabs' }, EXAMPLES.map((ex, i) => h('button', { class: 'chip-btn' + (i === 0 ? ' on' : ''), onclick: (e) => {
+    const tabs = h('div', { class: 'tabs' }, EXAMPLES.map((ex, i) => h('button', { class: 'chip-btn' + (i === 0 ? ' on' : ''), style: `--ex:${ex.color || '#4493f8'}`, onclick: (e) => {
       tabs.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); playExample(box, i);
     } }, ex.label)));
     const stats = [['skills', 'Agent Skills', '#/skills'], ['queryFiles', 'Query files', '#/queries'], ['queries', 'KQL queries', '#/queries'], ['mitreTechniques', 'ATT&CK techniques covered', '#/mitre'], ['mcpServers', 'MCP servers', '#/mcp']];

@@ -293,3 +293,22 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
 .card.click.accent:hover { border-color: var(--c, var(--accent)); box-shadow: 0 6px 20px -10px var(--c, var(--accent)); }
 .section h2 { display: flex; align-items: center; gap: 10px; }
 .section h2::before { content: ""; width: 4px; height: 1.1em; border-radius: 2px; background: var(--sec, var(--accent)); }
+
+/* home use-case card: each example gets its own color (--ex) */
+.flowcard { --ex: #4493f8; border-top: 3px solid var(--ex); background: linear-gradient(180deg, color-mix(in srgb, var(--ex) 9%, transparent), var(--bg2) 55%); transition: border-color .25s, background .25s; }
+.flowcard .chip-btn { --ex: #4493f8; }
+.flowcard .chip-btn:hover { color: var(--ex); border-color: color-mix(in srgb, var(--ex) 55%, var(--line)); background: color-mix(in srgb, var(--ex) 10%, transparent); }
+.flowcard .chip-btn.on { background: color-mix(in srgb, var(--ex) 18%, transparent); color: var(--ex); border-color: var(--ex); font-weight: 600; }
+.flowcard .bubble.you { background: color-mix(in srgb, var(--ex) 14%, transparent); border-color: var(--ex); }
+.flowcard .bubble.you .tag { color: var(--ex); font-weight: 600; }
+.flowcard .bubble.sys { border-left: 3px solid color-mix(in srgb, var(--ex) 55%, var(--line)); }
+.flowcard .bubble.sys .tag { color: color-mix(in srgb, var(--ex) 70%, var(--muted)); }
+.flowcard .bubble.answer { background: linear-gradient(90deg, color-mix(in srgb, var(--ex) 16%, var(--bg3)), var(--bg3)); border-left-color: var(--ex); }
+.flowcard .bubble.answer .tag { color: var(--ex); font-weight: 600; }
+.rchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rchip { font-size: .76rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); }
+.rchip.bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.rchip.warn { border-color: color-mix(in srgb, var(--warn) 60%, transparent); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.rchip.good { border-color: color-mix(in srgb, var(--good) 60%, transparent); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.rchip.info { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.rchip.mute { border-color: color-mix(in srgb, #d4b106 55%, transparent); background: color-mix(in srgb, #d4b106 12%, transparent); }
