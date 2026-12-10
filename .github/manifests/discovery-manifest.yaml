@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-09T18:48:58Z'
+generated: '2026-12-10T02:52:41Z'
 valid_domains:
 - admin
 - cloud
@@ -1374,6 +1374,21 @@ queries:
   - T1649
   - T1567.004
   - T1041
+- title: Obsidian Sandstorm — Spoofed GitHub Repositories and the requireObject.js JavaScript Backdoor Hunts
+  path: queries/threat-intelligence/2026-12/obsidian_sandstorm_github_requireobject_backdoor.md
+  domains:
+  - endpoint
+  mitre:
+  - T1204.002
+  - T1059.007
+  - T1036.005
+  - T1543.001
+  - T1090.002
+  - T1071.001
+  - T1041
+  - T1583.001
+  - T1583.006
+  - T1608.001
 - title: Onyx Sleet (APT45 / Andariel) — Intrusion Tradecraft and Indicator Hunts
   path: queries/threat-intelligence/2026-12/onyx_sleet_apt45_intrusion_tradecraft.md
   domains:
@@ -1413,6 +1428,21 @@ queries:
   - T1564.006
   - T1090.001
   - T1102
+- title: RemoteAxiom (Hazel Sandstorm) — OneDrive Updater DLL Side-Loading and Cloudflare Workers C2 Hunts
+  path: queries/threat-intelligence/2026-12/remoteaxiom_hazel_sandstorm_onedrive_dll_sideload.md
+  domains:
+  - endpoint
+  mitre:
+  - T1574.001
+  - T1036.005
+  - T1583.007
+  - T1071.001
+  - T1059.001
+  - T1105
+  - T1005
+  - T1041
+  - T1001.003
+  - T1132.001
 - title: Storm-2838 — ClickFix, ModeloRAT and Ransomware Affiliate Tradecraft Hunts
   path: queries/threat-intelligence/2026-12/storm_2838_clickfix_modelorat_ransomware_affiliate.md
   domains:
@@ -1431,4 +1461,13 @@ queries:
   - T1005
   - T1074
   - T1567.002
+  - T1486
+- title: Storm-3355 (n0n Group) — Credential Stuffing and n0n Ransomware Hunts
+  path: queries/threat-intelligence/2026-12/storm_3355_n0n_credential_stuffing_ransomware.md
+  domains:
+  - identity
+  - endpoint
+  mitre:
+  - T1110.004
+  - T1078
   - T1486
