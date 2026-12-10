@@ -410,6 +410,8 @@ export function renderPage(prefs = {}) {
   .rep:hover { background: #1d3325; border-color: var(--ok); }
 
   /* Report preview modal */
+  .qlink { cursor: pointer; color: inherit; text-decoration: none; }
+  .qlink:hover { color: var(--accent2); text-decoration: underline; }
   .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .72); display: none; z-index: 50;
     align-items: center; justify-content: center; padding: 24px; }
   .modal.on { display: flex; }
@@ -3337,6 +3339,9 @@ function renderQueryCards() {
       '<button class="btn ghost qsel' + (sel ? " on" : "") + '">' + (sel ? "✓ Added" : "＋ Select") + '</button>' +
       '<span class="qpath" title="' + esc(q.path) + '">' + esc(q.path) + '</span></div>';
     card.querySelector(".open").onclick = () => openReport(q.path, q.title);
+    const nmEl = card.querySelector(".nm");
+    nmEl.classList.add("qlink"); nmEl.title = "Open " + q.path;
+    nmEl.onclick = () => openReport(q.path, q.title);
     card.querySelector(".qsel").onclick = () => toggleQuerySel(q.path, q.title);
     card.querySelector(".fav-btn").onclick = (e) => { e.stopPropagation(); toggleFavQuery(q.path); };
     grid.appendChild(card);
@@ -3706,7 +3711,12 @@ function renderQueriesTable() {
           b.onclick = () => toggleFavQuery(q.path);
           td.appendChild(b);
         } },
-      { key: "title", label: "Query", w: 250, sortable: true, cls: "nm", sortVal: q => (q.title || "").toLowerCase(), html: q => esc(q.title) },
+      { key: "title", label: "Query", w: 250, sortable: true, cls: "nm", sortVal: q => (q.title || "").toLowerCase(), build: (td, q) => {
+          const a = document.createElement("a");
+          a.className = "qlink"; a.href = "#"; a.textContent = q.title; a.title = "Open " + q.path;
+          a.onclick = (e) => { e.preventDefault(); openReport(q.path, q.title); };
+          td.appendChild(a);
+        } },
       { key: "created", label: "Created", w: 100, sortable: true, firstDir: -1, cls: "mono", sortVal: q => q.created || "", html: q => q.created ? esc(q.created) : '<span style="opacity:.4">—</span>', title: q => q.created ? "Created " + q.created : "No Created date in the file header" },
       { key: "domains", label: "Domains", w: 150, sortable: true, sortVal: q => (q.domains || []).join(","), html: q => chipCell(q.domains), title: q => (q.domains || []).join(", ") },
       { key: "mitre", label: "MITRE", w: 82, align: "center", sortable: true, sortVal: q => (q.mitre || []).length, html: q => (q.mitre || []).length ? '<span class="chip alt">' + (q.mitre || []).length + "</span>" : '<span style="opacity:.4">—</span>', title: q => (q.mitre || []).join(", ") },
