@@ -294,6 +294,37 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
 .section h2 { display: flex; align-items: center; gap: 10px; }
 .section h2::before { content: ""; width: 4px; height: 1.1em; border-radius: 2px; background: var(--sec, var(--accent)); }
 
+/* finding card (mirrors Mission Control's Findings tab) */
+.finding { --fc: var(--accent); background: var(--bg2); border: 1px solid var(--line); border-left: 4px solid var(--fc); border-radius: var(--radius); padding: 14px 16px; margin: 8px 0; }
+.sev-critical { --fc: #f85149; } .sev-high { --fc: #f0883e; } .sev-medium { --fc: #d29922; } .sev-low { --fc: #58a6ff; } .sev-info { --fc: #8b949e; } .sev-clean { --fc: #3fb950; }
+.f-head { display: flex; justify-content: space-between; gap: 10px 14px; align-items: flex-start; flex-wrap: wrap; }
+.f-title { margin: 0; font-size: 1rem; line-height: 1.35; flex: 1 1 260px; }
+.f-tags { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sevpill { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--fc); color: var(--fc); }
+.f-scope { color: var(--muted); font-size: .82rem; margin: 4px 0 8px; word-break: break-word; }
+.f-summary { margin: 0 0 10px; font-size: .92rem; }
+.f-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.mchip, .echip, .repchip { font-size: .78rem; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
+.mchip b { color: var(--fc); font-weight: 600; }
+.echip { border-radius: 999px; font-family: ui-monospace, Consolas, monospace; font-size: .74rem; color: var(--text); }
+.repchip { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.ex-link { display: inline-block; margin-top: 12px; font-size: .9rem; color: var(--ex, var(--accent)); }
+.ex-link:hover { text-decoration: underline; }
+.f-reports { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.f-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 4px; }
+.f-reports .f-label { margin: 0 4px 0 0; }
+.f-follow { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.f-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.fbtn { font-size: .78rem; font-family: ui-monospace, Consolas, monospace; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); overflow-wrap: anywhere; }
+.fbtn:hover { border-color: var(--accent); text-decoration: none; }
+.f-reason { color: var(--muted); font-size: .8rem; flex: 1 1 220px; }
+@media (max-width: 600px) { .finding { padding: 12px; } .f-follow .f-row { flex-direction: column; align-items: flex-start; } .f-reason { flex-basis: auto; } }
+@media (max-width: 900px) {
+  .uc-list { padding-bottom: 8px; align-items: flex-start; gap: 8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .uc-list button { flex: 0 0 auto; white-space: nowrap; padding: 8px 14px; border-radius: 999px; font-size: .88rem; }
+  .uc-list button small { display: none; }
+}
+
 /* home use-case card: subtle per-example accent (--ex) */
 .flowcard { --ex: #4493f8; border-top: 2px solid var(--ex); transition: border-color .25s; }
 .flowcard .chip-btn { --ex: #4493f8; }

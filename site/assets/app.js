@@ -125,17 +125,17 @@ function route() {
 
 /* ── Home ─────────────────────────────────────────────────────── */
 const EXAMPLES = [
-  { label: 'Investigate a user', prompt: 'Investigate alex@contoso.com for the last 7 days', skill: 'user-investigation',
+  { label: 'Investigate a user', uc: 'compromised-user', prompt: 'Investigate alex@contoso.com for the last 7 days', skill: 'user-investigation',
     steps: ['Skill loaded: user-investigation', 'Graph MCP → roles, PIM eligibility, auth methods', 'Sentinel MCP → sign-ins, risk events, anomalies', 'Enrichment → 3 unfamiliar IPs checked (VPN, abuse score)'],
     color: '#a371f7',
     answer: '🟢 Passkey-protected account · 🟠 1 VPN exit IP · 🔴 unresolved risk detection. Evidence cited for each.',
     chips: [['good', '🟢 Passkey-protected'], ['warn', '🟠 1 VPN exit IP'], ['bad', '🔴 Unresolved risk detection']] },
-  { label: 'Check an IP', prompt: 'Is this IP malicious? 203.0.113.42', skill: 'ioc-investigation',
+  { label: 'Check an IP', uc: 'suspicious-ioc', prompt: 'Is this IP malicious? 203.0.113.42', skill: 'ioc-investigation',
     steps: ['Skill loaded: ioc-investigation', 'Enrichment → reputation, ISP, open ports', 'Triage MCP → did any device or sign-in touch it?'],
     color: '#f0883e',
     answer: '🔴 Abuse score 87/100 and 2 devices connected in the last 7 days. Recommends device investigation.',
     chips: [['bad', '🔴 Abuse score 87/100'], ['bad', '🔴 2 devices connected'], ['info', '🔵 Next: device investigation']] },
-  { label: 'Morning scan', prompt: 'Run a threat pulse scan', skill: 'threat-pulse',
+  { label: 'Morning scan', uc: 'morning-triage', prompt: 'Run a threat pulse scan', skill: 'threat-pulse',
     steps: ['Skill loaded: threat-pulse', '12 verified queries run in parallel across 7 domains', 'Findings scored: Escalate / Investigate / Monitor / Clear'],
     color: '#3fb950',
     answer: '1 Escalate, 2 Investigate, 3 Monitor. Each with a one-click prompt for the right deep-dive skill.',
@@ -146,6 +146,7 @@ const ACCENTS = ['#4493f8', '#a371f7', '#3fb950', '#d29922', '#f0883e', '#39c5cf
 function playExample(box, i) {
   clearTimers(); exIdx = i; const ex = EXAMPLES[i]; box.replaceChildren();
   const card = box.closest('.flowcard'); if (card) card.style.setProperty('--ex', ex.color || '#4493f8');
+  const link = card && card.querySelector('.ex-link'); if (link) { link.href = `#/usecases?case=${ex.uc}`; }
   const add = (cls, tag, text, delay, extra) => later(() => box.append(h('div', { class: `bubble ${cls}` }, h('span', { class: 'tag' }, tag), text, extra || null)), delay);
   add('you', 'You', ex.prompt, 100);
   ex.steps.forEach((s, n) => add('sys', 'GitHub Copilot works', s, 700 + n * 650));
@@ -170,7 +171,7 @@ VIEWS[''] = {
             h('a', { class: 'btn primary', href: '#/start' }, 'Get started'),
             h('a', { class: 'btn', href: '#/architecture' }, 'See the architecture'),
             h('a', { class: 'btn', href: `https://github.com/${S.meta.repo}`, target: '_blank', rel: 'noopener' }, 'View on GitHub'))),
-        h('div', { class: 'flowcard', 'aria-live': 'polite' }, tabs, box)),
+        h('div', { class: 'flowcard', 'aria-live': 'polite' }, tabs, box, h('a', { class: 'ex-link', href: `#/usecases?case=${EXAMPLES[0].uc}` }, 'See the full walkthrough and example finding →'))),
       h('div', { class: 'stats' }, stats.map(([k, label, href], i) => h('a', { class: 'stat card', href, style: `--c:${ACCENTS[i % ACCENTS.length]}` }, h('b', { 'data-n': c[k] }, '0'), h('span', null, label)))),
       h('div', { class: 'section' }, h('h2', null, 'Explore'),
         h('div', { class: 'cards' }, [
@@ -496,10 +497,28 @@ VIEWS.mitre = {
 };
 
 /* ── Use cases ────────────────────────────────────────────────── */
+function findingCard(f) {
+  const sev = f.severity || 'info';
+  return h('article', { class: `finding sev-${sev}` },
+    h('div', { class: 'f-head' }, h('h4', { class: 'f-title' }, f.title),
+      h('div', { class: 'f-tags' }, h('a', { class: 'pill skill', href: `#/skills/${f.skill}` }, f.skill), h('span', { class: `sevpill sev-${sev}` }, sev))),
+    h('div', { class: 'f-scope' }, f.scope),
+    h('p', { class: 'f-summary' }, f.summary),
+    h('div', { class: 'f-chips' }, f.metrics.map((m) => h('span', { class: `mchip sev-${m.severity || 'info'}` }, m.label, ' ', h('b', null, m.value)))),
+    h('div', { class: 'f-chips' }, f.entities.map((e) => h('span', { class: 'echip' }, `${e.type}: ${e.value}`))),
+    f.reports && f.reports.length ? h('div', { class: 'f-reports' }, h('span', { class: 'f-label' }, 'Reports'), f.reports.map((r) => h('span', { class: 'repchip' }, '📄 ', r))) : null,
+    h('div', { class: 'f-label' }, 'Recommended follow-ups'),
+    h('div', { class: 'f-follow' }, f.followups.map((x) => h('div', { class: 'f-row' },
+      h('a', { class: 'fbtn', href: `#/skills/${x.skill}` }, '▶ ', x.skill, ' → ', x.entity),
+      h('span', { class: 'f-reason' }, x.reason)))));
+}
+
 let ucIdx = 0;
 VIEWS.usecases = {
-  render(main) {
+  render(main, params) {
     const U = S.uc; const pane = h('div');
+    const want = U.useCases.findIndex((x) => x.id === (params && params.case));
+    if (want >= 0) ucIdx = want;
     const list = h('div', { class: 'uc-list' });
     function pick(i) {
       ucIdx = i; clearTimers();
@@ -509,11 +528,11 @@ VIEWS.usecases = {
         st.skill ? h('a', { class: 'pill skill', href: `#/skills/${st.skill}` }, st.skill) : null,
         st.mcp ? h('a', { class: 'pill tool', href: '#/mcp', title: mcpName(st.mcp) }, `${st.mcp} → ${st.tool}`) : null));
       const play = () => { clearTimers(); steps.forEach((s) => s.classList.remove('show')); steps.forEach((s, n) => later(() => s.classList.add('show'), 250 + n * 700)); };
-      const sample = u.sample;
+      const f = u.finding;
       pane.replaceChildren(h('h2', null, u.title), h('p', { class: 'count' }, u.persona), h('p', null, u.summary),
         h('h3', null, 'You type'), promptRow(u.prompt),
         h('h3', null, 'What happens'), h('div', { class: 'timeline' }, steps), h('button', { class: 'btn', onclick: play }, '↻ Replay'),
-        h('h3', { style: 'margin-top:22px' }, sample.label), h('table', { class: 'simple' }, h('tbody', null, sample.rows.map((r) => h('tr', null, r.map((c) => h('td', null, c)))))),
+        h('h3', { style: 'margin-top:22px' }, 'What you get back'), h('p', { class: 'count', style: 'margin-top:0' }, 'An example finding as Mission Control records it (synthetic data).'), findingCard(f),
         h('div', { class: 'callout' }, u.takeaway), h('h3', null, 'Skills involved'), h('div', { class: 'meta' }, u.skills.map((s) => h('a', { class: 'pill skill', href: `#/skills/${s}` }, s))));
       play();
     }
