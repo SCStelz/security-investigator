@@ -312,3 +312,36 @@ ul.tight { padding-left: 18px; margin: 6px 0 0; font-size: .88rem; color: var(--
 .rchip.good { border-color: color-mix(in srgb, var(--good) 60%, transparent); background: color-mix(in srgb, var(--good) 14%, transparent); }
 .rchip.info { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .rchip.mute { border-color: color-mix(in srgb, #d4b106 55%, transparent); background: color-mix(in srgb, #d4b106 12%, transparent); }
+
+/* Mission Control screenshot lightbox (in-page, arrow keys / buttons to move between the five tabs) */
+.shot a { cursor: zoom-in; }
+.shot figcaption em { opacity: .7; }
+body.lb-open { overflow: hidden; }
+.lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(1,4,9,.86); display: flex; align-items: center; justify-content: center; padding: 28px 70px; animation: pop .15s forwards; cursor: zoom-out; }
+.lb-fig { margin: 0; max-width: min(1400px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; cursor: default; }
+.lb-fig img { max-width: 100%; max-height: calc(100vh - 130px); width: auto; height: auto; object-fit: contain; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 24px 70px rgba(0,0,0,.6); background: var(--bg); align-self: center; }
+.lb-fig figcaption { display: flex; justify-content: space-between; gap: 16px; color: #c9d1d9; font-size: .88rem; }
+.lb-count { color: #8b949e; white-space: nowrap; }
+.lb-nav, .lb-close { position: absolute; border: 1px solid var(--line); background: rgba(22,27,34,.9); color: #fff; border-radius: 999px; cursor: pointer; font: inherit; }
+.lb-nav { top: 50%; transform: translateY(-50%); width: 46px; height: 46px; font-size: 1.8rem; line-height: 1; }
+.lb-nav.prev { left: 14px; } .lb-nav.next { right: 14px; }
+.lb-close { top: 14px; right: 18px; width: 38px; height: 38px; font-size: 1.5rem; line-height: 1; }
+.lb-nav:hover, .lb-close:hover { border-color: var(--sec, var(--accent)); background: color-mix(in srgb, var(--sec, var(--accent)) 30%, #161b22); }
+@media (max-width: 700px) { .lightbox { padding: 56px 10px 20px; } .lb-nav { top: auto; bottom: 14px; transform: none; } }
+
+/* Architecture page: each layer gets its own color (--lc), matching the home page cards */
+.arch .layer { --lc: var(--sec, var(--accent)); border: 1px solid var(--line); border-top: 3px solid var(--lc); background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 7%, transparent), var(--bg2) 70%); }
+.arch .layer b { color: var(--text); }
+.arch .layer:hover { border-color: var(--lc); border-top-color: var(--lc); box-shadow: 0 6px 20px -10px var(--lc); transform: translateY(-1px); }
+.arch .layer.on { border-color: var(--lc); background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 20%, transparent), color-mix(in srgb, var(--lc) 8%, var(--bg2))); box-shadow: 0 0 0 1px var(--lc), 0 8px 24px -12px var(--lc); }
+.arch .layer .tag.n { background: color-mix(in srgb, var(--lc) 18%, transparent); color: var(--lc); border: 1px solid color-mix(in srgb, var(--lc) 55%, transparent); }
+.arch .layer.pulse { animation: lglow 1s; }
+@keyframes lglow { 0% { box-shadow: 0 0 0 0 var(--lc); } 70% { box-shadow: 0 0 0 10px transparent; } }
+.arch .arrow { color: var(--lc, var(--muted)); opacity: .85; }
+.arch .panel { --lc: var(--sec, var(--accent)); border-top: 3px solid var(--lc); background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 9%, transparent), var(--bg2) 45%); transition: border-color .25s; }
+.arch .panel .layer-tag { color: var(--lc); font-weight: 600; }
+.arch .panel .item { border-left: 3px solid var(--lc); background: color-mix(in srgb, var(--lc) 6%, transparent); padding: 8px 10px; border-radius: 0 8px 8px 0; }
+.arch .panel .item a { color: var(--lc); }
+.arch .flowlist li::before { color: var(--lc, var(--sec, var(--accent))); background: color-mix(in srgb, var(--lc, var(--sec, var(--accent))) 18%, transparent); border: 1px solid color-mix(in srgb, var(--lc, var(--sec, var(--accent))) 55%, transparent); }
+.arch .flowlist li.on { color: var(--text); }
+.arch .flowlist li.on::before { background: var(--lc, var(--accent)); color: #fff; }

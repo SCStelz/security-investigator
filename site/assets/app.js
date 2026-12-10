@@ -213,19 +213,21 @@ VIEWS.architecture = {
     const stack = h('div', { class: 'stack' });
     const layerEls = {};
     const counts = { skills: S.skills.length, queries: S.queries.length, mcp: S.mcp.servers.length };
+    const layerColor = {}; A.layers.forEach((L, i) => { layerColor[L.id] = ACCENTS[i % ACCENTS.length]; });
     function select(id) {
       Object.entries(layerEls).forEach(([k, el]) => el.classList.toggle('on', k === id));
+      panel.style.setProperty('--lc', layerColor[id]);
       const L = A.layers.find((l) => l.id === id); const items = L.items.length ? L.items : (dyn[id] ? dyn[id]() : []);
       panel.replaceChildren(h('span', { class: 'layer-tag' }, L.tagline), h('h2', null, L.name), h('p', null, L.detail),
         h('div', { class: 'items' }, items.map((it) => h('div', { class: 'item' }, h('b', null, it.name), h('span', null, it.detail), it.href ? h('div', null, h('a', { href: it.href }, 'Explore →')) : null))));
     }
     A.layers.forEach((L, i) => {
-      const el = h('div', { class: 'layer', tabindex: 0, role: 'button', onclick: () => select(L.id), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(L.id); } } },
+      const el = h('div', { class: 'layer', style: `--lc:${layerColor[L.id]}`, tabindex: 0, role: 'button', onclick: () => select(L.id), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(L.id); } } },
         counts[L.id] ? h('span', { class: 'tag n' }, counts[L.id]) : null, h('b', null, L.name), h('small', null, L.tagline));
-      layerEls[L.id] = el; stack.append(el); if (i < A.layers.length - 1) stack.append(h('div', { class: 'arrow', 'aria-hidden': 'true' }, '↓'));
+      layerEls[L.id] = el; stack.append(el); if (i < A.layers.length - 1) stack.append(h('div', { class: 'arrow', style: `--lc:${layerColor[A.layers[i + 1].id]}`, 'aria-hidden': 'true' }, '↓'));
     });
-    const flowEls = A.flow.map((t) => h('li', null, t));
     const groups = [['analyst'], ['copilot', 'instructions'], ['skills', 'queries'], ['mcp', 'data'], ['outputs']];
+    const flowEls = A.flow.map((t, i) => h('li', { style: `--lc:${layerColor[(groups[i] || groups[groups.length - 1])[0]]}` }, t));
     function play() {
       clearTimers(); const btn = $('#playFlow'); btn.disabled = true;
       groups.forEach((g, i) => later(() => {
@@ -238,7 +240,7 @@ VIEWS.architecture = {
     main.append(
       h('div', { class: 'page-head' }, h('h1', null, 'Architecture'), h('p', null, 'Click any layer to see what it does and what it contains, or follow a single request end to end.')),
       h('div', { class: 'arch' }, h('div', null, stack,
-          h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', null, 'Follow a request'), h('ol', { class: 'flowlist' }, flowEls),
+          h('div', { class: 'card accent', style: `margin-top:14px;--c:${ACCENTS[1]}` }, h('h3', null, 'Follow a request'), h('ol', { class: 'flowlist' }, flowEls),
             h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn primary', id: 'playFlow', onclick: play }, '▶ Play')))),
         h('div', { class: 'arch-side' }, panel)));
     select('copilot');
@@ -389,12 +391,31 @@ VIEWS['mission-control'] = {
   render(main) {
     const M = S.mc; const shot = h('div', { class: 'mc-pane' });
     const tabs = h('div', { class: 'mc-tabs', role: 'tablist' });
+    const imgTabs = M.tabs.filter((x) => x.image);
+    function openLightbox(startId) {
+      let i = Math.max(0, imgTabs.findIndex((x) => x.id === startId));
+      const img = h('img', { alt: '' }); const cap = h('div', { class: 'lb-cap' }); const count = h('span', { class: 'lb-count' });
+      const prev = h('button', { class: 'lb-nav prev', 'aria-label': 'Previous screenshot', onclick: (e) => { e.stopPropagation(); show(i - 1); } }, '‹');
+      const next = h('button', { class: 'lb-nav next', 'aria-label': 'Next screenshot', onclick: (e) => { e.stopPropagation(); show(i + 1); } }, '›');
+      const box = h('div', { class: 'lightbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mission Control screenshot', onclick: () => close() },
+        h('button', { class: 'lb-close', 'aria-label': 'Close', onclick: (e) => { e.stopPropagation(); close(); } }, '×'),
+        prev, next, h('figure', { class: 'lb-fig', onclick: (e) => e.stopPropagation() }, img, h('figcaption', null, cap, count)));
+      function show(n) {
+        i = (n + imgTabs.length) % imgTabs.length; const t = imgTabs[i];
+        img.src = t.image; img.alt = t.alt || t.label; cap.textContent = `${t.icon} ${t.label}: ${t.caption || ''}`;
+        count.textContent = `${i + 1} / ${imgTabs.length}`;
+        prev.hidden = next.hidden = imgTabs.length < 2;
+      }
+      function onKey(e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') show(i - 1); else if (e.key === 'ArrowRight') show(i + 1); }
+      function close() { document.removeEventListener('keydown', onKey); box.remove(); document.body.classList.remove('lb-open'); }
+      document.addEventListener('keydown', onKey); document.body.classList.add('lb-open'); document.body.append(box); show(i);
+    }
     function pick(id) {
       mcTab = id; const t = M.tabs.find((x) => x.id === id);
       tabs.querySelectorAll('button').forEach((b) => { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
       shot.replaceChildren(
         h('div', { class: 'mc-pane-text' }, h('h3', null, t.headline), h('ul', null, t.points.map((p) => h('li', null, p)))),
-        t.image ? h('figure', { class: 'shot' }, h('a', { href: t.image, target: '_blank', rel: 'noopener', title: 'Open full size' }, h('img', { src: t.image, alt: t.alt, loading: 'lazy' })), h('figcaption', null, t.caption))
+        t.image ? h('figure', { class: 'shot' }, h('a', { href: t.image, title: 'Click to enlarge', onclick: (e) => { e.preventDefault(); openLightbox(t.id); } }, h('img', { src: t.image, alt: t.alt, loading: 'lazy' })), h('figcaption', null, t.caption, ' ', h('em', null, '(click to enlarge)')))
           : h('div', { class: 'shot placeholder' }, h('span', null, t.icon), h('p', null, `${t.label} tab`)));
     }
     M.tabs.forEach((t) => tabs.append(h('button', { class: 'mc-tab', role: 'tab', 'data-id': t.id, onclick: () => pick(t.id) }, `${t.icon} ${t.label}`)));
