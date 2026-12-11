@@ -93,6 +93,17 @@ Open the shortcut, then:
 
 Tokens are stored under that profile's `COPILOT_HOME`, so they persist and refresh without prompting again.
 
+### Known limitation: GitHub Copilot sign-in is shared between profile windows
+
+The Microsoft and MCP sign-ins are kept per profile, but the **GitHub Copilot sign-in in VS Code is not**. In testing, signing in to GitHub in one profile window caused the other profile windows to ask for a GitHub sign-in again the next time they were opened. This happened with the same GitHub account in every window and with the device-code sign-in flow (`github-authentication.preferDeviceCodeFlow`). The cause was not confirmed; the VS Code GitHub authentication log shows sessions being read from the OS keychain, which separate `--user-data-dir` folders do not isolate.
+
+What this means in practice:
+
+- Expect a quick **Sign in to GitHub Copilot** prompt when you switch to a different profile window. It takes a few seconds.
+- Only the GitHub sign-in is affected. Your Sentinel, Graph and other MCP sign-ins, the per-tenant `config.json`, and the Microsoft accounts stay separate and are not re-prompted.
+- This is still much cheaper than the alternative of signing every MCP server out and back in whenever you change tenants.
+- Using the same GitHub account in every profile avoids a mismatch between windows.
+
 ---
 
 ## Pair each profile with its `config.json`
