@@ -238,6 +238,8 @@ DELETE /beta/security/rules/detectionRules/{id}      — Delete
 
 Valid device identifiers: `deviceId`, `deviceName`, `remoteDeviceName`, `targetDeviceName`, `destinationDeviceName`
 
+**Choosing the device identifier — prefer `deviceId` on Defender device tables.** When the query reads a Defender XDR table that outputs `DeviceId` (`DeviceProcessEvents`, `DeviceFileEvents`, `DeviceNetworkEvents`, `DeviceEvents`, `DeviceLogonEvents`, …), set `identifier: deviceId` and project `DeviceId`. It binds the alert to the MDE machine entity by its unique, stable ID (`entityIdFields: DeviceId`), whereas `deviceName` binds a host-name field that can be a short name or FQDN, reused, or renamed, and correlates less reliably. Keep `DeviceName` in the output for alert-title placeholders. Use `deviceName` only where `DeviceId` does not exist (Sentinel / Log Analytics tables such as `SecurityEvent`, where the examples below alias `DeviceName = Computer`). `query_file_wizard_links.py` upgrades a `deviceName` identifier to `deviceId` for Defender tables when it knows the output columns (`--cols-file`), but the metadata is the source for Graph deployments, so author `deviceId` directly rather than relying on the upgrade.
+
 **User asset:**
 ```json
 {
@@ -1171,7 +1173,7 @@ category: "Persistence"
 title: "Encoded PowerShell in Scheduled Task on {{DeviceName}}"
 impactedAssets:
   - type: device
-    identifier: deviceName
+    identifier: deviceId      # Defender device table: bind by DeviceId (project DeviceId; DeviceName stays available for the title)
 recommendedActions: "Investigate the scheduled task XML. Decode the base64 payload and check for malicious content."
 adaptation_notes: "Straightforward — already row-level, add mandatory columns"
 -->
@@ -1189,7 +1191,7 @@ adaptation_notes: "Straightforward — already row-level, add mandatory columns"
 | `schedule` | If cd_ready | `"0"` / `"1H"` / `"3H"` / `"12H"` / `"24H"` | Detection frequency. `"0"` = NRT (single-table, no joins/unions) |
 | `category` | If cd_ready | string | Alert category (see [API Reference](#api-reference) for valid values) |
 | `title` | No | string | Dynamic alert title with `{{ColumnName}}` placeholders. Falls back to query heading if omitted. **Limit: max 3 unique `{{Column}}` references across `title` AND `description` combined** (see [Pitfall 14](#pitfall-14-max-3-unique-dynamic-columns-across-title--description)) |
-| `impactedAssets` | If cd_ready | array | Asset entities to extract. Each entry: `type` (`device`/`user`/`mailbox`, or a cloud type `azureResource`/`amazonResource`/`googleCloudResource`/`cloudApplication`) + `identifier` (predefined API value, e.g., `accountUpn`, `deviceName` — see [Impacted Asset Types](#impacted-asset-types); cloud identifiers in [Cloud asset types](#cloud-asset-types-wizard-link-and-graph)). The deploy script derives the required `entityMappings` column binding from these automatically (see [Entity Mappings](#entity-mappings--required-column-binding) / [Pitfall 19](#pitfall-19-impactedassets-alone-is-silently-dropped--entitymappings-is-the-real-binding)). Optional per-entry `column` overrides the derived (PascalCase) column name |
+| `impactedAssets` | If cd_ready | array | Asset entities to extract. Each entry: `type` (`device`/`user`/`mailbox`, or a cloud type `azureResource`/`amazonResource`/`googleCloudResource`/`cloudApplication`) + `identifier` (predefined API value, e.g., `accountUpn`, `deviceId` — **prefer `deviceId` over `deviceName` for Defender device tables**, `deviceName` only for Sentinel/LA tables without `DeviceId`; see [Impacted Asset Types](#impacted-asset-types); cloud identifiers in [Cloud asset types](#cloud-asset-types-wizard-link-and-graph)). The deploy script derives the required `entityMappings` column binding from these automatically (see [Entity Mappings](#entity-mappings--required-column-binding) / [Pitfall 19](#pitfall-19-impactedassets-alone-is-silently-dropped--entitymappings-is-the-real-binding)). Optional per-entry `column` overrides the derived (PascalCase) column name |
 | `recommendedActions` | No | string | Triage guidance shown in the alert. Omit if not needed |
 | `responseActions` | No | array | **PROHIBITED** — must always be omitted or empty `[]`. Response actions must only be configured manually in the Defender portal |
 | `adaptation_notes` | No | string | Human-readable notes on what adaptation is needed (for the summary table) |
