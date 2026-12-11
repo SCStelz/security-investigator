@@ -109,9 +109,83 @@ config.json        <- the active one (gitignored)
 Copy-Item config.json.contoso config.json -Force
 ```
 
-`config.json` and `config.json.*` are gitignored. If you document tenant selection in `AGENTS.md` (for example, "when I say *contoso*, copy `config.json.contoso` over `config.json`"), the agent can perform the copy for you and then confirm the tenant before running tenant-scoped tools.
+`config.json` and `config.json.*` are gitignored.
 
-> **Caveat when running profiles side by side:** `config.json` is a single shared file in the repo. Two windows on two tenants can overwrite each other's selection. Either switch it deliberately whenever you change windows, or keep a separate clone or `git worktree` of the repo per tenant so each has its own `config.json`.
+#### Optional: let the agent switch `config.json` for you
+
+Add a section like the one below to your personal `AGENTS.md` (it is gitignored in this repo, so it stays on your machine). When you name a tenant in a prompt, for example "use **contoso**" or "run this against **fabrikam**", the agent copies the matching file for you and confirms the tenant before running anything.
+
+```markdown
+## Tenant Selection — Multi-Config Shortcut
+
+I keep one config file per tenant next to `config.json`. When I name one of these tenants
+(for example "use **contoso**", "switch to **fabrikam**", or just mention the name as the
+target), **activate that config before running any tenant-scoped tool** by copying the
+matching file over `config.json`:
+
+    Copy-Item config.json.<name> config.json -Force
+
+| Name | Config file | tenant_id | sentinel_workspace_id |
+|------|-------------|-----------|------------------------|
+| **contoso** | `config.json.contoso` | `<contoso-tenant-id>` | `<contoso-workspace-id>` |
+| **fabrikam** | `config.json.fabrikam` | `<fabrikam-tenant-id>` | `<fabrikam-workspace-id>` |
+
+Rules:
+- After copying, **confirm which tenant is now active** (state the name and tenant_id) before proceeding.
+- All scripts and the Azure MCP server read `config.json`, so the copy makes the selection take effect there.
+- The copy does **not** change the signed-in account of the hosted Sentinel, Graph or Perception
+  MCP servers. Before trusting results, check that `list_sentinel_workspaces` and the `tenantId`
+  from `ListIncidents` match the active tenant. If they do not, stop and tell me to switch profiles.
+- If I haven't named a tenant and `config.json` already exists, use what is in `config.json`.
+  Don't switch on your own.
+- `config.json` and `config.json.*` are gitignored. Never commit them.
+```
+
+> Keep real tenant and workspace IDs only in your own gitignored `AGENTS.md` and `config.json.*` files, never in committed docs. The agent can switch the repo config this way, but it cannot change which account an already running MCP server is signed in as. Use the per-tenant profiles above for that.
+
+### One repo or one clone per tenant?
+
+`config.json` is a single file in the repo, and so are several other pieces of local state. Decide up front how you want to handle that, because it affects what you share across tenants and what stays separate.
+
+**Local state that lives in the repo folder** (all gitignored):
+
+| Item | Holds |
+|------|-------|
+| `config.json` | Active tenant ID, workspace ID, subscription |
+| `reports/` | Generated investigation and scan reports |
+| `.mission-control/` | Mission Control findings, archives, prefs, cost estimates and activity |
+| `temp/` | Scratch files, enrichment output, session caches |
+| `.env`, `.mcp.json` | Enrichment API tokens and the workspace MCP server list |
+
+#### Option A: one repo, switch `config.json`
+
+Keep a single checkout and copy the right `config.json.<tenant>` over `config.json` when you change tenants.
+
+| Pros | Cons |
+|------|------|
+| One set of `reports/` and one Mission Control findings list, so everything is in one place | You must flip `config.json` every time you change windows |
+| One checkout to update, customize and build (venv, MCP Apps) | Two windows on two tenants at once can overwrite each other's selection, so a query may run against the wrong tenant's settings |
+| Your local query, skill and memory edits apply to every tenant | Reports and findings from all tenants mix in the same folders, so tenant separation depends on file names and your own discipline |
+| Least disk space and setup | Harder to hand over, archive or delete one tenant's data |
+
+Best when you work on one tenant at a time and want a single combined view.
+
+#### Option B: one clone (or `git worktree`) per tenant
+
+Give each tenant its own folder, each with its own `config.json` set once. Point that tenant's [desktop shortcut](#2-create-the-desktop-shortcut) at its folder.
+
+| Pros | Cons |
+|------|------|
+| `config.json` is set once and never flipped | Reports and Mission Control findings are not shared, so there is no combined view across tenants |
+| Windows can run side by side without overwriting each other | Mission Control starts empty in each clone |
+| Reports, findings and `temp/` are separated per tenant, so each tenant's data is easy to review, archive or delete | Each clone needs its own `config.json`, `.env`, `.mcp.json` (or the user-scope file), Python venv and built MCP Apps |
+| No chance of mixing one tenant's findings into another's | Updates (`git pull`) and local customizations must be repeated per clone |
+
+With `git worktree`, the clones share one `.git` history, so a single fetch updates all of them. A branch can only be checked out in one worktree at a time, so give each tenant its own branch. Gitignored files such as `config.json` and `.env` are not copied automatically; use the post-checkout hook described in the [README](../README.md#post-checkout-workflow-persist-config-into-each-session) to seed them.
+
+Best when you run tenants concurrently, or when customer or tenant data must stay separate.
+
+> **Tip:** the README places tenant context memory under `~/.copilot/memories/`, and `COPILOT_HOME` replaces that whole folder, so with the per-tenant profiles in this guide it should already be separate per tenant (check this in your own setup). The choice above only decides how the repo-local state is handled.
 
 ---
 
