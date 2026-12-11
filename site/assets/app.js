@@ -126,7 +126,7 @@ function route() {
     const main = $('#main'); main.replaceChildren();
     view.render(main, params);
     main.querySelectorAll('.cards').forEach((grid) => [...grid.children].forEach((c, i) => {
-      if (c.classList.contains('card') && !c.classList.contains('accent') && !c.classList.contains('click')) { c.classList.add('accent'); c.style.setProperty('--c', ACCENTS[i % ACCENTS.length]); }
+      if (c.classList.contains('card') && !c.classList.contains('accent') && !c.classList.contains('soft') && !c.classList.contains('click')) { c.classList.add('accent'); c.style.setProperty('--c', ACCENTS[i % ACCENTS.length]); }
     }));
     current = { key };
     if (!arg) window.scrollTo(0, 0);
@@ -183,7 +183,7 @@ VIEWS[''] = {
             h('a', { class: 'btn', href: '#/architecture' }, 'See the architecture'),
             h('a', { class: 'btn', href: `https://github.com/${S.meta.repo}`, target: '_blank', rel: 'noopener' }, 'View on GitHub'))),
         h('div', { class: 'flowcard', 'aria-live': 'polite' }, tabs, box, h('a', { class: 'ex-link', href: `#/usecases?case=${EXAMPLES[0].uc}` }, 'See the full walkthrough and example finding →'))),
-      h('div', { class: 'stats' }, stats.map(([k, label, href], i) => h('a', { class: 'stat card', href, style: `--c:${ACCENTS[i % ACCENTS.length]}` }, h('b', { 'data-n': c[k] }, '0'), h('span', null, label)))),
+      h('div', { class: 'stats' }, stats.map(([k, label, href], i) => h('a', { class: 'stat card', href }, h('b', { 'data-n': c[k] }, '0'), h('span', null, label)))),
       h('div', { class: 'section' }, h('h2', null, 'Explore'),
         h('div', { class: 'cards' }, [
           ['Architecture', 'How a question flows from you to GitHub Copilot, skills, MCP servers and data, and back.', '#/architecture'],
@@ -193,14 +193,14 @@ VIEWS[''] = {
           ['Mission Control', 'The GitHub Copilot app canvas that launches skills, collects findings and tracks cost.', '#/mission-control'],
           ['MITRE coverage', 'A heatmap of ATT&CK techniques covered by the query library.', '#/mitre'],
           ['Use cases', 'Guided walkthroughs: triage, compromised user, IoC, posture, threat-intel campaigns.', '#/usecases'],
-        ].map(([t, d, href], i) => h('a', { class: 'card accent', href, style: `--c:${ACCENTS[i % ACCENTS.length]}` }, h('h3', null, t), h('p', null, d))))),
+        ].map(([t, d, href], i) => h('a', { class: 'card soft', href }, h('h3', null, t), h('p', null, d))))),
       h('div', { class: 'section' }, h('h2', null, 'Design principles'),
         h('div', { class: 'cards' }, [
           ['Evidence over guesses', 'Every finding must come from tool output. Absence is stated explicitly and risk ratings cite their evidence.'],
           ['Verified queries first', 'Skills reuse schema-checked KQL with documented table pitfalls instead of improvising.'],
           ['Human-approved remediation', 'No state-changing commands: the agent hands you audited portal paths instead.'],
           ['Composable skills', 'Small workflows chain together: a pulse scan points to a user investigation, which points to session tracing.'],
-        ].map(([t, d]) => h('div', { class: 'card' }, h('h3', null, t), h('p', null, d))))));
+        ].map(([t, d]) => h('div', { class: 'card soft' }, h('h3', null, t), h('p', null, d))))));
     playExample(box, 0);
     main.querySelectorAll('[data-n]').forEach((el) => {
       const target = +el.dataset.n; const t0 = performance.now();

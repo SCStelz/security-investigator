@@ -67,8 +67,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px 20px 60px; min-heig
   background: radial-gradient(520px 220px at 18% 40%, rgba(68,147,248,.16), transparent 70%), radial-gradient(420px 200px at 82% 30%, rgba(163,113,247,.13), transparent 70%); }
 .grad { background: linear-gradient(90deg, #4493f8, #a371f7 60%, #db61a2); -webkit-background-clip: text; background-clip: text; color: transparent; }
 [data-theme="light"] .grad { background: linear-gradient(90deg, #0969da, #8250df 60%, #bf3989); -webkit-background-clip: text; background-clip: text; }
-.stat { border-top: 3px solid var(--c, var(--accent)); }
-.stat b { color: var(--c, var(--text)); }
+.stat b { color: var(--text); }
+a.stat:hover, a.card.soft:hover { border-color: var(--accent); box-shadow: 0 6px 20px -12px var(--accent); }
 .card.accent { border-top: 3px solid var(--c, var(--accent)); }
 .card.accent h3 { color: var(--text); }
 a.card.accent:hover { border-color: var(--c, var(--accent)); box-shadow: 0 6px 20px -10px var(--c, var(--accent)); }
