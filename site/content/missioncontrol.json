@@ -1,9 +1,9 @@
 {
   "tagline": "A control plane for investigations: the human launches work, the agent reports back to the same surface.",
-  "intro": "Mission Control is a canvas extension for the GitHub Copilot app. It renders beside the chat as an interactive dashboard of every skill and query in this project, then records what the agent finds so you can chase the next lead with one click. It is a launcher and a visual layer, not a new execution path: every click becomes an ordinary chat prompt, so all the global rules and skill workflows apply unchanged.",
+  "intro": "Mission Control is a canvas extension that runs in both VS Code (in a Copilot CLI session) and the GitHub Copilot app. It renders beside the chat as an interactive dashboard of every skill and query in this project, then records what the agent finds so you can chase the next lead with one click. It is a launcher and a visual layer, not a new execution path: every click becomes an ordinary chat prompt, so all the global rules and skill workflows apply unchanged.",
   "start": {
     "prompt": "Start Mission Control",
-    "note": "Self-registers from .github/extensions/skills-canvas/. No build step, no install. Requires the GitHub Copilot app (canvas extensions)."
+    "note": "Self-registers from .github/extensions/skills-canvas/. No build step, no install. Works in the GitHub Copilot app and in VS Code Copilot CLI sessions."
   },
   "tabs": [
     {

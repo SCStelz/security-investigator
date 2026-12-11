@@ -60,16 +60,19 @@ npm run start:stdio
 
 ## MCP Client Configuration
 
-Add to your `.vscode/mcp.json`:
+Add to the workspace-root `.mcp.json` (or `~/.copilot/mcp-config.json`; see `.mcp.json.template` in the repo root):
 
 ```json
 {
-  "servers": {
-    "sentinel-heatmap": {
+  "mcpServers": {
+    "custom-sentinel-heatmap": {
+      "tools": ["*"],
+      "type": "stdio",
       "command": "node",
-      "args": ["<path-to>/mcp-apps/sentinel-heatmap-server/dist/main.js", "--stdio"],
-      "type": "stdio"
+      "args": ["mcp-apps/sentinel-heatmap-server/dist/main.js", "--stdio"]
     }
   }
 }
 ```
+
+Use an absolute path to `dist/main.js` in the user-scope `mcp-config.json`.

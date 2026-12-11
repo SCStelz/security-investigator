@@ -135,14 +135,8 @@ If the MCP results and `config.json` disagree, the MCP sign-in is on a different
 |----------|--------------|
 | Copying `config.json` and expecting MCP servers to follow | The hosted MCP servers use the cached account, not `config.json`. |
 | Setting `COPILOT_HOME` inside a running chat or terminal | The host process already started; each tool call also runs in a child process whose environment is discarded. |
-| Merging `.vscode/mcp.json`, `.mcp.json` and `~/.copilot/mcp-config.json` into one file | The formats differ (`servers` with comments and `${workspaceFolder}` for VS Code; strict-JSON `mcpServers` for the Copilot app and CLI). Merging does not separate sign-ins either. |
+| Merging `.mcp.json` and `~/.copilot/mcp-config.json` into one file | Both use the same `mcpServers` format, but they are different scopes (project vs user). Merging does not separate sign-ins either. The deprecated `.vscode/mcp.json` uses a different `servers` format. |
 | `code --profile <name>` | VS Code profiles open inside the already-running instance, so a new environment variable is not applied. |
-
----
-
-## Other option: pin the tenant with a header (untested here)
-
-The [README](../README.md#mcp-config-for-the-app) documents an `x-mcp-client-tenant-id` header you can add to `sentinel-data-mcp`, `sentinel-triage-mcp` and `Graph-mcp-server` entries in `mcp-config.json`. It is intended for accounts that can reach several tenants (guest/B2B or CSP). This guide's profile approach has not been combined with or compared against it, so test it in your environment and confirm with the [verification checks](#verify-the-active-tenant) before relying on it.
 
 ---
 

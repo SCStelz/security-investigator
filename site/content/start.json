@@ -5,7 +5,7 @@
     "prompt": "Review https://github.com/SCStelz/security-investigator/tree/main#-setup (the Setup section of the README) and guide me through deploying it. Ask me a few questions first (GitHub Copilot surface, OS, Sentinel/Defender/Entra access, optional pieces). Check my machine with read-only commands, then go one step at a time: say what and why, show the exact command or edit, and wait for my OK before changing anything. Never ask me to paste secrets into chat; tell me which gitignored file (config.json, .env) to fill in myself. Verify each step, and finish with a Threat Pulse scan as a smoke test."
   },
   "prereqs": [
-    {"name": "GitHub Copilot", "detail": "VS Code with GitHub Copilot Chat (agent mode), the GitHub Copilot app, or GitHub Copilot CLI."},
+    {"name": "GitHub Copilot", "detail": "The GitHub Copilot app, or VS Code with a Copilot CLI session (best: canvas extensions and MCP user scope). The deprecated VS Code local agent does not support canvases."},
     {"name": "Microsoft Sentinel + Defender XDR", "detail": "A Sentinel workspace connected to the Defender portal, with the data lake enabled for >30-day lookbacks."},
     {"name": "Permissions", "detail": "Log Analytics Reader (min), Security Reader, plus Graph read scopes for identity skills."},
     {"name": "Python 3 and Azure CLI", "detail": "Python for IP enrichment; Azure CLI for a few ingestion/rule inventory skills."},
@@ -15,8 +15,8 @@
     {"title": "Clone and open", "code": "git clone https://github.com/SCStelz/security-investigator.git\ncode security-investigator", "note": "The skills and instructions load automatically from .github/."},
     {"title": "Python environment", "code": "python -m venv .venv\n.venv\\Scripts\\Activate.ps1\npip install --require-hashes -r requirements.lock", "note": "On macOS/Linux activate with: source .venv/bin/activate"},
     {"title": "Configure your tenant", "code": "copy config.json.template config.json\ncopy .env.template .env", "note": "Add your Sentinel workspace ID and tenant ID to config.json, enrichment keys to .env. Both files are gitignored."},
-    {"title": "Connect MCP servers", "code": "copy .vscode\\mcp.json.template .vscode\\mcp.json", "note": "Sign in with Entra ID when prompted. Using the GitHub Copilot app or CLI? Use the user-scope template in .copilot/."},
-    {"title": "Run your first scan", "code": "Run a threat pulse scan", "note": "Type this into GitHub Copilot Chat in agent mode. Follow the drill-down recommendations from there."}
+    {"title": "Connect MCP servers", "code": "copy .copilot\\mcp-config.json.template $env:USERPROFILE\\.copilot\\mcp-config.json", "note": "Recommended. One user-scope file configures every platform server and is read by Copilot CLI sessions (in VS Code or a terminal) and the GitHub Copilot app, so Mission Control and multi-tenant profiles work in both. On macOS/Linux: cp .copilot/mcp-config.json.template ~/.copilot/mcp-config.json (merge manually if you already have one). Sign in with Entra ID when prompted.", "link": {"label": "Working across multiple tenants? See the multi-tenant setup guide →", "href": "https://github.com/SCStelz/security-investigator/blob/main/docs/multi-tenant-setup.md"}, "alt": {"label": "Prefer a project-level file? Use .mcp.json", "code": "copy .mcp.json.template .mcp.json"}},
+    {"title": "Run your first scan", "code": "Run a threat pulse scan", "note": "Type this into your GitHub Copilot session. Follow the drill-down recommendations from there."}
   ],
   "prompts": [
     {"prompt": "Run a threat pulse scan", "skill": "threat-pulse"},

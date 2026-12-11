@@ -38,8 +38,8 @@ copy .env.template .env
 #    Copilot CLI sessions (in VS Code) and the GitHub Copilot app
 copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
 #    All platform servers are pre-configured — set a GITHUB_TOKEN env var for kql-search.
-#    See "MCP config for the app" below. Using the local VS Code agent instead?
-#    copy .vscode\mcp.json.template .vscode\mcp.json
+#    See "MCP config for the app" below. Prefer a project-level file instead?
+#    copy .mcp.json.template .mcp.json
 
 # 5. Open a Copilot CLI session (in VS Code or the GitHub Copilot app) and start with:
 #    "Run a threat pulse scan"   or   "Start Mission Control"
@@ -274,8 +274,7 @@ security-investigator/
 ├── .env.template                # Token template (committed to Git)
 ├── requirements.txt             # Python dependencies
 ├── requirements.lock            # Hash-verified dependency lockfile
-├── .vscode/
-│   └── mcp.json.template       # VS Code MCP server config template (copy to mcp.json)
+├── .mcp.json.template           # Workspace MCP config template (copy to .mcp.json; read by the Copilot harness)
 ├── .copilot/
 │   └── mcp-config.json.template # GitHub Copilot app/CLI MCP config template (copy to ~/.copilot/mcp-config.json)
 ├── .github/
@@ -507,20 +506,15 @@ Then set a `GITHUB_TOKEN` environment variable ([GitHub PAT](https://github.com/
 
 See [MCP config for the app](#mcp-config-for-the-app) for the full steps, optional MCP Apps and tenant pinning.
 
-<details>
-<summary><b>Alternative: local VS Code agent (<code>.vscode/mcp.json</code>)</b></summary>
-
-If you use VS Code's local agent instead of a Copilot CLI session, copy the VS Code template (all platform servers + 3 optional MCP Apps are pre-configured):
+**Share the server list with the project instead:** copy [`.mcp.json.template`](.mcp.json.template) to `.mcp.json` at the workspace root (gitignored). It uses the same Copilot-harness format as `mcp-config.json`, supports comments, reads secrets from environment variables (`${GITHUB_TOKEN}`), and includes the optional MCP Apps with workspace-relative paths. This replaces the deprecated `.vscode/mcp.json`.
 
 ```powershell
-copy .vscode/mcp.json.template .vscode/mcp.json
+copy .mcp.json.template .mcp.json
 ```
 
-The template includes inline documentation for each server. On first use, VS Code will prompt for the Entra ID logins above and a [GitHub PAT](https://github.com/settings/tokens/new) for KQL Search MCP (`public_repo` scope).
+> 💡 **Red squiggles in `.mcp.json`?** The file uses comments (JSONC). Set the language mode to **JSON with Comments**, or add `"files.associations": { ".mcp.json": "jsonc" }` to your VS Code settings. The Copilot runtime reads the file fine either way.
 
-> ⚠️ Local agent sessions do not support canvas extensions, so Mission Control is not available there, and this file is not read by Copilot CLI sessions or the app.
-
-</details>
+> ⚠️ **Coming from `.vscode/mcp.json`?** VS Code's Local harness is deprecated (removal planned for February 2027), and `.vscode/mcp.json` uses its editor-managed `servers` format with `${input:...}` prompts. Move your servers into `.mcp.json` or `~/.copilot/mcp-config.json`, and supply secrets such as the GitHub PAT through environment variables. Local agent sessions do not support canvas extensions, so Mission Control is only available in Copilot CLI sessions and the app.
 
 See [MCP Server Setup](#-mcp-server-setup) below for per-server permissions and installation guides.
 
@@ -557,7 +551,7 @@ It works in **VS Code** (Chat view and Agents window) and in the **[GitHub Copil
 
 > 💬 **"Start Mission Control"**
 
-> **MCP servers:** Copilot harness sessions read MCP servers from user scope (`~/.copilot/mcp-config.json`), not `.vscode/mcp.json`. See [MCP config for the app](#mcp-config-for-the-app) — the same file and template apply to Copilot CLI sessions in VS Code.
+> **MCP servers:** Copilot harness sessions read MCP servers from user scope (`~/.copilot/mcp-config.json`) or a workspace-root `.mcp.json`, not the deprecated `.vscode/mcp.json`. See [MCP config for the app](#mcp-config-for-the-app) — the same files and templates apply to Copilot CLI sessions in VS Code.
 
 The panel opens with three tabs:
 
@@ -599,16 +593,16 @@ The app behaves slightly differently from VS Code. The most important difference
 
 | Concern | VS Code | GitHub Copilot app |
 |---|---|---|
-| **MCP config** | `.vscode/mcp.json` (per workspace) for local VS Code agent sessions | **User scope:** `~/.copilot/mcp-config.json` — also used by **Copilot CLI sessions in VS Code**. Start from [`.copilot/mcp-config.json.template`](.copilot/mcp-config.json.template) (see [MCP config for the app](#mcp-config-for-the-app) below). The platform servers and the `kql-search` `GITHUB_TOKEN` go here, not in `.vscode/mcp.json`. Authenticate once interactively so OAuth tokens cache and refresh silently in scheduled runs. |
+| **MCP config** | **User scope:** `~/.copilot/mcp-config.json`, or a workspace-root `.mcp.json` (Copilot CLI sessions). The legacy `.vscode/mcp.json` is deprecated. | **User scope:** `~/.copilot/mcp-config.json` — start from [`.copilot/mcp-config.json.template`](.copilot/mcp-config.json.template) (see [MCP config for the app](#mcp-config-for-the-app) below). The platform servers and the `kql-search` `GITHUB_TOKEN` go here. Authenticate once interactively so OAuth tokens cache and refresh silently in scheduled runs. |
 | **`config.json` / `.env`** | One copy in your workspace folder | Gitignored, so **absent in each new worktree** — must be copied in per session (see below). |
 | **Memory / tenant context** | VS Code AppData memory store (auto-loads ~200 lines) | `~/.copilot/memories/` (user) and `~/.copilot/memories/repo/` (repo). **Scheduled runs are non-interactive, so repo memory does NOT auto-load** — automation prompts must read the context file explicitly by path (the `automations/` definitions do this in STEP 1.5). |
 | **Sessions / workspace** | Single workspace folder, one branch | One git **worktree + branch per session**, created under your worktrees root (e.g. `~/copilot-worktrees/<repo>/<branch>`). Operate only inside the session worktree — never the main checkout. |
 
 #### MCP config for the app
 
-> ⭐ **Best-case setup.** `~/.copilot/mcp-config.json` is read by Copilot CLI sessions (in VS Code or a terminal) and by the GitHub Copilot app. Using this one file gives you canvas extensions (Mission Control), per-tenant profiles via `COPILOT_HOME`, and scheduled automations, without maintaining a separate `.vscode/mcp.json`.
+> ⭐ **Best-case setup.** `~/.copilot/mcp-config.json` is read by Copilot CLI sessions (in VS Code or a terminal) and by the GitHub Copilot app. Using this one file gives you canvas extensions (Mission Control), per-tenant profiles via `COPILOT_HOME`, and scheduled automations, without maintaining a separate project-level MCP file.
 
-The app (and Copilot CLI, including Copilot CLI sessions in VS Code) reads MCP servers from **user scope** (`~/.copilot/mcp-config.json`), not `.vscode/mcp.json`. The format differs from VS Code: top-level `mcpServers` key, strict JSON (no comments / `inputs` block), and no `${workspaceFolder}` variable. A ready-to-use template with all platform servers is provided:
+The app (and Copilot CLI, including Copilot CLI sessions in VS Code) reads MCP servers from **user scope** (`~/.copilot/mcp-config.json`) or a workspace-root `.mcp.json`, not the deprecated `.vscode/mcp.json`. The format differs from the old VS Code one: top-level `mcpServers` key, no `inputs` block or `${input:...}` prompts, no `${workspaceFolder}` variable, and secrets via braced environment-variable references such as `${GITHUB_TOKEN}`. A ready-to-use template with all platform servers is provided:
 
 ```powershell
 # Windows (merge manually if you already have a mcp-config.json)
@@ -651,13 +645,13 @@ Use `mcp-apps/sentinel-heatmap-server/dist/main.js` for the heatmap, and `mcp-ap
 
 #### Post-checkout workflow (persist config into each session)
 
-Because `config.json`, `.env`, and `.vscode/mcp.json` are gitignored, a freshly created worktree won't contain them. Set up a **`post-checkout` git hook** that copies them from your main checkout into the new worktree. Example (`.git/hooks/post-checkout`, marked executable):
+Because `config.json`, `.env`, and `.mcp.json` are gitignored, a freshly created worktree won't contain them. Set up a **`post-checkout` git hook** that copies them from your main checkout into the new worktree. Example (`.git/hooks/post-checkout`, marked executable):
 
 ```bash
 #!/usr/bin/env bash
 # Copy gitignored local config from the main checkout into a fresh worktree/session.
 MAIN="/path/to/your/main/checkout"     # adjust to your primary clone
-for f in config.json .env .vscode/mcp.json; do
+for f in config.json .env .mcp.json; do
   if [ ! -f "$f" ] && [ -f "$MAIN/$f" ]; then
     mkdir -p "$(dirname "$f")"
     cp "$MAIN/$f" "$f"
@@ -673,7 +667,7 @@ For **scheduled automations**, the workflow prompts in [`automations/`](automati
 
 ## 🔌 MCP Server Setup
 
-The system uses several Model Context Protocol (MCP) servers (the Perception server is optional). All are **pre-configured** in [.copilot/mcp-config.json.template](.copilot/mcp-config.json.template) — copy it to `~/.copilot/mcp-config.json` to get started (**recommended**; see [Step 3 above](#3-configure-mcp-servers) and [MCP config for the app](#mcp-config-for-the-app)). For VS Code's local agent, [.vscode/mcp.json.template](.vscode/mcp.json.template) is the alternative. The sections below document permissions, tools, and installation guides for each server.
+The system uses several Model Context Protocol (MCP) servers (the Perception server is optional). All are **pre-configured** in [.copilot/mcp-config.json.template](.copilot/mcp-config.json.template) — copy it to `~/.copilot/mcp-config.json` to get started (**recommended**; see [Step 3 above](#3-configure-mcp-servers) and [MCP config for the app](#mcp-config-for-the-app)). To keep the server list with the project instead, use [.mcp.json.template](.mcp.json.template). The sections below document permissions, tools, and installation guides for each server.
 
 ### At a Glance
 
@@ -745,7 +739,7 @@ Grant-EntraBetaMCPServerPermission -ApplicationName VisualStudioCode
 1. Extensions panel → Search "KQL Search MCP" → Install
 2. Command Palette → `KQL Search MCP: Set GitHub Token`
 
-**Option B: NPX** — already configured in `.vscode/mcp.json.template`. Just needs a [GitHub PAT](https://github.com/settings/tokens/new) with `public_repo` scope (prompted on first use).
+**Option B: NPX** — already configured in `.copilot/mcp-config.json.template` and `.mcp.json.template`. Just needs a [GitHub PAT](https://github.com/settings/tokens/new) with `public_repo` scope, supplied through the `GITHUB_TOKEN` environment variable.
 
 **Tools (34):** Schema intelligence, query validation, GitHub search, ASIM support for 331+ tables.
 
@@ -753,7 +747,7 @@ Grant-EntraBetaMCPServerPermission -ApplicationName VisualStudioCode
 
 **📖 [Installation Guide](https://github.com/MicrosoftDocs/mcp)**
 
-**One-click:** [Install in VS Code](https://vscode.dev/redirect/mcp/install?name=microsoft-learn&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Flearn.microsoft.com%2Fapi%2Fmcp%22%7D) — or already configured in `.vscode/mcp.json.template`.
+**One-click:** [Install in VS Code](https://vscode.dev/redirect/mcp/install?name=microsoft-learn&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Flearn.microsoft.com%2Fapi%2Fmcp%22%7D) — or already configured in `.copilot/mcp-config.json.template` and `.mcp.json.template`.
 
 **Tools:** `microsoft_docs_search`, `microsoft_docs_fetch`, `microsoft_code_sample_search`
 

@@ -145,19 +145,22 @@ npm run start:stdio
 
 ## MCP Client Configuration
 
-Add to your `.vscode/mcp.json`:
+Add to the workspace-root `.mcp.json` (or `~/.copilot/mcp-config.json`; see `.mcp.json.template` in the repo root):
 
 ```json
 {
-  "servers": {
-    "sentinel-geomap": {
+  "mcpServers": {
+    "custom-sentinel-geomap": {
+      "tools": ["*"],
+      "type": "stdio",
       "command": "node",
-      "args": ["<path-to>/mcp-apps/sentinel-geomap-server/dist/main.js", "--stdio"],
-      "type": "stdio"
+      "args": ["mcp-apps/sentinel-geomap-server/dist/main.js", "--stdio"]
     }
   }
 }
 ```
+
+Use an absolute path to `dist/main.js` in the user-scope `mcp-config.json`.
 
 ## Technical Notes
 

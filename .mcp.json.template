@@ -1,0 +1,149 @@
+{
+  // ============================================================
+  // Workspace MCP Server Configuration Template
+  // ============================================================
+  // Copy this file to .mcp.json at the workspace root (gitignored) and adjust as needed.
+  // Read natively by the Copilot harness: Copilot CLI sessions in VS Code, the Copilot CLI,
+  // and the GitHub Copilot app. This replaces the deprecated .vscode/mcp.json (Local harness).
+  //
+  // Preferred for personal use: ~/.copilot/mcp-config.json (see .copilot/mcp-config.json.template).
+  // Use this workspace file when you want the server list to travel with the project.
+  //
+  // Format notes (differences from .vscode/mcp.json):
+  //   - Top-level key is "mcpServers" (not "servers").
+  //   - No "inputs" block or ${input:...} prompts. Secrets come from environment variables
+  //     using the braced form ${NAME} (not ${env:NAME}).
+  //   - No ${workspaceFolder}. Local servers start in the workspace root, so use relative paths.
+  //   - "tools": ["*"] exposes all of a server's tools. Tool approvals still apply.
+  //
+  // Authentication:
+  //   - Sentinel Data Lake, Graph, Triage, Perception: browser sign-in on first use
+  //   - KQL Search: GITHUB_TOKEN environment variable (GitHub PAT, public_repo scope)
+  //   - Azure MCP Server: Azure CLI sign-in (az login --tenant <tenant_id>)
+  //   - Microsoft Learn: none
+  //
+  // Multi-tenant: the cached sign-in decides which tenant the hosted servers answer as.
+  // See docs/multi-tenant-setup.md for one-profile-per-tenant switching.
+  //
+  // Do not commit tokens or populated headers. .mcp.json is gitignored.
+  //
+  // Editor tip: this file uses comments (JSONC). If VS Code shows red squiggles, switch the
+  // language mode (bottom-right "JSON") to "JSON with Comments", or add to your settings:
+  //   "files.associations": { ".mcp.json": "jsonc" }
+  // ============================================================
+
+  "mcpServers": {
+    // ── Required MCP Servers ────────────────────────────────────
+
+    // 1. Sentinel Data Lake — KQL queries against Log Analytics workspace
+    //    Also bundles the Exposure Graph tools (find_blastradius, find_exposure_perimeter,
+    //    find_walkable_paths, find_connected_nodes, find_nodes, get_graph_context) and entity
+    //    analysis tools (analyze_user_entity, analyze_url_entity, analyze_application_entity).
+    //    Permissions: Log Analytics Reader (minimum), Sentinel Reader (recommended)
+    //    Docs: https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-get-started
+    "sentinel-data-mcp": {
+      "tools": ["*"],
+      "type": "http",
+      "url": "https://sentinel.microsoft.com/mcp/data-exploration"
+    },
+
+    // 2. Microsoft Graph — Entra ID identity, devices, risk detections
+    //    Permissions: User.Read.All, Device.Read.All, IdentityRiskEvent.Read.All
+    //    Docs: https://learn.microsoft.com/en-us/graph/mcp-server/get-started
+    "Graph-mcp-server": {
+      "tools": ["*"],
+      "type": "http",
+      "url": "https://mcp.svc.cloud.microsoft/enterprise"
+    },
+
+    // 3. Sentinel Triage — Advanced Hunting, Defender XDR incidents/alerts/entities
+    //    Permissions: SecurityReader role in Defender for Endpoint
+    //    Docs: https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-triage-tool
+    "sentinel-triage-mcp": {
+      "tools": ["*"],
+      "type": "http",
+      "url": "https://sentinel.microsoft.com/mcp/triage"
+    },
+
+    // 4. KQL Search — Schema intelligence, GitHub query discovery, ASIM validation
+    //    Prerequisite: set the GITHUB_TOKEN environment variable (PAT with public_repo scope)
+    //    Docs: https://www.npmjs.com/package/kql-search-mcp
+    "kql-search": {
+      "tools": ["*"],
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "kql-search-mcp@1.0.5"],
+      "env": {
+        "GITHUB_TOKEN": "${GITHUB_TOKEN}",
+        "FAVORITE_REPOS": "Azure/Azure-Sentinel,microsoft/Microsoft-365-Defender-Hunting-Queries"
+      }
+    },
+
+    // 5. Microsoft Learn — Official docs search and code samples (free, no auth)
+    //    Docs: https://github.com/MicrosoftDocs/mcp
+    "microsoft-learn": {
+      "tools": ["*"],
+      "type": "http",
+      "url": "https://learn.microsoft.com/api/mcp"
+    },
+
+    // 6. Azure MCP Server — Azure resource and Azure Monitor access (uses your Azure CLI sign-in)
+    //    Permissions: Contributor or Reader on the subscription
+    //    Docs: https://learn.microsoft.com/en-us/azure/developer/azure-mcp-server/overview
+    "azure-mcp-server": {
+      "tools": ["*"],
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@azure/mcp@latest", "server", "start"],
+      "env": {
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      }
+    },
+
+    // ── Optional MCP Server ────────────────────────────────────
+
+    // 7. Microsoft Perception — agentic security in the Defender portal (playbooks, sessions, reports).
+    //    Used only by the perception-* skills; delete this entry if you don't use them.
+    //    Prerequisites: Perception enabled in the tenant (Limited Public Preview, invitation-only),
+    //    Defender URBAC, Security Reader role or higher. Sign in when prompted.
+    //    Docs: https://learn.microsoft.com/en-us/security/agentic-security/agentic-security-mcp
+    "perception-mcp": {
+      "tools": ["*"],
+      "type": "http",
+      "url": "https://perception.microsoft.com/mcp"
+    },
+
+    // ── MCP Apps: Local Custom Servers (optional) ──────────────
+    // Build first: cd mcp-apps/<app> && npm install && npm run build
+    // Paths are relative to the workspace root. Delete entries you haven't built.
+
+    // Interactive geographic attack maps (custom visualization)
+    "custom-sentinel-geomap": {
+      "tools": ["*"],
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp-apps/sentinel-geomap-server/dist/main.js", "--stdio"]
+    },
+
+    // Interactive heatmap visualizations (custom visualization)
+    "custom-sentinel-heatmap": {
+      "tools": ["*"],
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp-apps/sentinel-heatmap-server/dist/main.js", "--stdio"]
+    },
+
+    // Add comments to Sentinel incidents via Logic App webhook
+    // Requires an Azure Logic App backend — see mcp-apps/sentinel-incident-comment/README.md
+    // Set SENTINEL_COMMENT_WEBHOOK_URL in your environment before starting.
+    "custom-sentinel-incident-comment": {
+      "tools": ["*"],
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp-apps/sentinel-incident-comment/dist/index.js", "--stdio"],
+      "env": {
+        "SENTINEL_COMMENT_WEBHOOK_URL": "${SENTINEL_COMMENT_WEBHOOK_URL}"
+      }
+    }
+  }
+}

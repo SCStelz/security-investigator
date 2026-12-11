@@ -452,7 +452,7 @@ VIEWS['mission-control'] = {
     const playLoop = () => { clearTimers(); steps.forEach((s) => s.classList.remove('on')); steps.forEach((s, i) => later(() => { steps.forEach((x) => x.classList.remove('on')); s.classList.add('on'); }, 200 + i * 1100)); later(() => steps.forEach((x) => x.classList.remove('on')), 200 + steps.length * 1100); };
 
     main.append(
-      h('div', { class: 'page-head' }, h('span', { class: 'layer-tag' }, 'GitHub Copilot app · canvas extension'), h('h1', null, 'Mission Control'), h('p', null, M.tagline)),
+      h('div', { class: 'page-head' }, h('span', { class: 'layer-tag' }, 'VS Code & GitHub Copilot app · canvas extension'), h('h1', null, 'Mission Control'), h('p', null, M.tagline)),
       h('div', { class: 'card', style: 'margin-bottom:18px' }, h('p', { style: 'color:var(--text)' }, M.intro),
         h('h3', { style: 'margin-top:8px' }, 'Start it'), promptRow(M.start.prompt), h('p', null, M.start.note)),
       h('h2', null, 'Five tabs, one surface'), tabs, shot,
@@ -564,7 +564,7 @@ VIEWS.start = {
       h('div', { class: 'card guided' }, h('span', { class: 'layer-tag' }, 'Fastest way in'), h('h2', { style: 'margin:0' }, G.title), h('p', { style: 'color:var(--text)' }, G.intro),
         h('div', { style: 'text-align:right' }, copyBtn(G.prompt, 'Copy prompt')), h('pre', { class: 'code prompt-block' }, h('code', null, G.prompt))),
       h('div', { class: 'section' }, h('h2', null, 'Or do it yourself'), h('h3', null, 'Prerequisites')), h('div', { class: 'cards' }, T.prereqs.map((p) => h('div', { class: 'card' }, h('h3', null, p.name), h('p', null, p.detail)))),
-      h('div', { class: 'section' }, h('h2', null, 'Setup'), h('div', { class: 'steps' }, T.steps.map((s) => h('div', { class: 'stepcard' }, h('h3', null, s.title), kqlLess(s.code), h('p', null, s.note))))),
+      h('div', { class: 'section' }, h('h2', null, 'Setup'), h('div', { class: 'steps' }, T.steps.map((s) => h('div', { class: 'stepcard' }, h('h3', null, s.title), kqlLess(s.code), h('p', null, s.note), s.link && h('a', { class: 'src-link', href: s.link.href, target: '_blank', rel: 'noopener noreferrer' }, s.link.label), s.alt && h('details', { class: 'alt' }, h('summary', null, s.alt.label), kqlLess(s.alt.code), s.alt.note && h('p', null, s.alt.note)))))),
       h('div', { class: 'section' }, h('h2', null, 'Prompts to try first'), T.prompts.map((p) => h('div', { class: 'prompt' }, h('code', null, p.prompt), p.skill ? h('a', { class: 'pill skill', href: `#/skills/${p.skill}` }, p.skill) : null, copyBtn(p.prompt)))),
       h('p', { class: 'count', style: 'margin-top:20px' }, h('a', { href: `https://github.com/${S.meta.repo}#readme`, target: '_blank', rel: 'noopener' }, 'Read the full README on GitHub →')));
   },

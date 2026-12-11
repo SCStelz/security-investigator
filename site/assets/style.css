@@ -415,3 +415,11 @@ body.map-full { overflow: hidden; }
 body.map-full .site-header, body.map-full header { visibility: hidden; }
 body.map-full #drawer { z-index: 56; }
 body.map-full #drawerMask { z-index: 55; }
+
+/* numbered surface steps (Mission Control) and collapsible alternatives (Get started) */
+.plainlist { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 6px; }
+details.alt { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+details.alt summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+details.alt summary:hover { color: var(--text); }
+.cards.surfaces { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 10px; }
+.plainlist { padding-left: 18px; margin: 0; }
