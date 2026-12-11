@@ -210,7 +210,7 @@ When CD intent is detected (Step 1), each query MUST include a `<!-- cd-metadata
 | `schedule` | If cd_ready | `"0"` (NRT), `"1H"`, `"3H"`, `"12H"`, `"24H"` |
 | `category` | If cd_ready | MITRE tactic (e.g., `Persistence`, `CredentialAccess`) |
 | `title` | Optional | Dynamic title with `{{Column}}` placeholders (max 3 unique columns across title + description) |
-| `impactedAssets` | If cd_ready | Array of `type` + `identifier` pairs |
+| `impactedAssets` | If cd_ready | Array of `type` + `identifier` pairs (optional `column` when the query column is named differently). Types: `device`, `user`, `mailbox`, `azureResource`, `amazonResource`, `googleCloudResource`, `cloudApplication`; valid identifiers per type are in the detection-authoring skill. Use a cloud type when the alert subject is a cloud resource or app (for example the affected AWS ARN) |
 | `recommendedActions` | Optional | Triage and response guidance string |
 | `adaptation_notes` | Optional | What needs to change for CD format |
 
@@ -240,7 +240,7 @@ adaptation_notes: "Statistical baseline — requires bare summarize, not CD-comp
 
 **Summary table:** Include a `CD` column in the Implementation Priority table: `✅ 1H` / `❌`.
 
-**Detection Wizard links:** after writing a query file with `cd_ready: true` queries, run `python .github/skills/detection-authoring/query_file_wizard_links.py <file>` and then `python .github/skills/detection-authoring/wizard_link.py verify <file>` (exit 0). The helper adds a prefilled, tenant-free link under each such query; never type a token by hand. **Write the query so its output already has the columns the rule needs** (Defender device tables: `Timestamp`, `ReportId`, `DeviceId`, and the entity maps to `DeviceId`; other Defender tables: `Timestamp`, `ReportId`; Sentinel tables: `TimeGenerated`) rather than relying on a "before saving" note. See "Wizard link commands" in `.github/skills/detection-authoring/SKILL.md` for the patterns per query shape. See "Wizard link commands" in `.github/skills/detection-authoring/SKILL.md`.
+**Detection Wizard links:** after writing a query file with `cd_ready: true` queries, run `python .github/skills/detection-authoring/query_file_wizard_links.py <file>` and then `python .github/skills/detection-authoring/wizard_link.py verify <file>` (exit 0). The helper adds a prefilled, tenant-free link under each such query; never type a token by hand. **Write the query so its output already has the columns the rule needs** (Defender device tables: `Timestamp`, `ReportId`, `DeviceId`, and the entity maps to `DeviceId`; other Defender tables: `Timestamp`, `ReportId`; Sentinel tables: `TimeGenerated`) rather than relying on a "before saving" note. See "Wizard link commands" in `.github/skills/detection-authoring/SKILL.md` for the patterns per query shape.
 
 ---
 

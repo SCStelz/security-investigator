@@ -1534,7 +1534,7 @@ A365_JailbreakIncidents_KQL_CL
           ToolList, ToolCount, Severity, EventId
 ```
 
-**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVT247TMBD9lZGfWilsU9gLFAmp6rI00K6KmvJCVpVJJonBsYPtZIlK_51x2xQQT0CexjNnzpy5ZMcUr5BN2DSCaYHKTWBldFU7iNRnTJ3QCkbwlgv5ySD_Qt5UZARjAfvaoOli_OZ89rPrq-0Z1YPs9t37xXa2SNR3eCzRIAhVoPWkWycqHAzhFfBCD8bl8CdmjS0a4ToCwyBhS8xEUyUsgITNRVEmbAgAoxFkRtfgNNjG5DxF0Ep2wFOH2RMSLXoNL8FgpVuEXBvIGymBN5lwvl5ttO8RYtLyBhUaTskBvG4pz_sC2Fg0m1oFx9ncc-87mOtaRQSd1vVcWxdAXFLjGbkSBedvzXN03Qc0mUidDeBO8qLAbInW8gJnulHuN_xx8iuDrcDH4PRcoCpc2b_m3J7tPwlireVCHPSQdYyf53lqLMpod6aReIs2NaL22_in_XOJhsbk5K_nA0nzNBxf_h3J_yrJDdIxqrSL1FKoxqFlk-swYEI5NC2Xc90Yco0vwlPBfiRUrTqcV69kRhdQaOMDkRJOcDlNU1oXxSvhDMaYlkpQMaL7yOJxePP8IgwvKUz21Qv2EDCSRMy3mAtPoJVH7k7euKv9sPxVsR4ZZXcCZUawHdus7k9hOjq2pw7s1FqkP8yZBvcP-x_XpmZrrwMAAA) — prefilled every 1 h rule (adapted: no schedule in metadata; defaulted to 1H); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCqVT247TMBD9lZGftlLYprC7QJGQqi5LA-2qqCkvZFWZZJIYHDv40qUq_XfGbVMuywuQJ3vm-MzMmZMtU7xBNmSjBEYVKjeEudFN6yBRnzB3Qivowxsu5EeD_DNFc1EQjEXsi0ezSfGrC6-fXF2uTqgOZFdv301X42mmvsF9jQZBqAptIF050eBZD14Cr_TZoO79wCxwjUa4DYHhLGMzLIRvMhZBxiaiqjPWA4B-HwqjW3AarDclzxG0khvgucPiETUtuh5egMFGrxFKbaD0UgL3hXChXmt0mBFS6uU1KjScHkfwak3vQiyCpUWzbFV00OaWh9j-uGhVQtBR2060dRGkNQ1eUChTcPoWvES3eY-mELmzEdxIXlVYzNBaXuFYe-V-wR-UnxtcC7yPjtcpqsrV3W3C7en8kCDVWk7Fvh86HfInPY-DJQXtzniJ12hzI9qwjX_aP5doSCYnf7YPZP5xPLj4O5L_7aQ0SGZU-SZRM6G8Q8uGV3HEhHJo1lxOtDcUGpzHx4KdJFSt2dur62RMDqi0CYlECSe4HOU5rYvyjXAGU8xrJagY0X1g6SB--uw8ji8oTefL5-wuYtQSMV9jKQKBVgG5PUbTTRvECq5iHTIpbgTKgmBbtpzfHtNkOrajCezIWqQ_zBmPu-g3nrHUviALSpHzvXh_4qQ8rZxkPdn2IfHd7jud5dxFCAQAAA) — prefilled every 1 h rule (adapted: no schedule in metadata; defaulted to 1H); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Tuning:** 
 - For lower-latency alerting, deploy as an NRT rule with `where TimeGenerated > ago(5m)` and a 5-min period.
@@ -1562,7 +1562,7 @@ impacted_entities:
 severity: "Low"
 title: "AI Agent — KQL Query Against Sensitive Tables"
 description: "An AI agent executed an MCP query_lake call against one or more sensitive tables (identity, email, DLP, sign-in, or behavior analytics). Source: A365_QueryLakeAudit_KQL_CL (populated hourly by KQL Job A365_QueryLake_Audit_Hourly)."
-adaptation_notes: "Hunting only for the Detection Wizard: the only entity is the AI agent (CloudApplication), which the wizard cannot map to a user, device or mailbox. Deploy it as a Sentinel analytics rule, which supports that entity, or add a user column to the job output. For SOC-purpose agents that legitimately query identity/sign-in data, scope by AgentId allow-list (where AgentId !in ('<sanctioned-agent-id>')) or remove tables from the SensitiveTablePattern in Job 2."
+adaptation_notes: "Not promoted: the agent (CloudApplication, mappable as cloudApplication / appId with column AgentId) is the only entity, and the query projects EventTime without TimeGenerated or ReportId, so it has not been run as a detection. For SOC-purpose agents that legitimately query identity/sign-in data, scope by AgentId allow-list (where AgentId !in ('<sanctioned-agent-id>')) or remove tables from the SensitiveTablePattern in Job 2."
 -->
 
 ```kql
@@ -1595,7 +1595,7 @@ impacted_entities:
 severity: "Medium"
 title: "AI Agent — New Tool Invocation First-Seen vs 30-Day Baseline"
 description: "An AI agent invoked an MCP tool / connector that was not present in its prior 30-day baseline. Possible unauthorized tool addition, agent scope drift, or a benign deployment change. Source: A365_AgentToolDaily_KQL_CL (populated daily by KQL Job A365_AgentTool_Inventory_Daily)."
-adaptation_notes: "Hunting only for the Detection Wizard: the only entity is the AI agent (CloudApplication), which the wizard cannot map to a user, device or mailbox, and the 31-day baseline is beyond the 30-day Advanced Hunting retention. Deploy it as a Sentinel analytics rule, which supports that entity. After legitimate agent changes, expect a transient spike. Suppress benign new-tool events by maintaining an allow-list join, or temporarily lower severity to Low after announced deployments."
+adaptation_notes: "Hunting only: the 31-day baseline is beyond the 30-day Advanced Hunting retention a custom detection can read. The agent (CloudApplication, mappable as cloudApplication / appId with column AgentId) is the only entity; deploy as a Sentinel analytics rule. After legitimate agent changes, expect a transient spike. Suppress benign new-tool events by maintaining an allow-list join, or temporarily lower severity to Low after announced deployments."
 -->
 
 ```kql

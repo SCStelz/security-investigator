@@ -92,9 +92,10 @@ ASSET_TO_WIZARD = {  # asset type -> (wizard entityType, Graph column property -
     "device": ("Machine", {"deviceIdColumn": "DeviceId", "nameColumn": "HostName"}),
     "mailbox": ("Mailbox", {"primaryAddressColumn": "MailboxPrimaryAddress", "displayNameColumn": "DisplayName"}),
 }
-# Cloud-resource impacted assets. The wizard's Impacted Assets picker offers these entities, but the Graph
-# impactedAsset enum (Deploy-CustomDetections.ps1) only has device, user and mailbox, so these types are
-# wizard-link only. identifier (lowerCamel, as written in cd-metadata) -> wizard identifier field; the query
+# Cloud-resource impacted assets. The wizard's Impacted Assets picker offers these entities. The Graph impactedAsset
+# enum has no such subtype, but Graph entityMappings does (Deploy-CustomDetections.ps1 supports resourceId,
+# amazonResourceId, fullResourceName, appId and name only; the API drops the other wizard identifiers).
+# identifier (lowerCamel, as written in cd-metadata) -> wizard identifier field; the query
 # column defaults to the PascalCase identifier and can be overridden with `column`.
 CLOUD_ASSETS = {
     "azureResource": ("AzureResource", {"resourceId": "ResourceId"}),
@@ -107,12 +108,10 @@ CLOUD_ASSETS = {
         "appId": "AppId", "instanceName": "InstanceName", "name": "Name", "saasId": "SaasId"}),
 }
 UNVERIFIED_IDS = {("User", "Name"), ("User", "NTDomain"), ("Mailbox", "DisplayName")}  # experiment E4
-# The cloud asset entities and identifiers in CLOUD_ASSETS are all verified in the wizard: AzureResource,
-# AmazonResource, CloudApplication (AppId, Name, SaasId, InstanceName) and GoogleCloudResource (all seven identifiers).
 
 
 def valid_identifiers(asset_type: str) -> list[str] | None:
-    """Valid cd-metadata identifiers for an impacted-asset type (Graph enums plus wizard-only cloud assets)."""
+    """Valid cd-metadata identifiers for an impacted-asset type (Graph enums plus cloud assets)."""
     if asset_type in CLOUD_ASSETS:
         return list(CLOUD_ASSETS[asset_type][1])
     return VALID_IDENTIFIERS.get(asset_type)
@@ -120,7 +119,7 @@ RELATED_ENTITIES = {  # manifest entityMappings key -> (wizard entityType, prope
     "ips": ("IP", {"addressColumn": "Address"}),
     "urls": ("Url", {"urlColumn": "Url"}),
     "mailMessages": ("MailMessage", {"networkMessageIdColumn": "NetworkMessageId"}),
-    "cloudApplications": ("CloudApplication", {"nameColumn": "Name"}),
+    "cloudApplications": ("CloudApplication", {"appIdColumn": "AppId", "nameColumn": "Name"}),
 }
 
 
@@ -448,8 +447,6 @@ def manifest_to_payload(rule: dict) -> tuple[dict, list[str]]:
             if a["type"] in CLOUD_ASSETS:
                 etype, cloud_ids = CLOUD_ASSETS[a["type"]]
                 wiz_id = cloud_ids[a["identifier"]]
-                if (etype, wiz_id) in UNVERIFIED_IDS:
-                    notes.append(f"entity {etype}.{wiz_id} is unverified in the wizard (picker only; no saved token seen)")
                 col = a.get("column") or _pascal(a["identifier"])
                 entities.append({"entityType": etype, "entityIdFields": {wiz_id: col}, "isAsset": True})
                 continue
@@ -616,11 +613,6 @@ def _selftest_manifest() -> None:
     got = {(e["entityType"], tuple(e["entityIdFields"].items())) for e in cp["entityDefinitions"]}
     assert got == {("AzureResource", (("ResourceId", "ResourceId"),)), ("CloudApplication", (("AppId", "AppId"),)),
                    ("GoogleCloudResource", (("ProjectId", "ProjectId"),))}, got
-    assert not any("unverified" in n for n in cn), cn
-    inst = json.loads(json.dumps(cloud))
-    inst["queryText"] = "CloudAppEvents\n| project Timestamp, ReportId, InstanceName"
-    inst["impactedAssets"] = [{"type": "cloudApplication", "identifier": "instanceName"}]
-    assert not any("unverified" in n for n in manifest_to_payload(inst)[1])
     must_fail(lambda r: r["impactedAssets"].__setitem__(0, {"type": "azureResource", "identifier": "ResourceId"}), "invalid azureResource identifier")
     must_fail(lambda r: r["impactedAssets"].__setitem__(0, {"type": "awsResource", "identifier": "x"}), "unknown asset type")
     must_fail(lambda r: r.update(impactedAssets=[]), "impactedAssets")

@@ -88,9 +88,9 @@ Custom detection queries have strict requirements that differ from Sentinel anal
 | **🔴 Author-only by default** | The default behavior is to **author, validate, and write the manifest only** — do NOT call the Graph API to deploy rules unless the user explicitly says "deploy", "create the rule", "push to Defender", or similar deployment-intent language. If deployment intent is ambiguous, ask before calling the API. Generating a **Detection Wizard link** (see [Deployment Paths](#deployment-paths--graph-api-vs-detection-wizard-link)) changes no tenant state and is allowed in author mode. |
 | **Timestamp column must be projected as-is** | The query MUST project the timestamp column **exactly as it appears in the source table** — `TimeGenerated` for Sentinel/LA tables, `Timestamp` for XDR-native tables. Do not alias one to the other (e.g., `Timestamp = TimeGenerated` causes `400 Bad Request`). See [Pitfall 1](#pitfall-1-timestamp-vs-timegenerated). |
 | **Event-unique columns (per table type)** | Required columns that uniquely identify the event differ by table family. A bare `summarize count()` or `make_set()` loses these columns and fails. `summarize` with `arg_max` IS allowed — see [Pitfall 3](#pitfall-3-summarize--allowed-only-with-row-level-output). See table below for per-type requirements. |
-| **Impacted asset identifier column** | The query must project at least one column whose name matches a valid `impactedAssets` identifier (e.g., `AccountUpn`, `DeviceName`, `DeviceId`). See [Impacted Asset Types](#impacted-asset-types) and [Pitfall 9](#pitfall-9-impactedassets-identifier-must-be-a-predefined-api-value). Queries without `project` or `summarize` typically return these columns automatically. |
+| **Impacted asset identifier column** | The query must project at least one column whose name matches a valid `impactedAssets` identifier (e.g., `AccountUpn`, `DeviceName`, `DeviceId`, or a [cloud asset](#cloud-asset-types-wizard-link-and-graph) column such as `AmazonResourceId`). See [Impacted Asset Types](#impacted-asset-types) and [Pitfall 9](#pitfall-9-impactedassets-identifier-must-be-a-predefined-api-value). Queries without `project` or `summarize` typically return these columns automatically. |
 | **🔴 `entityMappings` binds the column — send it explicitly** | `impactedAssets` only declares the asset *type*. The actual query-column→entity binding lives in a **separate `entityMappings` structure**. The API auto-derives `entityMappings` from `impactedAssets` for recognized tables, but this **silently fails for some connector tables** (e.g. GSA `NetworkAccess*`), dropping `impactedAssets` to `[]` with **no error**. Always send `entityMappings` alongside `impactedAssets`. See [Pitfall 19](#pitfall-19-impactedassets-alone-is-silently-dropped--entitymappings-is-the-real-binding). |
-| **`impactedAssets` must be non-empty** | The `impactedAssets` array must contain **at least 1 element**. An empty array (`[]`) is rejected with `400 BadRequest`: *"The field ImpactedAssets must be a string or array type with a minimum length of '1'."* Every detection must declare which entity it impacts. See [Pitfall 13](#pitfall-13-impactedassets-must-be-non-empty). |
+| **`impactedAssets` must be non-empty** | Keep at least one `impactedAssets` entry in every manifest rule; the scripts enforce it and every detection should declare the entity it impacts. Older API versions rejected `[]` with `400 BadRequest`; that no longer reproduces. See [Pitfall 13](#pitfall-13-impactedassets-must-be-non-empty). |
 | **No `let` statements (NRT)** | **NRT rules (`schedule: "0"`) reject `let` entirely** — the API returns a generic `400 Bad Request`. This is **not documented by Microsoft** (empirically discovered Feb 2026) but consistently reproducible. Inline all dynamic arrays/lists directly in `where` clauses. Non-NRT rules (1H+) tolerate `let`. |
 | **Unique `displayName` AND `title`** | Both the rule `displayName` and the alert `title` must be unique across all custom detections. Duplicate `displayName` returns `409 Conflict`. Duplicate `title` returns `400 Bad Request`. |
 | **🔴 Naming convention for `displayName`** | Follow the standardized naming convention documented in [Naming Convention](#naming-convention) below. No schedule prefixes, no MITRE IDs, no tactic labels — the portal columns already display these. Use clean, descriptive title-case names with colon (`:`) as the only sub-separator. |
@@ -258,16 +258,18 @@ Valid user identifiers: `accountObjectId`, `accountSid`, `accountUpn`, `accountN
 
 Valid mailbox identifiers: `accountUpn`, `fileOwnerUpn`, `initiatingProcessAccountUpn`, `lastModifyingAccountUpn`, `targetAccountUpn`, `senderFromAddress`, `senderDisplayName`, `recipientEmailAddress`, `senderMailFromAddress`
 
-#### Cloud asset types (Detection Wizard link only)
+#### Cloud asset types (wizard link and Graph)
 
-The wizard's **Impacted Assets** picker also offers four cloud entities. They are **not** in the Graph `impactedAsset` enum, so `Deploy-CustomDetections.ps1` rejects them (clear error) and only `wizard_link.py` / `query_file_wizard_links.py` emit them. Use them when the alert subject is a cloud resource or app rather than a device, user or mailbox (for example `AWSCloudTrail` rows keyed by the affected ARN).
+Use these when the alert subject is a cloud resource or app rather than a device, user or mailbox (for example `AWSCloudTrail` rows keyed by the affected ARN). They are **not** in the Graph `impactedAsset` enum (`impactedAmazonResourceAsset` returns `Invalid OData type`), so on the Graph path they exist only as `entityMappings`; the wizard picker offers all four. Both paths are verified (wizard links loaded and saved; Graph tested live 2026-12-11).
 
-| cd-metadata `type` | Wizard entity | Valid identifiers (case-sensitive, lowerCamel) → wizard field | Verification |
+| cd-metadata `type` | Identifiers (case-sensitive, lowerCamel; the wizard field is the PascalCase form) | Graph `entityMappings` key | Graph column property |
 |---|---|---|---|
-| `azureResource` | Azure resource | `resourceId` → `ResourceId` | verified (wizard picker + Perception token) |
-| `amazonResource` | Amazon Resource | `amazonResourceId` → `AmazonResourceId` | verified (wizard picker + Perception token) |
-| `cloudApplication` | Cloud application | `appId` → `AppId`, `name` → `Name`, `saasId` → `SaasId`, `instanceName` → `InstanceName` | verified (Perception tokens and wizard) |
-| `googleCloudResource` | Google Cloud Resource | `fullResourceName`, `location`, `locationType`, `projectId`, `projectNumber`, `resourceName`, `resourceType` (each → the PascalCase wizard field) | verified (wizard links loaded; saved entity listed all seven identifiers) |
+| `azureResource` | `resourceId` | `azureResources` | `resourceIdColumn` |
+| `amazonResource` | `amazonResourceId` | `amazonResources` | `amazonResourceIdColumn` |
+| `cloudApplication` | `appId`, `name`, `saasId`†, `instanceName`† | `cloudApplications` | `appIdColumn`, `nameColumn` (one entity when both are listed) |
+| `googleCloudResource` | `fullResourceName`, `location`†, `locationType`†, `projectId`†, `projectNumber`†, `resourceName`†, `resourceType`† | `googleCloudResources` | `fullResourceNameColumn` |
+
+† Wizard link only. The Graph API accepts these properties but **silently drops them** (POST succeeds, `GET` omits them), so `Deploy-CustomDetections.ps1` rejects them rather than lose them.
 
 The query column defaults to the PascalCase identifier (`amazonResourceId` → `AmazonResourceId`); name another column with `column:`. Example for AWS CloudTrail rows:
 
@@ -278,7 +280,9 @@ impactedAssets:
     column: AffectedResourceArn
 ```
 
-A rule can combine these with device, user or mailbox assets. The wizard accepts several identifiers in one entity (a Google Cloud Resource can carry all seven); the helper emits one identifier per `impactedAssets` entry, and a manifest rule can carry a wizard-native `entityDefinitions` array to group identifiers. **Troubleshooting:** the wizard message "No impacted assets mapped" means a mapped column is not in the query's output (for example a query on a table that lacks the column or does not exist in the tenant); project every mapped column. Link-only: the Graph deployment path for these types is unverified, so do not put them in a Graph deployment manifest. Entity shapes were read from Perception-generated tokens with `wizard_link.py decode`; when a new entity type appears in a saved wizard link or Perception report, decode it and extend `CLOUD_ASSETS` in `wizard_link.py` rather than guessing.
+**Graph path.** `Deploy-CustomDetections.ps1` writes these assets to `entityMappings` only and leaves them out of `impactedAssets`. Cloud-only rules deploy with an empty `impactedAssets` on `GET`; a repeated identifier property (two `amazonResource` columns) becomes two entities. Manual equivalent: `"entityMappings": { "amazonResources": [ { "amazonResourceIdColumn": "AffectedResourceArn" } ] }`. The API does not check that a mapped column exists in the query output, so project every mapped column.
+
+**Wizard path.** A rule can combine these with device, user or mailbox assets. The wizard accepts several identifiers in one entity; the helper emits one identifier per `impactedAssets` entry, and a manifest rule can carry a wizard-native `entityDefinitions` array to group identifiers. The wizard message "No impacted assets mapped" means a mapped column is not in the query's output (for example the table lacks the column or does not exist in the tenant). When a new entity type appears in a saved wizard link or Perception report, decode it with `wizard_link.py decode` and extend `CLOUD_ASSETS` in `wizard_link.py` rather than guessing.
 
 ### Entity Mappings — Required Column Binding
 
@@ -295,6 +299,8 @@ A rule can combine these with device, user or mailbox assets. The wizard accepts
 ```
 
 The column value is the query output column name (PascalCase per the [Pitfall 9](#pitfall-9-impactedassets-identifier-must-be-a-predefined-api-value) convention: `accountUpn` → `AccountUpn`). Send only populated entity types — the API fills the rest. Related-evidence types include `ips`, `urls`, `cloudApplications`, `dns`, `oAuthApplications`.
+
+> **Deprecation:** Graph docs mark `alertTemplate.impactedAssets`, `category` and `mitreTechniques` deprecated in favour of `entityMappings` and `tactics` (announced removal 2026-10-01; the live beta API still accepted all three on 2026-12-11, and responses carry `Sunset: 2028-02-01`). `entityMappings` is the forward-compatible binding, which is why cloud entities exist only there.
 
 ### Minimal Valid POST Body
 
@@ -331,7 +337,7 @@ The column value is the query output column name (PascalCase per the [Pitfall 9]
 }
 ```
 
-> **`impactedAssets`**: **Must contain at least 1 element** — an empty array causes `400 BadRequest`. Every detection must map to at least one impacted entity (device, user, or mailbox; the wizard link path also accepts the [cloud asset types](#cloud-asset-types-detection-wizard-link-only)). See [Pitfall 13](#pitfall-13-impactedassets-must-be-non-empty).
+> **`impactedAssets`**: Keep at least 1 manifest entry (the scripts enforce it). The API itself stopped rejecting an empty array (see the update in [Pitfall 13](#pitfall-13-impactedassets-must-be-non-empty)); the older `400 BadRequest` no longer reproduces. Each entry maps to a device, user or mailbox asset, or to a [cloud asset type](#cloud-asset-types-wizard-link-and-graph) (`entityMappings` only).
 
 > **`recommendedActions`**: Can be `null` or a string. The portal sets it to `null` by default.
 
@@ -472,8 +478,8 @@ Patterns that satisfy this without changing what the hunt returns:
 - **Joins:** take `ReportId`, `DeviceId` and the time from the device-side event (right-hand columns are suffixed `ReportId1`/`TimeGenerated1`).
 - **Unions over tables with different `ReportId` types** (Device tables are `long`, Email/Url tables are `string`): use `ReportId = tostring(ReportId)` in every branch.
 - **Snapshot tables** (`DeviceTvm*`) have no `Timestamp` or `ReportId` and cannot back a custom detection: set `cd_ready: false`.
-- **No row-level entity** (a source IP with a list of targets, or only an AI agent, a Key Vault or an MCP server URL): set `cd_ready: false` and say why in `adaptation_notes` (a Sentinel analytics rule can map those entities). Cloud resources and apps are mappable: use `azureResource`, `amazonResource`, `googleCloudResource` or `cloudApplication` (see [Cloud asset types](#cloud-asset-types-detection-wizard-link-only)) when the query outputs the resource ARN, resource ID, project or app identifier.
-- **Entity column with another name** (`ActorName`, `UserUpn`, `CallerObjectId`): keep the metadata identifier a valid wizard one (`accountUpn`, `accountObjectId`, `deviceName`) and name the column: `identifier: accountUpn` plus `column: ActorName`. Custom `_CL` tables and the legacy `impacted_entities: [{entity_type, column}]` form are understood.
+- **No row-level entity** (a source IP with a list of targets, a Key Vault or an MCP server URL): set `cd_ready: false` and say why in `adaptation_notes` (a Sentinel analytics rule can map those entities). Cloud resources and apps are mappable: use `azureResource`, `amazonResource`, `googleCloudResource` or `cloudApplication` (see [Cloud asset types](#cloud-asset-types-wizard-link-and-graph)) when the query outputs the resource ARN, resource ID, project or app identifier.
+- **Entity column with another name** (`ActorName`, `UserUpn`, `CallerObjectId`): keep the metadata identifier a valid wizard one (`accountUpn`, `accountObjectId`, `deviceName`) and name the column: `identifier: accountUpn` plus `column: ActorName`. Custom `_CL` tables and the legacy `impacted_entities: [{entity_type, column}]` form are understood (entity types User, Device, Mailbox, CloudApplication, AzureResource, AmazonResource, GoogleCloudResource).
 - **Baseline / first-seen queries:** a `let` reference set that is used through `leftanti`, `in (...)` or `toscalar(...)` keeps its own window (up to 30 days) and only the main event window is rewritten to `ingestion_time()`. A baseline longer than 30 days (beyond Advanced Hunting retention), or a comparison window outside such a `let`, is skipped: set `cd_ready: false`.
 
 - `validate` ports the deploy script's pre-flight checks (non-empty `impactedAssets`, case-sensitive identifier enum, ≤ 3 unique `{{Column}}` across title + description, schedule/severity/category enums, no `responseActions`, NRT query rules) so **no link is produced for a rule the API would reject**.
@@ -1004,27 +1010,22 @@ A table appearing in the [NRT-Supported Tables](#nrt-supported-tables) list mean
 
 **Rule of thumb:** If the table's ingestion lag exceeds 30 minutes, use a 1H scheduled rule instead of NRT. The detection latency is dominated by ingestion lag, not rule frequency.
 
-### Pitfall 13: `impactedAssets` Must Be Non-Empty
+### Pitfall 13: `impactedAssets` Must Be Non-Empty (historical)
 
-**Root cause (Feb 2026):** The Graph API requires `impactedAssets` to contain **at least 1 element**. Sending an empty array (`"impactedAssets": []`) returns `400 BadRequest` with `InvalidInput` code and the message: *"The field ImpactedAssets must be a string or array type with a minimum length of '1'."*
+**Root cause (Feb 2026):** The Graph API rejected an empty `impactedAssets` array (`"impactedAssets": []`) with `400 BadRequest` / `InvalidInput`: *"The field ImpactedAssets must be a string or array type with a minimum length of '1'."* The `"message"` was often **empty** with raw JSON strings and only surfaced when the body was built from a PowerShell hashtable and `ConvertTo-Json`.
 
-This error is particularly difficult to diagnose because:
-- The error message only appears in some response formats — when using `Invoke-MgGraphRequest` with raw JSON strings, the `"message"` field is often **empty** (`""`)
-- The actual error text only surfaced when using `ConvertTo-Json` on a PowerShell hashtable body
-- All other fields in the payload may be valid, making it seem like a server-side issue
+**Re-tested 2026-12-11 (beta):** no longer rejected. A POST with `impactedAssets: []`, with the key omitted, and with no entities at all all succeeded (`impactedAssets` is deprecated in favour of `entityMappings`, see [Entity Mappings](#entity-mappings--required-column-binding)). Cloud-only rules rely on this. The scripts still require one manifest entity because an alert without an entity is not useful.
 
-**Every custom detection must declare at least one impacted entity.** Choose the most relevant asset type for the detection:
+Choose the asset type that matches the detection focus:
 
 | Detection Focus | Asset Type | Example Identifier |
 |----------------|------------|--------------------|
 | Email-based threats | `impactedMailboxAsset` | `recipientEmailAddress`, `senderFromAddress` |
 | User activity | `impactedUserAsset` | `accountUpn`, `accountObjectId` |
 | Endpoint/device | `impactedDeviceAsset` | `deviceId`, `deviceName` |
+| Cloud resource or app | none (`entityMappings` only, see [Cloud asset types](#cloud-asset-types-wizard-link-and-graph)) | `amazonResourceId`, `resourceId`, `appId` |
 
-**Prevention:**
-- Always include at least one `impactedAssets` entry in manifests and API payloads
-- The companion script [Deploy-CustomDetections.ps1](Deploy-CustomDetections.ps1) validates this at manifest load time and rejects rules with empty `impactedAssets` before calling the API
-- Review the [Impacted Asset Types](#impacted-asset-types) section for the full list of valid identifiers per asset type
+**Prevention:** include at least one `impactedAssets` entry in manifests; [Deploy-CustomDetections.ps1](Deploy-CustomDetections.ps1) checks this at manifest load time.
 
 ### Pitfall 14: Max 3 Unique Dynamic Columns Across Title + Description
 
@@ -1134,7 +1135,7 @@ Invoke-MgGraphRequest -Method PATCH -Uri "/beta/security/rules/detectionRules/<i
 - **Provenance:** never copy Perception's `source: DaaReport` / `reportId` / `candidateId` / `sessionId` into repo-authored rules. Verified: a payload without them (and without frequency keys) opens and saves. `?tid=` is optional (links without it also opened).
 - **Size:** Perception links are 1.5–3 KB; a ~14 KB link was verified to open and save (lab tenant, 2026-11-19), so the helper warns above 14,000 characters (`MAX_URL_CHARS`) and recommends path A.
 - **Verified in the wizard (lab tenant, 2026-11-19):** minimal payload without provenance keys; frequencies 1H/3H/12H/24H (`frequencyInMinutes` + `intervalHours`); **NRT = `frequencyInMinutes: 0` and `intervalHours: 0`** (a `schedule: "0"` key is ignored and defaults to hourly); **dynamic alert text uses `alertTitle` / `alertDescription`** (plain `title` / `description` keys are ignored and the alert title defaults to the rule name); links up to ~14 KB. The wizard may also *recommend* NRT for a query it considers well optimized; that is only a suggestion. **NRT + `let` (E-NRT, 2026-11-20):** a link with `frequencyInMinutes: 0` / `intervalHours: 0` **and a `let` query silently opens as "Every hour"** (no error; it saves as an hourly rule), and a link with the frequency keys omitted also opens hourly. Only the same rule with the `let` inlined opened as NRT. So a Perception candidate that is NRT in intent but uses `let` (and omits the frequency keys) will not be NRT in the wizard: inline the `let` values and add the 0/0 keys, or accept hourly and say so.
-- **Still unverified** (kept as data at the top of `wizard_link.py`): `User.Name` / `User.NTDomain`, `Mailbox.DisplayName`, and entity types beyond IP / URL / MailMessage / CloudApplication. The helper notes them at generation time and skips unmapped ones, never guessing.
+- **Still unverified** (kept as data at the top of `wizard_link.py`): `User.Name` / `User.NTDomain` and `Mailbox.DisplayName`. Unmapped entity types are skipped with a note, never guessed.
 - **Run the KQL in Advanced Hunting first.** A query with a bad column (or one that otherwise does not compile) still opens the wizard, but its **Alert settings page shows "Supported entities could not be loaded"** and no entity mapping, which looks like a link-format failure but is not. (Seen in testing when a column that is not in the table was projected.) Verify every projected column against the table schema before generating the link.
 - **Verified end to end** (manifest → `from-manifest` → wizard → Save): a 12-hour mailbox rule (`MailboxPrimaryAddress` = `RecipientEmailAddress`), and an NRT rule with dynamic alert text and entities Device (`HostName`, `DeviceId`), User (`UPN`) and related-evidence IP (`Address`), each mapped to the right query column.
 - **One rule per link;** use the manifest + Graph script for batches.
@@ -1188,7 +1189,7 @@ adaptation_notes: "Straightforward — already row-level, add mandatory columns"
 | `schedule` | If cd_ready | `"0"` / `"1H"` / `"3H"` / `"12H"` / `"24H"` | Detection frequency. `"0"` = NRT (single-table, no joins/unions) |
 | `category` | If cd_ready | string | Alert category (see [API Reference](#api-reference) for valid values) |
 | `title` | No | string | Dynamic alert title with `{{ColumnName}}` placeholders. Falls back to query heading if omitted. **Limit: max 3 unique `{{Column}}` references across `title` AND `description` combined** (see [Pitfall 14](#pitfall-14-max-3-unique-dynamic-columns-across-title--description)) |
-| `impactedAssets` | If cd_ready | array | Asset entities to extract. Each entry: `type` (`device`/`user`/`mailbox`) + `identifier` (predefined API value, e.g., `accountUpn`, `deviceName` — see [Impacted Asset Types](#impacted-asset-types)). The deploy script derives the required `entityMappings` column binding from these automatically (see [Entity Mappings](#entity-mappings--required-column-binding) / [Pitfall 19](#pitfall-19-impactedassets-alone-is-silently-dropped--entitymappings-is-the-real-binding)). Optional per-entry `column` overrides the derived (PascalCase) column name |
+| `impactedAssets` | If cd_ready | array | Asset entities to extract. Each entry: `type` (`device`/`user`/`mailbox`, or a cloud type `azureResource`/`amazonResource`/`googleCloudResource`/`cloudApplication`) + `identifier` (predefined API value, e.g., `accountUpn`, `deviceName` — see [Impacted Asset Types](#impacted-asset-types); cloud identifiers in [Cloud asset types](#cloud-asset-types-wizard-link-and-graph)). The deploy script derives the required `entityMappings` column binding from these automatically (see [Entity Mappings](#entity-mappings--required-column-binding) / [Pitfall 19](#pitfall-19-impactedassets-alone-is-silently-dropped--entitymappings-is-the-real-binding)). Optional per-entry `column` overrides the derived (PascalCase) column name |
 | `recommendedActions` | No | string | Triage guidance shown in the alert. Omit if not needed |
 | `responseActions` | No | array | **PROHIBITED** — must always be omitted or empty `[]`. Response actions must only be configured manually in the Defender portal |
 | `adaptation_notes` | No | string | Human-readable notes on what adaptation is needed (for the summary table) |

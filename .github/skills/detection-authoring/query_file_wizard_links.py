@@ -354,7 +354,14 @@ def resolve_assets(meta: dict, kql: str, notes: list[str]) -> list[dict]:
             if ca:
                 assets.append(ca)
     if not assets and meta.get("impacted_entities"):  # legacy form: [{entity_type: User, column: UserUpn}]
-        kinds = {"user": "accountUpn", "account": "accountUpn", "device": "deviceName", "host": "deviceName", "mailbox": "recipientEmailAddress"}
+        kinds = {  # legacy entity_type (lowercase) -> (asset type, identifier)
+            "user": ("user", "accountUpn"), "account": ("user", "accountUpn"),
+            "device": ("device", "deviceName"), "host": ("device", "deviceName"),
+            "mailbox": ("mailbox", "recipientEmailAddress"),
+            "cloudapplication": ("cloudApplication", "appId"), "azureresource": ("azureResource", "resourceId"),
+            "amazonresource": ("amazonResource", "amazonResourceId"),
+            "googlecloudresource": ("googleCloudResource", "fullResourceName"),
+        }
         for e in meta["impacted_entities"]:
             if not isinstance(e, dict):
                 continue
@@ -362,8 +369,8 @@ def resolve_assets(meta: dict, kql: str, notes: list[str]) -> list[dict]:
             if kind not in kinds:
                 notes.append(f"entity type {e.get('entity_type')} has no wizard equivalent; ignored")
                 continue
-            typ = "user" if kind in ("user", "account") else ("device" if kind in ("device", "host") else "mailbox")
-            ca = clean_asset({"type": typ, "identifier": kinds[kind], "column": e.get("column")}, notes)
+            typ, ident = kinds[kind]
+            ca = clean_asset({"type": typ, "identifier": ident, "column": e.get("column")}, notes)
             if ca:
                 assets.append(ca)
     if not assets and meta.get("impacted_entity"):

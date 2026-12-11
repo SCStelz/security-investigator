@@ -8,6 +8,8 @@
 
     Supports dry-run mode, duplicate checking (default: skip existing), and post-creation verification.
     Manifest supports dynamic alert titles ({{ColumnName}} syntax) and recommended actions.
+    Impacted assets: device, user and mailbox (impactedAssets + entityMappings), plus the cloud types
+    azureResource, amazonResource, googleCloudResource and cloudApplication (entityMappings only).
     Response actions are always set to empty — automated response actions are prohibited.
 
 .PARAMETER ManifestPath
@@ -95,13 +97,31 @@ function Build-RuleBody {
                        'senderMailFromAddress')
     }
 
+    # Cloud asset types have no impactedAsset subtype: they exist only as entityMappings
+    # (azureResources, amazonResources, googleCloudResources, cloudApplications). Verified live: the API stores
+    # only these column properties and silently drops any other (e.g. cloudApplication saasId/instanceName,
+    # googleCloudResource location/projectId/...), so those identifiers are rejected here instead of lost.
+    $cloudAssetMap = @{
+        'azureResource'       = @{ Key = 'azureResources';       Props = @{ 'resourceId' = 'resourceIdColumn' } }
+        'amazonResource'      = @{ Key = 'amazonResources';      Props = @{ 'amazonResourceId' = 'amazonResourceIdColumn' } }
+        'googleCloudResource' = @{ Key = 'googleCloudResources'; Props = @{ 'fullResourceName' = 'fullResourceNameColumn' } }
+        'cloudApplication'    = @{ Key = 'cloudApplications';    Props = @{ 'appId' = 'appIdColumn'; 'name' = 'nameColumn' } }
+    }
+
     $impactedAssets = @()
     foreach ($asset in $Rule.impactedAssets) {
+        if ($cloudAssetMap.ContainsKey($asset.type)) {
+            $cloudProps = $cloudAssetMap[$asset.type].Props
+            if ($asset.identifier -cnotin $cloudProps.Keys) {
+                throw "Cannot deploy $($asset.type) identifier '$($asset.identifier)' via Graph. Supported (case-sensitive): $($cloudProps.Keys -join ', '). The Graph API silently drops other identifiers; use a Detection Wizard link (wizard_link.py) for them. See SKILL.md, Cloud asset types."
+            }
+            continue
+        }
         $odataType = switch ($asset.type) {
             'device'  { "#microsoft.graph.security.impactedDeviceAsset" }
             'user'    { "#microsoft.graph.security.impactedUserAsset" }
             'mailbox' { "#microsoft.graph.security.impactedMailboxAsset" }
-            default   { throw "Unknown asset type: $($asset.type). The Graph impactedAsset API supports device, user and mailbox only; azureResource, amazonResource, googleCloudResource and cloudApplication assets are Detection Wizard link only (see SKILL.md, Cloud asset types)." }
+            default   { throw "Unknown asset type: $($asset.type). Valid: device, user, mailbox, $($cloudAssetMap.Keys -join ', ')." }
         }
 
         # Validate identifier against the predefined API enum (Pitfall 9 — silent 400 InvalidInput)
@@ -154,6 +174,25 @@ function Build-RuleBody {
 
     $entityMappings = @{}
     foreach ($asset in $Rule.impactedAssets) {
+        if ($cloudAssetMap.ContainsKey($asset.type)) {
+            $cloudKey  = $cloudAssetMap[$asset.type].Key
+            $cloudProp = $cloudAssetMap[$asset.type].Props[$asset.identifier]
+            $cloudCol  = if ($asset.PSObject.Properties['column'] -and $asset.column) {
+                $asset.column
+            } else {
+                $asset.identifier.Substring(0, 1).ToUpper() + $asset.identifier.Substring(1)
+            }
+            if (-not $entityMappings.ContainsKey($cloudKey)) { $entityMappings[$cloudKey] = @() }
+            # Identifiers of one entity share an object (cloudApplication appId + name); a repeated
+            # property starts a new entity (two Amazon resource columns).
+            $last = if ($entityMappings[$cloudKey].Count -gt 0) { $entityMappings[$cloudKey][-1] } else { $null }
+            if ($last -and -not $last.ContainsKey($cloudProp)) {
+                $last[$cloudProp] = $cloudCol
+            } else {
+                $entityMappings[$cloudKey] += @{ $cloudProp = $cloudCol }
+            }
+            continue
+        }
         $entityKey = $entityKeyForType[$asset.type]
         $colProp   = $entityColumnProp[$asset.type][$asset.identifier]
         if (-not $colProp) {
