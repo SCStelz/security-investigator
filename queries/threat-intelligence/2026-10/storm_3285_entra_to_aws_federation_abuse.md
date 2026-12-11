@@ -143,7 +143,7 @@ EntraIdSignInEvents
 
 <!-- cd-metadata
 cd_ready: false
-adaptation_notes: "Cross-source join of EntraIdSignInEvents and AWSCloudTrail (a Sentinel connector table). Executed in Advanced Hunting (30 days) and the join logic was baselined on live data (federated assumed-role sessions whose session name is the sign-in name exist). A source-IP mismatch is common in normal federation, so it is a lead rather than a detection; Perception also rated its own version as requiring tuning. The Detection Wizard cannot map the AWS resource entity (Perception maps AmazonResource), and the join key depends on the role session name being the user's sign-in name."
+adaptation_notes: "Cross-source join of EntraIdSignInEvents and AWSCloudTrail (a Sentinel connector table). Executed in Advanced Hunting (30 days) and the join logic was baselined on live data (federated assumed-role sessions whose session name is the sign-in name exist). A source-IP mismatch is common in normal federation, so it is a lead rather than a detection; Perception also rated its own version as requiring tuning. Kept as a hunting query: a source-IP mismatch is common in normal federation, and the join key depends on the role session name being the user's sign-in name."
 -->
 
 ```kql
@@ -182,7 +182,7 @@ EntraAwsSignIns
 
 <!-- cd-metadata
 cd_ready: false
-adaptation_notes: "Baseline-comparison query over AWSCloudTrail (a Sentinel connector table; the baseline window is 8 to 30 days and the detection window is the last 7 days). Executed in Advanced Hunting (30 days); the first-seen logic and privileged-name flag were exercised on live data. The Detection Wizard cannot map the AWS resource entity (Perception maps AmazonResource), so this is a hunting query; a Sentinel analytics rule could map it. A new tenant role or onboarding legitimately creates new pairs; allow-list approved role onboarding. SAML-user rows carry a principal identifier rather than an ARN, so the actor key falls back to the principal or user name."
+adaptation_notes: "Baseline-comparison query over AWSCloudTrail (a Sentinel connector table): the baseline is days 8 to 30 and the detection window is the last 7 days. Executed in Advanced Hunting (30 days); the first-seen logic and privileged-name flag were exercised on live data. Kept as a hunting query because a 30-day baseline exceeds the lookback of an hourly custom detection (the wizard-link helper skips it), and a short detection window would re-alert on a pair until it ages out of the baseline. The target role ARN would map as an Amazon Resource entity if rebuilt as a Sentinel analytics rule with a watchlist baseline. A new user or newly created role legitimately creates new pairs; allow-list approved role onboarding. SAML-user rows carry a principal identifier rather than an ARN, so the actor key falls back to the principal or user name."
 -->
 
 ```kql
@@ -217,8 +217,16 @@ AWSCloudTrail
 **MITRE:** T1098.003, T1578.002
 
 <!-- cd-metadata
-cd_ready: false
-adaptation_notes: "AWSCloudTrail is a Sentinel connector table and the Detection Wizard cannot map the AWS resource entity (Perception maps AmazonResource from the affected ARN), so this is a hunting query; a Sentinel analytics rule could map the actor ARN. Executed in Advanced Hunting (30 days). Tuning found by testing: excluding AWS-internal and service user agents, SDK clients and automation sessions, the way the source queries do, removed service-driven noise. Legitimate administrators and infrastructure-as-code pipelines also match; add an approved-role and change-window allow list when promoting. The predicate was exercised on live data."
+cd_ready: true
+schedule: "1H"
+category: "Persistence"
+title: "High-risk AWS IAM changes by {{ActorArn}} ({{EventCount}} events)"
+impactedAssets:
+  - type: amazonResource
+    identifier: amazonResourceId
+    column: AffectedResourceArn
+recommendedActions: "Confirm with the owning AWS team that the change was authorised. If not, review the actor's session and source IP (Queries 1 to 4), remove the created role, policy, key or provider, revoke the session, and check the same actor for destructive calls (Query 6)."
+adaptation_notes: "AWSCloudTrail is a Sentinel connector table; the entity is the affected resource ARN (derived from the CloudTrail resources, response and request fields, falling back to the actor ARN), mapped as an Amazon Resource (wizard-link entity). Executed in Advanced Hunting (30 days). Tuning found by testing: excluding AWS-internal and service user agents, SDK clients and automation sessions, the way the source queries do, removed service-driven noise. Legitimate administrators and infrastructure-as-code pipelines also match; add an approved-role and change-window allow list when promoting. The predicate was exercised on live data. False-positive rate against real activity was not measured."
 -->
 
 ```kql
@@ -232,11 +240,15 @@ AWSCloudTrail
 | where UserAgent !endswith "amazonaws.com" and UserAgent !startswith "aws-sdk-go" and UserAgent !startswith "aws-sdk-java"
 | extend ActorArn = tostring(coalesce(UserIdentityArn, SessionIssuerArn))
 | where isnotempty(ActorArn)
-| summarize EventCount = count(), DistinctOperations = dcount(EventName), Operations = make_set(EventName, 25), AwsEventIds = make_set(AwsEventId, 10), arg_max(TimeGenerated, AwsEventId, UserIdentityType, RecipientAccountId, UserAgent, AWSRegion) by ActorArn, SourceIpAddress, WindowStart = bin(TimeGenerated, 1h)
+| extend Req = parse_json(RequestParameters), Resp = parse_json(ResponseElements), Res = parse_json(Resources)
+| extend AffectedResourceArn = tostring(coalesce(Res[0].ARN, Resp.role.arn, Resp.user.arn, Resp.policy.arn, Req.policyArn, Req.roleArn, Req.principalArn, ActorArn))
+| summarize EventCount = count(), DistinctOperations = dcount(EventName), Operations = make_set(EventName, 25), AwsEventIds = make_set(AwsEventId, 10), arg_max(TimeGenerated, AwsEventId, UserIdentityType, RecipientAccountId, UserAgent, AWSRegion, AffectedResourceArn) by ActorArn, SourceIpAddress, WindowStart = bin(TimeGenerated, 1h)
 | where EventCount >= 2 or DistinctOperations >= 2 or array_length(set_intersect(Operations, dynamic(["CreateAccessKey", "CreateLoginProfile", "UpdateAssumeRolePolicy", "AttachRolePolicy", "PutRolePolicy", "CreatePolicyVersion", "SetDefaultPolicyVersion", "CreateSAMLProvider", "UpdateSAMLProvider"]))) > 0
-| project TimeGenerated, ReportId = AwsEventId, ActorArn, UserIdentityType, RecipientAccountId, SourceIpAddress, UserAgent, AWSRegion, EventCount, DistinctOperations, Operations, WindowStart
+| project TimeGenerated, ReportId = AwsEventId, ActorArn, AffectedResourceArn, UserIdentityType, RecipientAccountId, SourceIpAddress, UserAgent, AWSRegion, EventCount, DistinctOperations, Operations, WindowStart
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 5 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1X32_bNhD-V1i9TAYUw-nWbsuQAkLStUabNrPd9SEOAkY8W2wkUiUpu6qX_u27I-1Ylt2hBfa2PSU6fne8H98dz6tI8RKik-ilnOdHRto7lr4fs2F6wbKcqznYKIk-1mCaCXxyiCvAMcKOEDrk5dsKDHdSK8tOmWjQmMziq2l0ZoA7GOkCplHCptG7SuB3am1deumlLmTWhLPUOZ7lXell7bqiYPRrkj_BWHQkHIzBncOM14U7cBgufGfBdC7sigLwhdF11UHuyYInZKD9nWYZWPsKmp0s7AoD8rWeS3Vp9EzupmxfHvDj9OI1ihdSbG4M-H15wGOh1PD8TCsFmTukeBAwyevytjJSuXVChKAQJ9rHP42ue79NFRLmrNC1mBgui6n6iy1zMMAksYeoceNkCXGPPWN8ruPjvLfFPF-AcpOmgjfIQnZ6SlcsbVrJM14U04hxJQJmrGuTIeILIiQv-7zkn7XiS9vPdDmNthYvuOJzKFHF65FNZ2rwlkbAxVtVNCSc8cIGqbRQVq6JnxujzZkW0PXP-ybVFxYfJH4LHrwcVpgmgyVmj6RiMYZEHaUcGMWLkEdr90IgcUZpnGlTestdROsiKkI6p_gegRJ2KV2O6h28j66FtI4b94Bd2iMr7o7m-huBH_iCh0TjIMBLWZo5bVKjsPGdtg5JMo8zzQuwGcRkbSjQmnQNYhI2xnxgTEOcAEBavVY00irtQhE2Rnuti0bwEe-ouLFw88FqFaOgRmpdcoOVwbTaXoIgW3VRtsLywPPC02EN2sP4ktn2felshi0AYnP4tRjx_Gpw3U9Hb8L1fYPzqs8pWv9ZYw5an5WfFhvBx_V3uvkk5YcParlMVrzwkoekeC9xhJbcyM9rdp7pmmjOMvobY5DnErtOZW53NIfjBz4jbue85HdwY6GFSNjjJ4jCdvSiodiBbcUJOx4gjpv5Tck_xRPs9RegyDSItnrC2pygnqdQMUiJEhyJ5N8G5XmY0Es0gjl6mByqSY_dNg-pSbq9l7D3Ugm9HBOX0fNbqbq-7U-ikMtnp-wx0-ZQIjdH3Bje3BSg5i6PMR83ktrboovxFp3sP4jfNfr_xdfy29_G73ldrns9muoDymJl9AcMn3VyPIJKG6wrVqBNhW3ZDhT2W5myV_HD1NlW9lBvtPtghzO495i6gHNsdSMrOsft5xzHTeYsczmwitJmcWJk4R0RMAMcN0eyrLg0NHI2K5SHh_AQRfZuwZ5gI3s2zOrC71tLI53HclT0VfBM8-VmNB2sv8aPDQno7BrEvRV2B40lhYLYROUgOiGKbAjBqHJe_y0-8nTsa4jnc3rJQVA4aArLkmxcHV56hRy_-ixluXRMAeAccEtNZkuNfbMOMdkRinWamW7llhxRDbM4QwvUw2hlxosthPKRM25Zp1WwrgfbAYvcaYWE7bRBwg60ALmxz_E-VhununET6Yp_XIdp6KxWG_7e37N4tdoyDL9h4R-bjcH_-fNf4c_M0FqismaoLqSqsRbRydNBEvmnYcGLl5gHFB33B2tqjJEqGEWDvChByLrccOYMrc-1oYPLLUnwtJTOwASyXEnagKKTq2hyPPj1l_5g8CMeT46f_Ez_P46ucXgBLoHIIgEC2UopRHO43s-QW8zvdsQqvVSYT09yB7wM7KGDUBe2xHzy2uUaewFEnw1nDHe1hBlYSFh6pC_6D5bZsOH5mm8ZEP-B-x7SjR3jBsV-6pFqqRcQLvGJFJ6dSWAmZh2ZSFnecMxfpu-CxvqSxN-S5ZDdBTGt6N4RhuszNQku_Rg13oMcKWxwo2FPe1Sp8LDgGyiVXGfmahVtnxtMVOpX6c2j9KAzFL9LKAQqrDqQoSCt_ccsukcGWOQe4K9n-iVyf33_N2NN7bB1DwAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** Rows are expected from approved cloud administrators and pipelines. Prioritise federated sessions, a source IP from Query 1, access-key or SAML-provider creation, and IAM changes minutes after an Entra sign-in in Query 3.
 
@@ -249,8 +261,16 @@ AWSCloudTrail
 **MITRE:** T1485
 
 <!-- cd-metadata
-cd_ready: false
-adaptation_notes: "AWSCloudTrail is a Sentinel connector table and the Detection Wizard cannot map the AWS resource entity (Perception maps AmazonResource), so this is a hunting query; a Sentinel analytics rule could map the actor ARN. Executed in Advanced Hunting (30 days); the match logic was proven with a synthetic datatable (DeleteStack and DeleteRole from a browser user agent matched; an SDK client, an AWS service source, a failed call and a read-only call did not). Authorised infrastructure teardown and automation also match; add an approved-role and change-window allow list when promoting. The operation list is the source's four destructive actions plus IAM deletions from the Perception proposal; extend it for other services in scope."
+cd_ready: true
+schedule: "1H"
+category: "Impact"
+title: "Destructive AWS operations by {{ActorArn}} ({{EventCount}} events)"
+impactedAssets:
+  - type: amazonResource
+    identifier: amazonResourceId
+    column: AffectedResourceArn
+recommendedActions: "Confirm with the owning AWS team that the deletion was authorised. If not, preserve CloudTrail evidence, revoke the actor's session and permission-set assignment, restore the deleted resources, and review the actor's earlier IAM changes (Query 5) and sign-ins (Queries 1 to 3)."
+adaptation_notes: "AWSCloudTrail is a Sentinel connector table; the entity is the affected resource ARN (derived from the CloudTrail resources and request fields, with an S3 bucket ARN built from the bucket name, falling back to the actor ARN), mapped as an Amazon Resource (wizard-link entity). Executed in Advanced Hunting (30 days); the match logic was proven with a synthetic datatable (DeleteStack and DeleteRole from a browser user agent matched; an SDK client, an AWS service source, a failed call and a read-only call did not). Authorised infrastructure teardown and automation also match; add an approved-role and change-window allow list when promoting. The operation list is the source's four destructive actions plus IAM deletions from the Perception proposal; extend it for other services in scope. False-positive rate against real activity was not measured."
 -->
 
 ```kql
@@ -261,10 +281,14 @@ AWSCloudTrail
 | where SourceIpAddress !in ("AWS Internal", "ssm.amazonaws.com", "cloudformation.amazonaws.com")
 | where UserAgent !endswith "amazonaws.com" and UserAgent !startswith "aws-sdk-go" and UserAgent !startswith "aws-sdk-java"
 | extend ActorArn = tostring(coalesce(UserIdentityArn, SessionIssuerArn))
-| summarize EventCount = count(), DistinctOperations = dcount(EventName), Operations = make_set(EventName, 25), AwsEventIds = make_set(AwsEventId, 10), arg_max(TimeGenerated, AwsEventId, UserIdentityType, RecipientAccountId, UserAgent, AWSRegion) by ActorArn, SourceIpAddress, WindowStart = bin(TimeGenerated, 1h)
-| project TimeGenerated, ReportId = AwsEventId, ActorArn, UserIdentityType, RecipientAccountId, SourceIpAddress, UserAgent, AWSRegion, EventCount, DistinctOperations, Operations, WindowStart
+| extend Req = parse_json(RequestParameters), Resp = parse_json(ResponseElements), Res = parse_json(Resources)
+| extend AffectedResourceArn = tostring(coalesce(Res[0].ARN, Req.roleArn, Req.policyArn, Req.resourceArn, iff(isnotempty(tostring(Req.bucketName)), strcat("arn:aws:s3:::", tostring(Req.bucketName)), ""), ActorArn))
+| summarize EventCount = count(), DistinctOperations = dcount(EventName), Operations = make_set(EventName, 25), AwsEventIds = make_set(AwsEventId, 10), arg_max(TimeGenerated, AwsEventId, UserIdentityType, RecipientAccountId, UserAgent, AWSRegion, AffectedResourceArn) by ActorArn, SourceIpAddress, WindowStart = bin(TimeGenerated, 1h)
+| project TimeGenerated, ReportId = AwsEventId, ActorArn, AffectedResourceArn, UserIdentityType, RecipientAccountId, SourceIpAddress, UserAgent, AWSRegion, EventCount, DistinctOperations, Operations, WindowStart
 | order by TimeGenerated desc
 ```
+
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1WTW_jNhD9K1xdagOKkTRNURjYAtokuzW22aS2iz3EQcBII5uJRCokZa_XTX9739Bfsp0u9tBjTxKHj8P5eDPDRaRlSVE3uiDnbZ16NSWRfB4IU5GVXhntojh6rsnOh_TFA4jN88LU2dBKVYz0X2I2IUtC6TE0AH_vVUmttvhVyLFpnUzaW8zllLQfziv6hDvF27diFCUzl1TqXBbFKBJSZ-JKajmmEsCAZhTsorDXJ5ld62LOwlwWbilVjsrKz1uX1hp7bjLavzHcpvTfojWCmwV5elenT-RHUSzWkoGX6VNTkFRVc_nOSp1OmpK-Kai5_tORba4_WFPvqLgxhUrn-yoOpazoUBrUHYqTNCXnPtKOcJBc_X5jzVRluyZdV6R7F-dGa0r9FtCI18DUNqVelWSZhV7xRmmOGhOipz1ZLYulQufKjizlV6PlzHVSUy7FKTMjN7YM1NlHNC5iJ5MxJ_gN6czNlJ_g-B4-pLeBdF5av8HO3JHLno7G5juBj3IqRxGbACLjUpGk3tjEagGKGbAfFG6lRhbkUmqxtl4GbcrPgYnFAPGATz3nUAyQtNsNVX16hpZKWkf3j87oFgQ16uFGWpAPgXPtGCBX7aNchQqjyyIwfgU6wISkuOZ9SZ4jhZStN__NC-zfHt91kv4n1vzcsWBc8IYXVWDTZmm3umKh8rylnDZ-WVsbzQx8CNXDVdWGwdhIpQdJpNVdxLrrTrvdLtPhG4eQhwifdQaWsXR1WUqrvq7K9tzUXP8i5W8L6AuFBqNTf71pTdjNltubQgduZ7-UT3TvqIGIxY9nfPfMBVEv24FtxbE4OQZO2vF9Kb-0hmhrH0izasqax2PR5Aq3N45nqioFCeqT7VujAj9jbrB9GsPC-LVMtsXDfBOaeL8mY_FZ6czMBsxxWP6g9L5tq6ZbWfMI3WJvt0-VsbAIZ5tObC98xaTv9fHA1ted3ub3taw2M7jjLSaRrQvCqEqtqng_DC4Pa53wExJZY4ipspJwnsVLN4QNjrsuiBa6Zl4XOIHGCEXC5GJwKpYsxa1hxL1fNzKQHOMB4qSsCpXPhawqF5rOQ5gLhC1e9ZIrwSWGZQ3H8Rlz28Y31JoKuHC3eKL5UoNaBZXTFRqy64jEYV41TP_BCTPTgsdw0IFQHqlVP15Blsq4UePiqYK7xqJ0yhLWDy4-BnswkbnLgNKERpIWdUZZB0FFs7B-qHzx7YcA03KxWPPk5UW0FottJrGmaWhia43_5-k_zlNuearodN7TV0rXnlzU_fk4jsIVU1n8hhsgOukcrzIwQEYsbEb4J2o8WSfmHI1gbCyLeyH62CiVtzSkdKIVT66oexsNT3765Sy6Q9ERG4i5QxmyH96E3QjPiFzZUoQpyyGA52j2wTVPsoRM-lW2V7mbSfhU-4mxeLNlHdHLBSYMgo5eAQdIbB-W4BIHPEWfsTQ1TxQ0SeYeguyWsziEEvQsVVgeoX8Lid-xLkPHgVrgaWsEZWI95VZMgHJFsx3lJG2hkAQmSTqR_K4VrT_4BSzO2uEQ34C8rsTItDjBsBOnbU7SkiUXlCutVrG6XUTbxslP6PDMWbfXzZle9l5RkeHAYg_Sy_jUYVuOXpB8lzg4HnX5mfxy9_IPEbi3ctILAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected results:** 0 rows in an environment without ad hoc deletions by interactive principals. A hit on a federated session is high priority; confirm change tickets, then pivot to Queries 3 to 5.
 
@@ -276,7 +300,7 @@ AWSCloudTrail
 2. **Connector prerequisite.** Queries 1 and 3 to 6 need the Amazon Web Services CloudTrail connector in Microsoft Sentinel; without it they return nothing, which is not evidence of safety.
 3. **Inherited-authentication gap.** The source's `MfaFromCredential` and inherited-authentication context is not a column in `EntraIdSignInEvents`; Query 2 is a proxy. If your tenant ingests the non-interactive or Entra sign-in logs into Sentinel, check the authentication details there.
 4. **Deferred behaviors** (list for a later extension): AWS resource provisioning by a federated identity after a suspicious role assumption (T1578.002; the source's `CreateRole`/`CreateStack`-style operations are high volume in normal operation and need a per-role baseline); Microsoft 365 collection bursts across Exchange, SharePoint and OneDrive (T1114.002, T1213.002, T1530; covered by the multi-mailbox and bulk-download hunts in the Storm-3014 campaign and not duplicated here); sign-in correlation to the five IPs by endpoint or proxy logs.
-5. **CD-readiness summary.** Query 2 is `cd_ready: true`; Queries 1 and 3 to 6 are hunting queries because their entities are AWS resources or a multi-source union that the Detection Wizard cannot map. Each query was executed in Advanced Hunting, and every query that returned no rows was proven with a synthetic positive and negative. False-positive rates against real activity were not measured. Before promoting, restore the detection-style time predicate (`ingestion_time() > ago(...)`) in place of `Timestamp > ago(30d)`; the Detection Wizard link does this adaptation.
+5. **CD-readiness summary.** Queries 2, 5 and 6 are `cd_ready: true` (Query 2 maps a user; Queries 5 and 6 map the affected AWS resource ARN as an Amazon Resource, a Detection Wizard link entity); Queries 1, 3 and 4 are hunting queries because they are a multi-source sweep, a lead with a common benign pattern, and a baseline comparison that does not fit a detection lookback. Each query was executed in Advanced Hunting, and every query that returned no rows was proven with a synthetic positive and negative. False-positive rates against real activity were not measured. Before promoting, restore the detection-style time predicate (`ingestion_time() > ago(...)`) in place of `Timestamp > ago(30d)`; the Detection Wizard link does this adaptation.
 
 ---
 
