@@ -258,6 +258,28 @@ Valid user identifiers: `accountObjectId`, `accountSid`, `accountUpn`, `accountN
 
 Valid mailbox identifiers: `accountUpn`, `fileOwnerUpn`, `initiatingProcessAccountUpn`, `lastModifyingAccountUpn`, `targetAccountUpn`, `senderFromAddress`, `senderDisplayName`, `recipientEmailAddress`, `senderMailFromAddress`
 
+#### Cloud asset types (Detection Wizard link only)
+
+The wizard's **Impacted Assets** picker also offers four cloud entities. They are **not** in the Graph `impactedAsset` enum, so `Deploy-CustomDetections.ps1` rejects them (clear error) and only `wizard_link.py` / `query_file_wizard_links.py` emit them. Use them when the alert subject is a cloud resource or app rather than a device, user or mailbox (for example `AWSCloudTrail` rows keyed by the affected ARN).
+
+| cd-metadata `type` | Wizard entity | Valid identifiers (case-sensitive, lowerCamel) → wizard field | Verification |
+|---|---|---|---|
+| `azureResource` | Azure resource | `resourceId` → `ResourceId` | verified (wizard picker + Perception token) |
+| `amazonResource` | Amazon Resource | `amazonResourceId` → `AmazonResourceId` | verified (wizard picker + Perception token) |
+| `cloudApplication` | Cloud application | `appId` → `AppId`, `name` → `Name`, `saasId` → `SaasId`, `instanceName` → `InstanceName` | verified (Perception tokens and wizard) |
+| `googleCloudResource` | Google Cloud Resource | `fullResourceName`, `location`, `locationType`, `projectId`, `projectNumber`, `resourceName`, `resourceType` (each → the PascalCase wizard field) | verified (wizard links loaded; saved entity listed all seven identifiers) |
+
+The query column defaults to the PascalCase identifier (`amazonResourceId` → `AmazonResourceId`); name another column with `column:`. Example for AWS CloudTrail rows:
+
+```yaml
+impactedAssets:
+  - type: amazonResource
+    identifier: amazonResourceId
+    column: AffectedResourceArn
+```
+
+A rule can combine these with device, user or mailbox assets. The wizard accepts several identifiers in one entity (a Google Cloud Resource can carry all seven); the helper emits one identifier per `impactedAssets` entry, and a manifest rule can carry a wizard-native `entityDefinitions` array to group identifiers. **Troubleshooting:** the wizard message "No impacted assets mapped" means a mapped column is not in the query's output (for example a query on a table that lacks the column or does not exist in the tenant); project every mapped column. Link-only: the Graph deployment path for these types is unverified, so do not put them in a Graph deployment manifest. Entity shapes were read from Perception-generated tokens with `wizard_link.py decode`; when a new entity type appears in a saved wizard link or Perception report, decode it and extend `CLOUD_ASSETS` in `wizard_link.py` rather than guessing.
+
 ### Entity Mappings — Required Column Binding
 
 `impactedAssets` declares the asset *type*; **`entityMappings` binds the query *column* to the entity** (both under `detectionAction.alertTemplate`). The API usually auto-derives `entityMappings` from `impactedAssets`, but that **silently fails on some connector tables** (e.g. GSA `NetworkAccess*`) — dropping `impactedAssets` to `[]` with no error. See [Pitfall 19](#pitfall-19-impactedassets-alone-is-silently-dropped--entitymappings-is-the-real-binding).
@@ -309,7 +331,7 @@ The column value is the query output column name (PascalCase per the [Pitfall 9]
 }
 ```
 
-> **`impactedAssets`**: **Must contain at least 1 element** — an empty array causes `400 BadRequest`. Every detection must map to at least one impacted entity (device, user, or mailbox). See [Pitfall 13](#pitfall-13-impactedassets-must-be-non-empty).
+> **`impactedAssets`**: **Must contain at least 1 element** — an empty array causes `400 BadRequest`. Every detection must map to at least one impacted entity (device, user, or mailbox; the wizard link path also accepts the [cloud asset types](#cloud-asset-types-detection-wizard-link-only)). See [Pitfall 13](#pitfall-13-impactedassets-must-be-non-empty).
 
 > **`recommendedActions`**: Can be `null` or a string. The portal sets it to `null` by default.
 
@@ -450,7 +472,7 @@ Patterns that satisfy this without changing what the hunt returns:
 - **Joins:** take `ReportId`, `DeviceId` and the time from the device-side event (right-hand columns are suffixed `ReportId1`/`TimeGenerated1`).
 - **Unions over tables with different `ReportId` types** (Device tables are `long`, Email/Url tables are `string`): use `ReportId = tostring(ReportId)` in every branch.
 - **Snapshot tables** (`DeviceTvm*`) have no `Timestamp` or `ReportId` and cannot back a custom detection: set `cd_ready: false`.
-- **No row-level entity** (a source IP with a list of targets, or only an AI agent / CloudApplication, a Key Vault or an MCP server URL): set `cd_ready: false` and say why in `adaptation_notes` (a Sentinel analytics rule can map those entities; the Detection Wizard cannot).
+- **No row-level entity** (a source IP with a list of targets, or only an AI agent, a Key Vault or an MCP server URL): set `cd_ready: false` and say why in `adaptation_notes` (a Sentinel analytics rule can map those entities). Cloud resources and apps are mappable: use `azureResource`, `amazonResource`, `googleCloudResource` or `cloudApplication` (see [Cloud asset types](#cloud-asset-types-detection-wizard-link-only)) when the query outputs the resource ARN, resource ID, project or app identifier.
 - **Entity column with another name** (`ActorName`, `UserUpn`, `CallerObjectId`): keep the metadata identifier a valid wizard one (`accountUpn`, `accountObjectId`, `deviceName`) and name the column: `identifier: accountUpn` plus `column: ActorName`. Custom `_CL` tables and the legacy `impacted_entities: [{entity_type, column}]` form are understood.
 - **Baseline / first-seen queries:** a `let` reference set that is used through `leftanti`, `in (...)` or `toscalar(...)` keeps its own window (up to 30 days) and only the main event window is rewritten to `ingestion_time()`. A baseline longer than 30 days (beyond Advanced Hunting retention), or a comparison window outside such a `let`, is skipped: set `cd_ready: false`.
 

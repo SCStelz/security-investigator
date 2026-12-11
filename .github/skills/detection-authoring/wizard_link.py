@@ -92,7 +92,30 @@ ASSET_TO_WIZARD = {  # asset type -> (wizard entityType, Graph column property -
     "device": ("Machine", {"deviceIdColumn": "DeviceId", "nameColumn": "HostName"}),
     "mailbox": ("Mailbox", {"primaryAddressColumn": "MailboxPrimaryAddress", "displayNameColumn": "DisplayName"}),
 }
+# Cloud-resource impacted assets. The wizard's Impacted Assets picker offers these entities, but the Graph
+# impactedAsset enum (Deploy-CustomDetections.ps1) only has device, user and mailbox, so these types are
+# wizard-link only. identifier (lowerCamel, as written in cd-metadata) -> wizard identifier field; the query
+# column defaults to the PascalCase identifier and can be overridden with `column`.
+CLOUD_ASSETS = {
+    "azureResource": ("AzureResource", {"resourceId": "ResourceId"}),
+    "amazonResource": ("AmazonResource", {"amazonResourceId": "AmazonResourceId"}),
+    "googleCloudResource": ("GoogleCloudResource", {
+        "fullResourceName": "FullResourceName", "location": "Location", "locationType": "LocationType",
+        "projectId": "ProjectId", "projectNumber": "ProjectNumber", "resourceName": "ResourceName",
+        "resourceType": "ResourceType"}),
+    "cloudApplication": ("CloudApplication", {
+        "appId": "AppId", "instanceName": "InstanceName", "name": "Name", "saasId": "SaasId"}),
+}
 UNVERIFIED_IDS = {("User", "Name"), ("User", "NTDomain"), ("Mailbox", "DisplayName")}  # experiment E4
+# The cloud asset entities and identifiers in CLOUD_ASSETS are all verified in the wizard: AzureResource,
+# AmazonResource, CloudApplication (AppId, Name, SaasId, InstanceName) and GoogleCloudResource (all seven identifiers).
+
+
+def valid_identifiers(asset_type: str) -> list[str] | None:
+    """Valid cd-metadata identifiers for an impacted-asset type (Graph enums plus wizard-only cloud assets)."""
+    if asset_type in CLOUD_ASSETS:
+        return list(CLOUD_ASSETS[asset_type][1])
+    return VALID_IDENTIFIERS.get(asset_type)
 RELATED_ENTITIES = {  # manifest entityMappings key -> (wizard entityType, property -> wizard field); unverified Graph property names are skipped with a note
     "ips": ("IP", {"addressColumn": "Address"}),
     "urls": ("Url", {"urlColumn": "Url"}),
@@ -368,9 +391,9 @@ def validate_rule(rule: dict) -> tuple[list[str], list[str]]:
     if not assets:
         errors.append("impactedAssets must contain at least 1 element (the API rejects empty arrays)")
     for a in assets:
-        valid = VALID_IDENTIFIERS.get(a.get("type"))
+        valid = valid_identifiers(a.get("type"))
         if valid is None:
-            errors.append(f"unknown asset type {a.get('type')!r} (expected device, user or mailbox)")
+            errors.append(f"unknown asset type {a.get('type')!r} (expected device, user, mailbox, {', '.join(CLOUD_ASSETS)})")
             continue
         if a.get("identifier") not in valid:
             errors.append(f"invalid {a['type']} identifier {a.get('identifier')!r}; valid (case-sensitive): {', '.join(valid)}")
@@ -422,6 +445,14 @@ def manifest_to_payload(rule: dict) -> tuple[dict, list[str]]:
         entities = list(rule["entityDefinitions"])  # explicit wizard-native override
     else:
         for a in rule["impactedAssets"]:
+            if a["type"] in CLOUD_ASSETS:
+                etype, cloud_ids = CLOUD_ASSETS[a["type"]]
+                wiz_id = cloud_ids[a["identifier"]]
+                if (etype, wiz_id) in UNVERIFIED_IDS:
+                    notes.append(f"entity {etype}.{wiz_id} is unverified in the wizard (picker only; no saved token seen)")
+                col = a.get("column") or _pascal(a["identifier"])
+                entities.append({"entityType": etype, "entityIdFields": {wiz_id: col}, "isAsset": True})
+                continue
             etype, idmap = ASSET_TO_WIZARD[a["type"]]
             prop = ENTITY_COLUMN_PROP[a["type"]].get(a["identifier"])
             wiz_id = idmap.get(prop) if prop else None
@@ -569,6 +600,29 @@ def _selftest_manifest() -> None:
             return
         raise AssertionError(f"expected refusal for {fragment}")
 
+    cloud = json.loads(json.dumps(good))
+    cloud.pop("entityMappings")
+    cloud["queryText"] = "AWSCloudTrail\n| project TimeGenerated, AffectedResourceArn, EventName"
+    cloud["impactedAssets"] = [{"type": "amazonResource", "identifier": "amazonResourceId", "column": "AffectedResourceArn"}]
+    assert validate_rule(cloud)[0] == [], validate_rule(cloud)
+    cp, cn = manifest_to_payload(cloud)
+    assert cp["entityDefinitions"] == [{"entityType": "AmazonResource",
+                                        "entityIdFields": {"AmazonResourceId": "AffectedResourceArn"}, "isAsset": True}], cp
+    cloud["queryText"] = "AzureActivity\n| project TimeGenerated, ResourceId, AppId, ProjectId"
+    cloud["impactedAssets"] = [{"type": "azureResource", "identifier": "resourceId"},
+                               {"type": "cloudApplication", "identifier": "appId"},
+                               {"type": "googleCloudResource", "identifier": "projectId"}]
+    cp, cn = manifest_to_payload(cloud)
+    got = {(e["entityType"], tuple(e["entityIdFields"].items())) for e in cp["entityDefinitions"]}
+    assert got == {("AzureResource", (("ResourceId", "ResourceId"),)), ("CloudApplication", (("AppId", "AppId"),)),
+                   ("GoogleCloudResource", (("ProjectId", "ProjectId"),))}, got
+    assert not any("unverified" in n for n in cn), cn
+    inst = json.loads(json.dumps(cloud))
+    inst["queryText"] = "CloudAppEvents\n| project Timestamp, ReportId, InstanceName"
+    inst["impactedAssets"] = [{"type": "cloudApplication", "identifier": "instanceName"}]
+    assert not any("unverified" in n for n in manifest_to_payload(inst)[1])
+    must_fail(lambda r: r["impactedAssets"].__setitem__(0, {"type": "azureResource", "identifier": "ResourceId"}), "invalid azureResource identifier")
+    must_fail(lambda r: r["impactedAssets"].__setitem__(0, {"type": "awsResource", "identifier": "x"}), "unknown asset type")
     must_fail(lambda r: r.update(impactedAssets=[]), "impactedAssets")
     must_fail(lambda r: r["impactedAssets"].__setitem__(0, {"type": "device", "identifier": "DeviceName"}), "invalid device identifier")
     must_fail(lambda r: r.update(description="{{A}} {{B}} {{C}} {{D}}"), "dynamic columns")
