@@ -10,6 +10,8 @@
 
 An investigation automation framework that combines **GitHub Copilot**, **VS Code Agent Skills**, and **Model Context Protocol (MCP) servers** to enable natural language security investigations. Ask questions like *"Investigate this user for the last 7 days"* or *"Is this IP malicious?"* and get comprehensive analysis with KQL queries, threat intelligence correlation, and professional reports.
 
+> 🎛️ **Mission Control also runs in VS Code** — use a **Copilot CLI (Copilot harness) session** with `chat.canvases.enabled` turned on. See [Mission Control](#️-mission-control-canvas-extension).
+>
 > 🖥️ **Also runs in the [GitHub Copilot app](https://github.com/features/ai/github-app) (desktop)** — ideal for **scheduled automations** (unattended Threat Pulse / Threat Intel Campaign runs). It uses a worktree-per-session model with a few setup differences from VS Code — see [Running in the GitHub Copilot App](#️-running-in-the-github-copilot-app-desktop).
 
 ### Quick Start (TL;DR)
@@ -32,15 +34,15 @@ copy config.json.template config.json
 copy .env.template .env
 # Edit .env → add your API tokens (ipinfo, AbuseIPDB, vpnapi, VPNDetection, IP2Location, Shodan)
 
-# 4. Configure MCP servers
-copy .vscode\mcp.json.template .vscode\mcp.json
-# All platform servers are pre-configured — just needs a GitHub PAT on first use
-# GitHub Copilot app / CLI instead? Use the user-scope template:
-#   copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
-#   (works as-is — see "Running in the GitHub Copilot App" below)
+# 4. Configure MCP servers — recommended: the user-scope config used by
+#    Copilot CLI sessions (in VS Code) and the GitHub Copilot app
+copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
+#    All platform servers are pre-configured — set a GITHUB_TOKEN env var for kql-search.
+#    See "MCP config for the app" below. Using the local VS Code agent instead?
+#    copy .vscode\mcp.json.template .vscode\mcp.json
 
-# 5. Open Copilot Chat (Ctrl+Shift+I) in Agent mode and start with:
-#    "Run a threat pulse scan"
+# 5. Open a Copilot CLI session (in VS Code or the GitHub Copilot app) and start with:
+#    "Run a threat pulse scan"   or   "Start Mission Control"
 ```
 
 **🚀 Recommended first run:** The **Threat Pulse** skill is the best starting point. It runs a broad-spectrum scan across 9 security domains (incidents, identity, endpoint, exposure, email, UEBA, auth spray, privileged ops, CVEs) and produces prioritized findings with color-coded verdicts (🔴 Escalate / 🟠 Investigate / 🟡 Monitor / ✅ Clear). Each finding includes a drill-down recommendation pointing to a specialized skill — so after the scan, you'll know exactly where to focus and which follow-up command to run.
@@ -486,18 +488,39 @@ These are auto-loaded by `enrich_ips.py` via `python-dotenv` — no manual sourc
 
 ### 3. Configure MCP Servers
 
-Copy the MCP server template (all platform servers + 3 optional MCP Apps are pre-configured):
+> ⭐ **Recommended: use `~/.copilot/mcp-config.json` with Copilot CLI (in VS Code) or the GitHub Copilot app.** One user-scope file configures every platform server, and it is the setup where the [Mission Control canvas](#️-mission-control-canvas-extension) and [multi-tenant profiles](docs/multi-tenant-setup.md) work best. Canvases need a Copilot-harness (Copilot CLI) session, and tenant profiles are built on separate `~/.copilot` folders, each with its own `mcp-config.json` and OAuth token cache.
+
+Copy the user-scope MCP template (all platform servers are pre-configured):
+
+```powershell
+# Windows (merge manually if you already have a mcp-config.json)
+copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
+```
+```bash
+# macOS/Linux
+cp .copilot/mcp-config.json.template ~/.copilot/mcp-config.json
+```
+
+Then set a `GITHUB_TOKEN` environment variable ([GitHub PAT](https://github.com/settings/tokens/new), `public_repo` scope) for the KQL Search MCP, and sign in interactively on first use:
+- **Entra ID login** — browser-based auth for Sentinel Data Lake, Graph, and Triage servers
+- **Entra ID login for Perception (optional)** — only if you use the `perception-*` skills. The template includes the `perception-mcp` server; delete the entry if your tenant doesn't have Perception.
+
+See [MCP config for the app](#mcp-config-for-the-app) for the full steps, optional MCP Apps and tenant pinning.
+
+<details>
+<summary><b>Alternative: local VS Code agent (<code>.vscode/mcp.json</code>)</b></summary>
+
+If you use VS Code's local agent instead of a Copilot CLI session, copy the VS Code template (all platform servers + 3 optional MCP Apps are pre-configured):
 
 ```powershell
 copy .vscode/mcp.json.template .vscode/mcp.json
 ```
 
-The template includes inline documentation for each server. On first use, VS Code will prompt for:
-- **Entra ID login** — browser-based auth for Sentinel Data Lake, Graph, and Triage servers
-- **[GitHub PAT](https://github.com/settings/tokens/new)** — for KQL Search MCP (schema intelligence and query discovery). Needs `public_repo` scope.
-- **Entra ID login for Perception (optional)** — only if you use the `perception-*` skills. The template includes the `perception-mcp` server; delete the entry if your tenant doesn't have Perception.
+The template includes inline documentation for each server. On first use, VS Code will prompt for the Entra ID logins above and a [GitHub PAT](https://github.com/settings/tokens/new) for KQL Search MCP (`public_repo` scope).
 
-> **Using the GitHub Copilot app or CLI?** Use [`.copilot/mcp-config.json.template`](.copilot/mcp-config.json.template) instead — see [MCP config for the app](#mcp-config-for-the-app).
+> ⚠️ Local agent sessions do not support canvas extensions, so Mission Control is not available there, and this file is not read by Copilot CLI sessions or the app.
+
+</details>
 
 See [MCP Server Setup](#-mcp-server-setup) below for per-server permissions and installation guides.
 
@@ -521,25 +544,20 @@ The `sentinel-incident-comment` MCP App requires an Azure Logic App backend. See
 
 ---
 
-## 🖥️ Running in the GitHub Copilot App (Desktop)
+## 🎛️ Mission Control (Canvas extension)
 
-This project also runs great in the **[GitHub Copilot app](https://github.com/features/ai/github-app)** (desktop), not just VS Code. The app is especially useful for **scheduled automations**: its built-in **Workflows** system runs skills unattended on a schedule — for example the [Daily Threat Pulse](automations/daily-threat-pulse.workflow.md) and [Weekly Threat Intel Campaign](automations/weekly-threat-intel-campaign.workflow.md) definitions in [`automations/`](automations/). It also runs each task in an isolated git worktree, so you can run multiple investigations in parallel without them colliding.
+**[Canvas extensions](https://code.visualstudio.com/docs/agents/run/canvases)** are interactive panels that render beside the chat, where both you and the agent act on the same surface. This repo ships one: **Mission Control**, a launchable dashboard for the whole framework. It self-registers from [`.github/extensions/skills-canvas/`](.github/extensions/skills-canvas/) — no build step, no install.
 
-> 📥 **Download:** [github.com/features/ai/github-app](https://github.com/features/ai/github-app)
+It works in **VS Code** (Chat view and Agents window) and in the **[GitHub Copilot app](#️-running-in-the-github-copilot-app-desktop)**. Canvases require a session on the **Copilot harness**, so in VS Code use a **Copilot CLI session** rather than the local agent.
 
-### Why use the app
-
-- **Scheduled automations (Workflows)** — run the Threat Pulse scan every morning, or the Threat Intel Campaign weekly, fully unattended. See [`automations/`](automations/) for ready-to-import, PII-free workflow definitions.
-- **Parallel, isolated sessions** — each session is its own git worktree + branch, so concurrent investigations don't step on each other.
-- **Background agents** — long-running hunts and report generation can run in the background while you keep working.
-
-### 🎛️ Mission Control (Canvas extension)
-
-The app also supports **[Canvas extensions](https://docs.github.com/en/copilot/how-tos/github-copilot-app/working-with-canvas-extensions)** — interactive panels that render beside the chat, where both you and the agent act on the same surface. This repo ships one: **Mission Control**, a launchable dashboard for the whole framework. It self-registers from [`.github/extensions/skills-canvas/`](.github/extensions/skills-canvas/) — no build step, no install.
-
-Just start a session and prompt:
+**Using it in VS Code:**
+1. Turn on the `chat.canvases.enabled` setting (it can be restricted by organization policy).
+2. Start a **new** session and select the **Copilot** harness (Copilot CLI) — setting changes apply only to new sessions.
+3. Send a first message to initialize the session, then prompt:
 
 > 💬 **"Start Mission Control"**
+
+> **MCP servers:** Copilot harness sessions read MCP servers from user scope (`~/.copilot/mcp-config.json`), not `.vscode/mcp.json`. See [MCP config for the app](#mcp-config-for-the-app) — the same file and template apply to Copilot CLI sessions in VS Code.
 
 The panel opens with three tabs:
 
@@ -557,20 +575,40 @@ The human launches work; the agent reports back to the same surface — a contro
 
 *Findings tab — the agent reports each result back to the canvas: summary, evidence chips, linked reports, and tailored one-click follow-ups (e.g. drill into a flagged CVE, user, or incident).*
 
+---
+
+## 🖥️ Running in the GitHub Copilot App (Desktop)
+
+This project also runs great in the **[GitHub Copilot app](https://github.com/features/ai/github-app)** (desktop), not just VS Code. The app is especially useful for **scheduled automations**: its built-in **Workflows** system runs skills unattended on a schedule — for example the [Daily Threat Pulse](automations/daily-threat-pulse.workflow.md) and [Weekly Threat Intel Campaign](automations/weekly-threat-intel-campaign.workflow.md) definitions in [`automations/`](automations/). It also runs each task in an isolated git worktree, so you can run multiple investigations in parallel without them colliding.
+
+> 📥 **Download:** [github.com/features/ai/github-app](https://github.com/features/ai/github-app)
+
+### Why use the app
+
+- **Scheduled automations (Workflows)** — run the Threat Pulse scan every morning, or the Threat Intel Campaign weekly, fully unattended. See [`automations/`](automations/) for ready-to-import, PII-free workflow definitions.
+- **Parallel, isolated sessions** — each session is its own git worktree + branch, so concurrent investigations don't step on each other.
+- **Background agents** — long-running hunts and report generation can run in the background while you keep working.
+
+### 🎛️ Mission Control in the app
+
+The app supports **[Canvas extensions](https://docs.github.com/en/copilot/how-tos/github-copilot-app/working-with-canvas-extensions)**, so [Mission Control](#️-mission-control-canvas-extension) works here too — start a session and prompt **"Start Mission Control"**. It self-registers from [`.github/extensions/skills-canvas/`](.github/extensions/skills-canvas/) with no build step.
+
 ### ⚠️ Caveats & differences vs VS Code
 
 The app behaves slightly differently from VS Code. The most important difference: **each session is a fresh git worktree**, and gitignored local files (`config.json`, `.env`, MCP config) do **not** exist in a newly created worktree — they live only in your main checkout. You need a small **post-checkout step** to copy them into each session, otherwise the first query fails with a missing-config error.
 
 | Concern | VS Code | GitHub Copilot app |
 |---|---|---|
-| **MCP config** | `.vscode/mcp.json` (per workspace) | **User scope:** `~/.copilot/mcp-config.json` — start from [`.copilot/mcp-config.json.template`](.copilot/mcp-config.json.template) (see [MCP config for the app](#mcp-config-for-the-app) below). The platform servers and the `kql-search` `GITHUB_TOKEN` go here, not in `.vscode/mcp.json`. Authenticate once interactively so OAuth tokens cache and refresh silently in scheduled runs. |
+| **MCP config** | `.vscode/mcp.json` (per workspace) for local VS Code agent sessions | **User scope:** `~/.copilot/mcp-config.json` — also used by **Copilot CLI sessions in VS Code**. Start from [`.copilot/mcp-config.json.template`](.copilot/mcp-config.json.template) (see [MCP config for the app](#mcp-config-for-the-app) below). The platform servers and the `kql-search` `GITHUB_TOKEN` go here, not in `.vscode/mcp.json`. Authenticate once interactively so OAuth tokens cache and refresh silently in scheduled runs. |
 | **`config.json` / `.env`** | One copy in your workspace folder | Gitignored, so **absent in each new worktree** — must be copied in per session (see below). |
 | **Memory / tenant context** | VS Code AppData memory store (auto-loads ~200 lines) | `~/.copilot/memories/` (user) and `~/.copilot/memories/repo/` (repo). **Scheduled runs are non-interactive, so repo memory does NOT auto-load** — automation prompts must read the context file explicitly by path (the `automations/` definitions do this in STEP 1.5). |
 | **Sessions / workspace** | Single workspace folder, one branch | One git **worktree + branch per session**, created under your worktrees root (e.g. `~/copilot-worktrees/<repo>/<branch>`). Operate only inside the session worktree — never the main checkout. |
 
 #### MCP config for the app
 
-The app (and Copilot CLI) reads MCP servers from **user scope** (`~/.copilot/mcp-config.json`), not `.vscode/mcp.json`. The format differs from VS Code: top-level `mcpServers` key, strict JSON (no comments / `inputs` block), and no `${workspaceFolder}` variable. A ready-to-use template with all platform servers is provided:
+> ⭐ **Best-case setup.** `~/.copilot/mcp-config.json` is read by Copilot CLI sessions (in VS Code or a terminal) and by the GitHub Copilot app. Using this one file gives you canvas extensions (Mission Control), per-tenant profiles via `COPILOT_HOME`, and scheduled automations, without maintaining a separate `.vscode/mcp.json`.
+
+The app (and Copilot CLI, including Copilot CLI sessions in VS Code) reads MCP servers from **user scope** (`~/.copilot/mcp-config.json`), not `.vscode/mcp.json`. The format differs from VS Code: top-level `mcpServers` key, strict JSON (no comments / `inputs` block), and no `${workspaceFolder}` variable. A ready-to-use template with all platform servers is provided:
 
 ```powershell
 # Windows (merge manually if you already have a mcp-config.json)
@@ -595,6 +633,8 @@ Then:
 ```
 
 Without it, sign-in uses your account's home tenant.
+
+**Switching between tenants with separate accounts:** the cached OAuth sign-in decides which tenant the hosted servers answer as, so changing `config.json` alone does not switch tenants. To keep one profile per tenant and switch without signing out, see the [Multi-Tenant Setup Guide](docs/multi-tenant-setup.md).
 
 **Optional MCP Apps** (geomap, heatmap, incident-comment) need absolute paths in user scope. After [building them](#4-build-mcp-apps-optional--visualization-skills), add entries like the following to `mcpServers`:
 
@@ -633,7 +673,7 @@ For **scheduled automations**, the workflow prompts in [`automations/`](automati
 
 ## 🔌 MCP Server Setup
 
-The system uses several Model Context Protocol (MCP) servers (the Perception server is optional). All are **pre-configured** in [.vscode/mcp.json.template](.vscode/mcp.json.template) — copy it to `.vscode/mcp.json` to get started (see [Step 3 above](#3-configure-mcp-servers)). For the GitHub Copilot app / CLI, use [.copilot/mcp-config.json.template](.copilot/mcp-config.json.template) instead (see [MCP config for the app](#mcp-config-for-the-app)). The sections below document permissions, tools, and installation guides for each server.
+The system uses several Model Context Protocol (MCP) servers (the Perception server is optional). All are **pre-configured** in [.copilot/mcp-config.json.template](.copilot/mcp-config.json.template) — copy it to `~/.copilot/mcp-config.json` to get started (**recommended**; see [Step 3 above](#3-configure-mcp-servers) and [MCP config for the app](#mcp-config-for-the-app)). For VS Code's local agent, [.vscode/mcp.json.template](.vscode/mcp.json.template) is the alternative. The sections below document permissions, tools, and installation guides for each server.
 
 ### At a Glance
 
@@ -852,7 +892,7 @@ Two memory tiers are relevant:
 
 **Quickstart:** Open a template from `notes/memory/examples/`, then ask Copilot in chat to *"create this as a memory file at `/memories/...`, replacing placeholders with my tenant values."* Copilot uses its `memory` tool to write it directly — no AppData path navigation needed.
 
-**🎛️ From Mission Control (Copilot app):** The **Mission Control** canvas surfaces the whole memory loop as one-click actions in its **Findings** tab — no manual path navigation or prompt-writing:
+**🎛️ From Mission Control (VS Code Copilot CLI session or the Copilot app):** The **Mission Control** canvas surfaces the whole memory loop as one-click actions in its **Findings** tab — no manual path navigation or prompt-writing:
 
 - **⚙️ Set memory file** — names your tenant context-memory file (under `.copilot/memories/repo/`) and saves it to `config.json`. The memory features work on first run with a sensible per-tenant default even before you customize it.
 - **🧠 Use memory** — prepends a directive to every investigation you launch, telling the agent to consult the context-memory file — searching it for the task's specific entities rather than reading it in full — and apply its documented ground truth (known-good IPs, automation fingerprints, account classifications, false-positive rules) *before* rendering a verdict.

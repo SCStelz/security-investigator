@@ -140,6 +140,12 @@ If the MCP results and `config.json` disagree, the MCP sign-in is on a different
 
 ---
 
+## Other option: pin the tenant with a header (untested here)
+
+The [README](../README.md#mcp-config-for-the-app) documents an `x-mcp-client-tenant-id` header you can add to `sentinel-data-mcp`, `sentinel-triage-mcp` and `Graph-mcp-server` entries in `mcp-config.json`. It is intended for accounts that can reach several tenants (guest/B2B or CSP). This guide's profile approach has not been combined with or compared against it, so test it in your environment and confirm with the [verification checks](#verify-the-active-tenant) before relying on it.
+
+---
+
 ## Using the Copilot CLI without VS Code
 
 The same variable works for a standalone `copilot` session. Add wrappers to your PowerShell `$PROFILE`:
