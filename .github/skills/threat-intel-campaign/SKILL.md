@@ -291,7 +291,7 @@ For each qualifying article:
 
 6. **Supporting evidence via Data Lake (>30d) — only if needed.** If 30 days is insufficient to characterize prevalence/absence of a rare IOC, run a scoped `query_lake` (adapt `Timestamp`→`TimeGenerated` for Sentinel/LA tables). Use this for evidence, not as the primary engine.
 
-7. **CD metadata.** Attach a `<!-- cd-metadata -->` block to every query per the **detection-authoring** CD Metadata Contract. Set `cd_ready: true` only for high-fidelity, low-noise queries that actually validated cleanly; otherwise `cd_ready: false` with `adaptation_notes` explaining what's needed.
+7. **CD metadata.** Attach a `<!-- cd-metadata -->` block to every query per the **detection-authoring** CD Metadata Contract. Set `cd_ready: true` only for high-fidelity, low-noise queries that actually validated cleanly; otherwise `cd_ready: false` with `adaptation_notes` explaining what's needed. **Do not mark a query `cd_ready: false` merely because its subject is not a device, user or mailbox:** `azureResource`, `amazonResource`, `googleCloudResource` and `cloudApplication` are valid wizard-link impacted assets (see the detection-authoring skill, "Cloud asset types"). In Mode C, read the candidate's `entityDefinitions` in its `.rule.json` (written by `wizard_link.py list-report`) and carry the entity type and column into `impactedAssets` (for example `AmazonResource` / `AffectedResourceArn` → `type: amazonResource`, `identifier: amazonResourceId`, `column: AffectedResourceArn`).
 
 8. **IOC freshness note.** IOC-match queries (hashes/domains) rot. Note that operators rotate IOCs and recommend periodic refresh from current MS TI / VirusTotal / a TI indicator table.
 

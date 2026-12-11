@@ -101,7 +101,7 @@ function Build-RuleBody {
             'device'  { "#microsoft.graph.security.impactedDeviceAsset" }
             'user'    { "#microsoft.graph.security.impactedUserAsset" }
             'mailbox' { "#microsoft.graph.security.impactedMailboxAsset" }
-            default   { throw "Unknown asset type: $($asset.type)" }
+            default   { throw "Unknown asset type: $($asset.type). The Graph impactedAsset API supports device, user and mailbox only; azureResource, amazonResource, googleCloudResource and cloudApplication assets are Detection Wizard link only (see SKILL.md, Cloud asset types)." }
         }
 
         # Validate identifier against the predefined API enum (Pitfall 9 — silent 400 InvalidInput)

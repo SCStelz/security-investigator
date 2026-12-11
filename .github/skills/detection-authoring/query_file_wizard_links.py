@@ -258,13 +258,14 @@ ASSET_ALIASES = {  # identifier written in older files -> (type, wizard identifi
 
 def clean_asset(a: dict, notes: list[str]) -> dict | None:
     typ = str(a.get("type", "")).strip().lower()
+    typ = {k.lower(): k for k in wl.CLOUD_ASSETS}.get(typ, typ)  # cloud asset types are camelCase
     ident = str(a.get("identifier", "")).strip()
     alias = ASSET_ALIASES.get(ident.lower())
     if alias:
         typ, ident, col = alias
         return {"type": typ, "identifier": ident, "column": col}
     ident = ident[:1].lower() + ident[1:]
-    if ident in wl.VALID_IDENTIFIERS.get(typ, []):
+    if ident in (wl.valid_identifiers(typ) or []):
         out = {"type": typ, "identifier": ident}
         if a.get("column"):
             out["column"] = a["column"]
