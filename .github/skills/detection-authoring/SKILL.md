@@ -266,7 +266,7 @@ The wizard's **Impacted Assets** picker also offers four cloud entities. They ar
 |---|---|---|---|
 | `azureResource` | Azure resource | `resourceId` → `ResourceId` | verified (wizard picker + Perception token) |
 | `amazonResource` | Amazon Resource | `amazonResourceId` → `AmazonResourceId` | verified (wizard picker + Perception token) |
-| `cloudApplication` | Cloud application | `appId` → `AppId`, `name` → `Name`, `saasId` → `SaasId`, `instanceName` → `InstanceName` | `AppId`, `Name` (Perception tokens) and `SaasId` (wizard) verified; `InstanceName` picker only |
+| `cloudApplication` | Cloud application | `appId` → `AppId`, `name` → `Name`, `saasId` → `SaasId`, `instanceName` → `InstanceName` | verified (Perception tokens and wizard) |
 | `googleCloudResource` | Google Cloud Resource | `fullResourceName`, `location`, `locationType`, `projectId`, `projectNumber`, `resourceName`, `resourceType` (each → the PascalCase wizard field) | verified (wizard links loaded; saved entity listed all seven identifiers) |
 
 The query column defaults to the PascalCase identifier (`amazonResourceId` → `AmazonResourceId`); name another column with `column:`. Example for AWS CloudTrail rows:
