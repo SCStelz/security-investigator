@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-10T02:52:41Z'
+generated: '2026-12-11T00:26:58Z'
 valid_domains:
 - admin
 - cloud
@@ -1328,6 +1328,33 @@ queries:
   - T1016
   - T1102.001
   - T1105
+- title: Storm-3285 — Entra ID to AWS Federation Abuse Hunts
+  path: queries/threat-intelligence/2026-10/storm_3285_entra_to_aws_federation_abuse.md
+  domains:
+  - identity
+  - cloud
+  mitre:
+  - T1078.004
+  - T1548.005
+  - T1550.001
+  - T1550.004
+  - T1606
+  - T1098.003
+  - T1578.002
+  - T1485
+- title: Storm-3014 — Valid-Account Cloud Data Theft and Extortion Hunts
+  path: queries/threat-intelligence/2026-11/storm_3014_valid_account_cloud_data_extortion.md
+  domains:
+  - identity
+  - endpoint
+  - cloud
+  mitre:
+  - T1078.004
+  - T1059.001
+  - T1526
+  - T1021.001
+  - T1213
+  - T1213.002
 - title: ARTEX — AI-Agent-Driven Offensive Framework — Threat Hunts
   path: queries/threat-intelligence/2026-12/artex_ai_agent_pentest_framework.md
   domains:
@@ -1428,6 +1455,16 @@ queries:
   - T1564.006
   - T1090.001
   - T1102
+- title: PHP CVE-2026-109618 and CVE-2026-109619 — Critical PHP Remote Code Execution Hunts
+  path: queries/threat-intelligence/2026-12/php_cve_2026_109618_109619_rce.md
+  domains:
+  - endpoint
+  - exposure
+  mitre:
+  - T1190
+  - T1059
+  - T1105
+  - T1505.003
 - title: RemoteAxiom (Hazel Sandstorm) — OneDrive Updater DLL Side-Loading and Cloudflare Workers C2 Hunts
   path: queries/threat-intelligence/2026-12/remoteaxiom_hazel_sandstorm_onedrive_dll_sideload.md
   domains:
