@@ -107,10 +107,10 @@ CLOUD_ASSETS = {
         "appId": "AppId", "instanceName": "InstanceName", "name": "Name", "saasId": "SaasId"}),
 }
 UNVERIFIED_IDS = {("User", "Name"), ("User", "NTDomain"), ("Mailbox", "DisplayName"),  # experiment E4
-                  # CloudApplication InstanceName/SaasId: picker only (AppId and Name are verified from Perception tokens).
+                  # CloudApplication InstanceName: picker only (AppId, Name and SaasId are verified).
                   # GoogleCloudResource and its seven identifiers are verified: wizard links loaded and the saved
                   # entity listed FullResourceName, Location, LocationType, ProjectId, ProjectNumber, ResourceName, ResourceType.
-                  ("CloudApplication", "InstanceName"), ("CloudApplication", "SaasId")}
+                  ("CloudApplication", "InstanceName")}
 
 
 def valid_identifiers(asset_type: str) -> list[str] | None:
