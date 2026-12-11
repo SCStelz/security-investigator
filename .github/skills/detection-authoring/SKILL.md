@@ -267,7 +267,7 @@ The wizard's **Impacted Assets** picker also offers four cloud entities. They ar
 | `azureResource` | Azure resource | `resourceId` → `ResourceId` | verified (wizard picker + Perception token) |
 | `amazonResource` | Amazon Resource | `amazonResourceId` → `AmazonResourceId` | verified (wizard picker + Perception token) |
 | `cloudApplication` | Cloud application | `appId` → `AppId`, `name` → `Name`, `instanceName` → `InstanceName`, `saasId` → `SaasId` | `AppId`/`Name` verified from Perception tokens; `InstanceName`/`SaasId` picker only |
-| `googleCloudResource` | Google Cloud Resource | `fullResourceName`, `location`, `locationType`, `projectId`, `projectNumber`, `resourceName`, `resourceType` (each → the PascalCase wizard field) | picker only; no saved token seen, so the helper notes the entity as unverified |
+| `googleCloudResource` | Google Cloud Resource | `fullResourceName`, `location`, `locationType`, `projectId`, `projectNumber`, `resourceName`, `resourceType` (each → the PascalCase wizard field) | verified (wizard links loaded; saved entity listed all seven identifiers) |
 
 The query column defaults to the PascalCase identifier (`amazonResourceId` → `AmazonResourceId`); name another column with `column:`. Example for AWS CloudTrail rows:
 
@@ -278,7 +278,7 @@ impactedAssets:
     column: AffectedResourceArn
 ```
 
-A rule can combine these with device, user or mailbox assets. Link-only: the Graph deployment path for these types is unverified, so do not put them in a Graph deployment manifest. Entity shapes were read from Perception-generated tokens with `wizard_link.py decode`; when a new entity type appears in a saved wizard link or Perception report, decode it and extend `CLOUD_ASSETS` in `wizard_link.py` rather than guessing.
+A rule can combine these with device, user or mailbox assets. The wizard accepts several identifiers in one entity (a Google Cloud Resource can carry all seven); the helper emits one identifier per `impactedAssets` entry, and a manifest rule can carry a wizard-native `entityDefinitions` array to group identifiers. **Troubleshooting:** the wizard message "No impacted assets mapped" means a mapped column is not in the query's output (for example a query on a table that lacks the column or does not exist in the tenant); project every mapped column. Link-only: the Graph deployment path for these types is unverified, so do not put them in a Graph deployment manifest. Entity shapes were read from Perception-generated tokens with `wizard_link.py decode`; when a new entity type appears in a saved wizard link or Perception report, decode it and extend `CLOUD_ASSETS` in `wizard_link.py` rather than guessing.
 
 ### Entity Mappings — Required Column Binding
 

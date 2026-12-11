@@ -107,12 +107,9 @@ CLOUD_ASSETS = {
         "appId": "AppId", "instanceName": "InstanceName", "name": "Name", "saasId": "SaasId"}),
 }
 UNVERIFIED_IDS = {("User", "Name"), ("User", "NTDomain"), ("Mailbox", "DisplayName"),  # experiment E4
-                  # GoogleCloudResource: entity type and fields taken from the wizard picker only (no saved token seen);
-                  # CloudApplication InstanceName/SaasId: picker only (AppId and Name are verified from Perception tokens)
-                  ("GoogleCloudResource", "FullResourceName"), ("GoogleCloudResource", "Location"),
-                  ("GoogleCloudResource", "LocationType"), ("GoogleCloudResource", "ProjectId"),
-                  ("GoogleCloudResource", "ProjectNumber"), ("GoogleCloudResource", "ResourceName"),
-                  ("GoogleCloudResource", "ResourceType"),
+                  # CloudApplication InstanceName/SaasId: picker only (AppId and Name are verified from Perception tokens).
+                  # GoogleCloudResource and its seven identifiers are verified: wizard links loaded and the saved
+                  # entity listed FullResourceName, Location, LocationType, ProjectId, ProjectNumber, ResourceName, ResourceType.
                   ("CloudApplication", "InstanceName"), ("CloudApplication", "SaasId")}
 
 
@@ -621,7 +618,11 @@ def _selftest_manifest() -> None:
     got = {(e["entityType"], tuple(e["entityIdFields"].items())) for e in cp["entityDefinitions"]}
     assert got == {("AzureResource", (("ResourceId", "ResourceId"),)), ("CloudApplication", (("AppId", "AppId"),)),
                    ("GoogleCloudResource", (("ProjectId", "ProjectId"),))}, got
-    assert any("GoogleCloudResource.ProjectId is unverified" in n for n in cn), cn
+    assert any("GoogleCloudResource.ProjectId is unverified" in n for n in cn) is False, cn
+    inst = json.loads(json.dumps(cloud))
+    inst["queryText"] = "CloudAppEvents\n| project Timestamp, ReportId, InstanceName"
+    inst["impactedAssets"] = [{"type": "cloudApplication", "identifier": "instanceName"}]
+    assert any("CloudApplication.InstanceName is unverified" in n for n in manifest_to_payload(inst)[1])
     must_fail(lambda r: r["impactedAssets"].__setitem__(0, {"type": "azureResource", "identifier": "ResourceId"}), "invalid azureResource identifier")
     must_fail(lambda r: r["impactedAssets"].__setitem__(0, {"type": "awsResource", "identifier": "x"}), "unknown asset type")
     must_fail(lambda r: r.update(impactedAssets=[]), "impactedAssets")

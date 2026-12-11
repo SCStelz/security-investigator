@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-11T00:55:48Z'
+generated: '2026-12-11T01:02:25Z'
 valid_domains:
 - admin
 - cloud
