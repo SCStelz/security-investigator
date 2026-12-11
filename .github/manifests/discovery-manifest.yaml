@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-11T01:05:24Z'
+generated: '2026-12-11T17:06:46Z'
 valid_domains:
 - admin
 - cloud
@@ -1480,6 +1480,33 @@ queries:
   - T1041
   - T1001.003
   - T1132.001
+- title: SerDia Updater Supply Chain Compromise — Agentic Credential-Theft Hunts
+  path: queries/threat-intelligence/2026-12/serdia_agentic_updater_supply_chain_credential_theft.md
+  domains:
+  - endpoint
+  - email
+  mitre:
+  - T1195.002
+  - T1547.001
+  - T1059.005
+  - T1059.001
+  - T1059.003
+  - T1564.003
+  - T1218.011
+  - T1555.003
+  - T1555.004
+  - T1552.002
+  - T1539
+  - T1552.001
+  - T1552.004
+  - T1552.003
+  - T1074.001
+  - T1005
+  - T1119
+  - T1071.001
+  - T1105
+  - T1048.002
+  - T1030
 - title: Storm-2838 — ClickFix, ModeloRAT and Ransomware Affiliate Tradecraft Hunts
   path: queries/threat-intelligence/2026-12/storm_2838_clickfix_modelorat_ransomware_affiliate.md
   domains:
