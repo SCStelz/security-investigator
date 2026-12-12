@@ -103,7 +103,7 @@
       "permissions": "Local only",
       "docs": "https://github.com/SCStelz/security-investigator/tree/main/mcp-apps",
       "tools": ["show-signin-heatmap", "show-attack-map", "add-incident-comment"],
-      "signals": ["sentinel-heat", "sentinel-geomap", "show-signin-heatmap", "mcp-apps"],
+      "signals": ["sentinel-heat", "sentinel-geom", "show-signin-heatmap", "show-attack-map", "mcp-apps"],
       "sources": []
     }
   ],
