@@ -36,8 +36,8 @@ When you need environment values (especially for Azure MCP Server calls), **read
 | `sentinel_workspace_id` | Sentinel Data Lake MCP (`query_lake`) | Log Analytics workspace GUID |
 | `tenant_id` | All Azure/Sentinel tools | Entra ID tenant |
 | `subscription_id` | Azure MCP Server, Azure CLI | Azure subscription |
-| `azure_mcp.resource_group` | Azure MCP `workspace_log_query` | RG containing Log Analytics workspace |
-| `azure_mcp.workspace_name` | Azure MCP `workspace_log_query` | Log Analytics workspace display name |
+| `azure_mcp.resource_group` | Azure CLI / ARM scripts (`az rest`, `az monitor`) | RG containing Log Analytics workspace |
+| `azure_mcp.workspace_name` | Azure MCP `workspace_log_query`, Azure CLI / ARM scripts | Log Analytics workspace display name |
 | `azure_mcp.tenant` | Azure MCP Server (all calls) | Required to avoid cross-tenant auth errors |
 | `azure_mcp.subscription` | Azure MCP Server (all calls) | Target subscription |
 
@@ -595,7 +595,9 @@ Direct Azure Resource Manager and Azure Monitor integration for quick ad-hoc que
 - **`mcp_azure-mcp-ser_group_list`**: List resource groups in a subscription
 - **`mcp_azure-mcp-ser_subscription_list`**: List subscriptions
 
-**Required parameters:** Read `tenant`, `subscription`, `resource-group`, and `workspace` from `config.json` (`azure_mcp` section). See [Environment Configuration](#-environment-configuration) for field mapping.
+**Required parameters:** Read `tenant`, `subscription`, and `workspace` (`azure_mcp.workspace_name`) from `config.json` (`azure_mcp` section). Always pass `subscription` explicitly. See [Environment Configuration](#-environment-configuration) for field mapping.
+
+`monitor_workspace_log_query` parameters: `workspace`, `query`, `table` (required); `tenant`, `subscription`, `hours` (default 24), `limit` (default 20) (optional). If a call is rejected, run the tool with `learn=true` to list current parameters.
 
 **When to use Azure MCP Server `workspace_log_query` vs Sentinel Data Lake `query_lake`:**
 
@@ -603,7 +605,7 @@ Direct Azure Resource Manager and Azure Monitor integration for quick ad-hoc que
 |--------|---|---|
 | **Speed** | Faster for ad-hoc (direct ARM call) | 5-15 min ingestion lag for very recent data |
 | **Auth** | DefaultAzureCredential (VS Code cached) | Sentinel Platform Services OAuth |
-| **Params** | Needs `resource-group` + `workspace` name + `table` | Needs `workspaceId` (GUID) |
+| **Params** | `workspace` name + `table` (+ `tenant`/`subscription`) | `workspaceId` (GUID) |
 | **Retention** | 90 days | 90 days (same workspace) |
 | **Best for** | Quick lookups, AzureActivity, ad-hoc exploration | Skill-based investigation workflows |
 

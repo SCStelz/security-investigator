@@ -8,14 +8,15 @@ Work against several Entra tenants (for example a lab, a customer, and a demo te
 
 ## The problem
 
-Two separate things decide which tenant a query hits, and they are controlled in different places:
+Two separate things decide which tenant a query hits, and they are controlled in different places. A third, the Azure CLI sign-in, is behind the Azure MCP server:
 
 | Layer | What it controls | Where it lives | Switches by |
 |-------|------------------|----------------|-------------|
 | **Repo config** | Values that scripts, the Azure MCP server and `enrich_ips.py` read (`tenant_id`, `sentinel_workspace_id`, subscription) | `config.json` in the repo root | Copying `config.json.<name>` over `config.json` |
 | **MCP sign-in** | Which account the hosted Sentinel, Graph and Perception MCP servers answer as | An OAuth token cache in the host's config folder | Signing in with a different account, **or using a separate host profile** |
+| **Azure CLI sign-in** | Which account the Azure MCP server and `az` commands run as, and which subscriptions they see | The Azure CLI config folder (`~/.azure`, or `AZURE_CONFIG_DIR`) | `az login` with a different account, **or using a separate `AZURE_CONFIG_DIR`** |
 
-Copying `config.json` does **not** change the MCP sign-in. The hosted Sentinel servers (`sentinel-data-mcp`, `sentinel-triage-mcp`) use whichever account is cached, so after a `config.json` switch they can still answer from the previous tenant. Always confirm the tenant before trusting results (see [Verify the active tenant](#verify-the-active-tenant)).
+Copying `config.json` does **not** change either sign-in. The hosted Sentinel servers (`sentinel-data-mcp`, `sentinel-triage-mcp`) use whichever account is cached, and the Azure MCP server uses whichever account the Azure CLI is signed in as, so after a `config.json` switch they can still answer from the previous tenant. Always confirm the tenant before trusting results (see [Verify the active tenant](#verify-the-active-tenant)).
 
 A third question is how your windows share the repo folder, and with it `config.json`, reports and findings. See [Choosing a layout](#choosing-a-layout).
 
@@ -23,18 +24,20 @@ A third question is how your windows share the repo folder, and with it `config.
 
 ## Recommended approach: one profile per tenant
 
-Give each tenant its own **Copilot home folder** and its own **VS Code user-data folder**, and launch each from its own desktop shortcut. Each profile then keeps its own sign-in, so you can switch by opening a different shortcut and can run several tenants side by side.
+Give each tenant its own **Copilot home folder**, its own **VS Code user-data folder** and its own **Azure CLI config folder**, and launch each from its own desktop shortcut. Each profile then keeps its own sign-ins, so you can switch by opening a different shortcut and can run several tenants side by side.
 
 | Per-tenant item | Purpose |
 |-----------------|---------|
 | `~/.copilot-<tenant>/` | Used as `COPILOT_HOME`. Holds `mcp-config.json`, the MCP OAuth token cache, session history and plugins. |
 | `~/.vscode-insiders-<tenant>/` | Used as `--user-data-dir`. Gives a separate VS Code instance with its own settings and account sign-ins. |
-| Desktop shortcut | Sets `COPILOT_HOME` and launches VS Code against the repo. |
+| `~/.azure-<tenant>/` | Used as `AZURE_CONFIG_DIR`. Holds the Azure CLI sign-in and subscription list that the Azure MCP server and `az` commands use. |
+| Desktop shortcut | Sets `COPILOT_HOME` and `AZURE_CONFIG_DIR`, and launches VS Code against the repo. |
 
-### Why both folders are needed
+### Why separate folders are needed
 
 - `COPILOT_HOME` replaces the whole `~/.copilot` path, including the MCP token cache. Setting it before launch is what separates the sign-ins. See [Copilot CLI configuration directory](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference).
-- VS Code reuses an already-running window and ignores new environment variables. A separate `--user-data-dir` forces a new instance that actually receives the variable.
+- `AZURE_CONFIG_DIR` tells the Azure CLI where to keep its sign-in and subscription list instead of `~/.azure`. The Azure MCP server uses the Azure CLI sign-in, so it follows this variable. See [Azure CLI configuration](https://learn.microsoft.com/cli/azure/azure-cli-configuration).
+- VS Code reuses an already-running window and ignores new environment variables. A separate `--user-data-dir` forces a new instance that actually receives the variables.
 - Environment variables are read **once at process start**. Setting one inside a running terminal or chat session has no effect on the host that is already running.
 
 ---
@@ -50,8 +53,9 @@ $t    = 'contoso'
 $repo = "$HOME\repos\security-investigator"
 $home_ = "$HOME\.copilot-$t"
 $ud    = "$HOME\.vscode-insiders-$t"
+$az    = "$HOME\.azure-$t"
 
-New-Item -ItemType Directory $home_, "$ud\User" -Force | Out-Null
+New-Item -ItemType Directory $home_, "$ud\User", $az -Force | Out-Null
 
 # MCP server definitions (user scope)
 Copy-Item "$HOME\.copilot\mcp-config.json" "$home_\mcp-config.json" -Force
@@ -62,7 +66,7 @@ foreach ($f in 'settings.json','keybindings.json') {
 }
 ```
 
-> The folders are created for you by the script above, but the **`mcp-config.json` must be copied in**. A fresh `COPILOT_HOME` starts with no user MCP servers, only the built-ins.
+> The folders are created for you by the script above, but the **`mcp-config.json` must be copied in**. A fresh `COPILOT_HOME` starts with no user MCP servers, only the built-ins. Leave the new `~/.azure-<tenant>` folder **empty**: do not copy your existing `~/.azure` into it, because that would copy another tenant's cached sign-in.
 
 For stable VS Code, use `Code` instead of `Code - Insiders` in the paths and the executable name.
 
@@ -72,18 +76,18 @@ For stable VS Code, use `Code` instead of `Code - Insiders` in the paths and the
 $exe  = "$env:LOCALAPPDATA\Programs\Microsoft VS Code Insiders\Code - Insiders.exe"
 $desk = [Environment]::GetFolderPath('Desktop')
 
-$cmd = "`$env:COPILOT_HOME='$home_'; Start-Process -FilePath '$exe' -ArgumentList '--user-data-dir','$ud','$repo'"
+$cmd = "`$env:COPILOT_HOME='$home_'; `$env:AZURE_CONFIG_DIR='$az'; Start-Process -FilePath '$exe' -ArgumentList '--user-data-dir','$ud','$repo'"
 
 $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$desk\VS Code Insiders - $t.lnk")
 $lnk.TargetPath       = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $lnk.Arguments        = "-NoProfile -WindowStyle Hidden -Command `"$cmd`""
 $lnk.IconLocation     = "$exe,0"
 $lnk.WorkingDirectory = $repo
-$lnk.Description      = "VS Code Insiders with COPILOT_HOME=$home_"
+$lnk.Description      = "VS Code Insiders with COPILOT_HOME=$home_ and AZURE_CONFIG_DIR=$az"
 $lnk.Save()
 ```
 
-`Start-Process` passes the environment to the new VS Code process, so the agent host inherits `COPILOT_HOME`. The PowerShell window is hidden and closes on its own.
+`Start-Process` passes the environment to the new VS Code process, so the agent host, its terminals and the Azure MCP server inherit `COPILOT_HOME` and `AZURE_CONFIG_DIR`. The PowerShell window is hidden and closes on its own.
 
 > Running several tenants side by side? Set `$repo` to that tenant's own worktree folder instead of the shared checkout. See [One folder per tenant with git worktrees](#one-folder-per-tenant-with-git-worktrees).
 
@@ -96,6 +100,15 @@ Open the shortcut, then:
 3. If the browser keeps picking the wrong account, complete the sign-in in a private window or a separate browser profile.
 
 Tokens are stored under that profile's `COPILOT_HOME`, so they persist and refresh without prompting again.
+
+For the **Azure CLI** (which the Azure MCP server uses), open a terminal **in that profile's VS Code window** and sign in with the account for that tenant:
+
+```powershell
+az login --tenant <tenant-id>
+az account show --query "{tenant:tenantId, subscription:name}"
+```
+
+Because the shortcut set `AZURE_CONFIG_DIR`, this sign-in is saved in `~/.azure-<tenant>` and is not visible to the other profiles. Run it once per profile.
 
 ### Known limitation: GitHub Copilot sign-in is shared between profile windows
 
@@ -142,7 +155,7 @@ Notes:
 - **The header follows `config.json`.** If another window (or you, by hand) changes `config.json`, the dropdown and findings update on their own within a few seconds, with no refresh.
 - **Each investigation shows its tenant** as a small pill in the running and recent-runs list, so you can tell which tenant a run belongs to when several are going at once.
 - **Autopilot stops** if you switch tenants, because a follow-up chain should not cross tenants.
-- The switch only changes the repo's `config.json`. Like the manual copy, it does **not** change the signed-in account of the hosted Sentinel, Graph or Perception MCP servers. Use the per-tenant profiles above for that.
+- The switch only changes the repo's `config.json`. Like the manual copy, it does **not** change the signed-in account of the hosted Sentinel, Graph or Perception MCP servers, or of the Azure CLI. Use the per-tenant profiles above (`COPILOT_HOME` and `AZURE_CONFIG_DIR`) for that.
 - **Windows that share one folder share one `config.json`.** Switching in one window switches the other. To run two tenants side by side without flipping, give each its own folder; see [One folder per tenant with git worktrees](#one-folder-per-tenant-with-git-worktrees).
 
 ### Keep findings separate per tenant
@@ -182,8 +195,9 @@ Rules:
 - After copying, **confirm which tenant is now active** (state the name and tenant_id) before proceeding.
 - All scripts and the Azure MCP server read `config.json`, so the copy makes the selection take effect there.
 - The copy does **not** change the signed-in account of the hosted Sentinel, Graph or Perception
-  MCP servers. Before trusting results, check that `list_sentinel_workspaces` and the `tenantId`
-  from `ListIncidents` match the active tenant. If they do not, stop and tell me to switch profiles.
+  MCP servers, or of the Azure CLI. Before trusting results, check that `list_sentinel_workspaces`
+  and the `tenantId` from `ListIncidents` match the active tenant. If they do not, stop and tell
+  me to switch profiles.
 - If I haven't named a tenant and `config.json` already exists, use what is in `config.json`.
   Don't switch on your own.
 - `config.json` and `config.json.*` are gitignored. Never commit them.
@@ -379,9 +393,10 @@ Do this at the start of a session and after any switch. Compare the results to t
 |-------|------|------------------|
 | Workspaces visible | `list_sentinel_workspaces` (Sentinel Data Lake) | Only the expected workspace name and ID is listed |
 | Tenant of incidents | `ListIncidents` with `top: 1` (Sentinel Triage) | `tenantId` in the response matches your tenant |
+| Azure sign-in | `az account show` in that window's terminal, or an Azure MCP subscription list | The tenant and subscription match your tenant |
 | Config in use | `config.json` | `tenant_id` and `sentinel_workspace_id` match the same tenant |
 
-If the MCP results and `config.json` disagree, the MCP sign-in is on a different account. Stop and fix the sign-in before running investigations, otherwise findings will be attributed to the wrong tenant.
+If the MCP results and `config.json` disagree, the MCP sign-in is on a different account. Stop and fix the sign-in before running investigations, otherwise findings will be attributed to the wrong tenant. If only the Azure results disagree, run `az login --tenant <tenant-id>` in that window's terminal.
 
 ---
 
@@ -389,8 +404,9 @@ If the MCP results and `config.json` disagree, the MCP sign-in is on a different
 
 | Approach | Why it fails |
 |----------|--------------|
-| Copying `config.json` and expecting MCP servers to follow | The hosted MCP servers use the cached account, not `config.json`. |
-| Setting `COPILOT_HOME` inside a running chat or terminal | The host process already started; each tool call also runs in a child process whose environment is discarded. |
+| Copying `config.json` and expecting MCP servers to follow | The hosted MCP servers use the cached account, and the Azure MCP server uses the Azure CLI sign-in, not `config.json`. |
+| Setting `COPILOT_HOME` or `AZURE_CONFIG_DIR` inside a running chat or terminal | The host process already started; each tool call also runs in a child process whose environment is discarded. |
+| Running `az login` to change tenant while every window shares `~/.azure` | The Azure CLI sign-in is shared, so it switches the Azure MCP server in every window. Give each profile its own `AZURE_CONFIG_DIR`. |
 | Merging `.mcp.json` and `~/.copilot/mcp-config.json` into one file | Both use the same `mcpServers` format, but they are different scopes (project vs user). Merging does not separate sign-ins either. The deprecated `.vscode/mcp.json` uses a different `servers` format. |
 | `code --profile <name>` | VS Code profiles open inside the already-running instance, so a new environment variable is not applied. |
 | Two windows on the **same folder** at different tenants | They share one `config.json`, so switching in one switches the other. Use [one worktree per tenant](#one-folder-per-tenant-with-git-worktrees). |
@@ -403,11 +419,11 @@ If the MCP results and `config.json` disagree, the MCP sign-in is on a different
 The same variable works for a standalone `copilot` session. Add wrappers to your PowerShell `$PROFILE`:
 
 ```powershell
-function copilot-contoso  { $env:COPILOT_HOME = "$HOME\.copilot-contoso";  copilot @args }
-function copilot-fabrikam { $env:COPILOT_HOME = "$HOME\.copilot-fabrikam"; copilot @args }
+function copilot-contoso  { $env:COPILOT_HOME = "$HOME\.copilot-contoso";  $env:AZURE_CONFIG_DIR = "$HOME\.azure-contoso";  copilot @args }
+function copilot-fabrikam { $env:COPILOT_HOME = "$HOME\.copilot-fabrikam"; $env:AZURE_CONFIG_DIR = "$HOME\.azure-fabrikam"; copilot @args }
 ```
 
-Each wrapper starts the CLI with that tenant's MCP configuration and token cache. Setting the variable in the wrapper affects that shell session, so open a new terminal when you want to return to the default profile.
+Each wrapper starts the CLI with that tenant's MCP configuration, token cache and Azure CLI sign-in. Setting the variables in the wrapper affects that shell session, so open a new terminal when you want to return to the default profile.
 
 ---
 
@@ -416,13 +432,13 @@ Each wrapper starts the CLI with that tenant's MCP configuration and token cache
 | Task | How |
 |------|-----|
 | Add an MCP server everywhere | Add it to `~/.copilot/mcp-config.json`, then copy that file into each `~/.copilot-<tenant>` folder |
-| Reset one tenant's sign-in | Close that profile's windows, delete `~/.copilot-<tenant>/mcp-oauth-config`, relaunch and sign in again |
-| Remove a tenant | Delete the shortcut, `~/.copilot-<tenant>`, and `~/.vscode-insiders-<tenant>`. If it has a worktree, [remove that too](#remove-a-worktree) |
+| Reset one tenant's sign-in | Close that profile's windows, delete `~/.copilot-<tenant>/mcp-oauth-config`, relaunch and sign in again. For the Azure CLI, run `az logout` in that window's terminal (or delete `~/.azure-<tenant>`) and `az login` again |
+| Remove a tenant | Delete the shortcut, `~/.copilot-<tenant>`, `~/.vscode-insiders-<tenant>` and `~/.azure-<tenant>`. If it has a worktree, [remove that too](#remove-a-worktree) |
 | Update shared extensions | Extensions are shared with your normal VS Code install, so no per-profile updates are needed |
 | Update the repo in worktrees | Commit or pull in the original folder, then run `git -C <worktree> checkout --detach main` for each worktree and reload extensions in that window |
 
 ### Security notes
 
 - `mcp-config.json` can contain secrets such as a GitHub token for the `kql-search` server. Copying the file copies the secret into every profile folder. Prefer environment variables or input prompts over plain-text values, and rotate any token that has been exposed.
-- Per-tenant folders contain cached OAuth tokens. Treat them like credentials and keep them out of backups, cloud-synced folders, and source control.
+- Per-tenant folders (including `~/.azure-<tenant>`, which holds Azure CLI tokens) contain cached OAuth tokens. Treat them like credentials and keep them out of backups, cloud-synced folders, and source control.
 - Sign in to each tenant with an account that has only the roles that tenant requires (for example Security Reader and Log Analytics Reader).
