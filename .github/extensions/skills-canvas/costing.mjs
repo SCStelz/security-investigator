@@ -42,6 +42,7 @@ function toCostRecord(finding) {
         title: String(finding.title || "").slice(0, 200),
         severity: String(finding.severity || "info").slice(0, 16),
         scope: finding.scope ? String(finding.scope).slice(0, 120) : "",
+        tenantId: finding.tenantId ? String(finding.tenantId).slice(0, 64) : "",
         domains: Array.isArray(finding.domains) ? finding.domains.slice(0, 8).map(String) : [],
         model: String(finding.model || "unknown").slice(0, 60),
         creditsNaiu: Math.round(naiu),

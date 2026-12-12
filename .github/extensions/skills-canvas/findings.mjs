@@ -4,9 +4,9 @@
 // JSON file so they survive extension reloads, and the Findings tab renders them
 // with agent-authored (or auto-derived) follow-up skill recommendations.
 
-import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, readdir, unlink, cp } from "node:fs/promises";
 import path from "node:path";
-import { stateRoot } from "./paths.mjs";
+import { ledgerBase, tenantsRoot, tenantKey } from "./paths.mjs";
 
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4, clean: 5 };
 const VALID_SEVERITY = new Set(Object.keys(SEVERITY_ORDER));
@@ -43,8 +43,8 @@ const DOMAIN_SKILL = {
     spn: "scope-drift-detection/spn",
 };
 
-function storePath(repoRoot) {
-    return path.join(stateRoot(repoRoot), "findings.json");
+function storePath(ctx) {
+    return path.join(ledgerBase(ctx), "findings.json");
 }
 
 export function normalizeSeverity(s) {
@@ -160,6 +160,10 @@ export async function addFinding(repoRoot, input, knownSkillNames) {
         title: String(input.title || "Untitled finding").slice(0, 200),
         severity: normalizeSeverity(input.severity),
         scope: input.scope ? String(input.scope).slice(0, 120) : "",
+        // Tenant the run was started under (see extension.mjs). Always stamped when
+        // known, even in single-ledger mode, so a later "separate by tenant" can
+        // route these findings without guessing.
+        tenantId: input.tenantId ? String(input.tenantId).slice(0, 64) : "",
         summary: String(input.summary || "").slice(0, 1200),
         metrics: Array.isArray(input.metrics)
             ? input.metrics.slice(0, 12).map((m) => ({
@@ -306,8 +310,8 @@ export async function pruneFindings(repoRoot, { olderThanDays = 0, severities = 
 // from the live ledger, written under .mission-control/archive/. This lets the analyst
 // clear the working view while keeping a dated, browsable copy of the evidence.
 
-function archiveDir(repoRoot) {
-    return path.join(stateRoot(repoRoot), "archive");
+function archiveDir(ctx) {
+    return path.join(ledgerBase(ctx), "archive");
 }
 
 // Filename stamp: YYYYMMDD-HHMMSS (local time), sortable lexicographically.
@@ -486,6 +490,114 @@ export async function loadAllFindingsAggregated(repoRoot) {
         }
     }
     return out;
+}
+
+// --- Per-tenant ledgers -----------------------------------------------------
+// With "separate findings by tenant" on, each tenant gets its own ledger under
+// .mission-control/tenants/<tenant_id>/. The original single ledger in
+// .mission-control/ is kept as the read-only "Legacy" bucket until assigned.
+
+/** Tenant folder keys that currently have a ledger directory. */
+async function tenantBuckets(repoRoot) {
+    try {
+        const entries = await readdir(tenantsRoot(repoRoot), { withFileTypes: true });
+        return entries.filter((e) => e.isDirectory()).map((e) => e.name);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Live findings + archives for the legacy ledger and every tenant ledger, tagged
+ * with `_tenant` (label) and `_tenantId` (folder key). `labelOf(key)` turns a
+ * tenant folder key into a display name. Newest first.
+ */
+export async function loadAllTenantsAggregated(repoRoot, labelOf) {
+    const buckets = [{ ctx: repoRoot, key: "", label: "Legacy" }];
+    for (const key of await tenantBuckets(repoRoot)) {
+        buckets.push({ ctx: { dir: path.join(tenantsRoot(repoRoot), key) }, key, label: labelOf ? labelOf(key) : key });
+    }
+    const out = [];
+    for (const b of buckets) {
+        for (const f of await loadAllFindingsAggregated(b.ctx)) {
+            out.push({ ...f, _tenant: b.label, _tenantId: b.key, _source: b.label + " · " + f._source });
+        }
+    }
+    out.sort((a, c) => (Number(c.ts) || 0) - (Number(a.ts) || 0));
+    return out;
+}
+
+/** How much data sits in the original (un-separated) ledger. */
+export async function legacySummary(repoRoot) {
+    return {
+        live: (await loadFindings(repoRoot)).length,
+        archives: (await listArchives(repoRoot)).length,
+    };
+}
+
+/**
+ * Move the original single ledger into tenant ledgers. A finding that carries
+ * its own tenantId goes to that tenant; the rest go to `defaultTenantId`. The
+ * originals are copied to .mission-control/legacy-backup-<stamp>/ first, and
+ * nothing is overwritten (merge by id; archive name collisions get a suffix).
+ */
+export async function assignLegacy(repoRoot, defaultTenantId) {
+    const fallback = tenantKey(defaultTenantId);
+    const keyOf = (f) => (f && f.tenantId ? tenantKey(f.tenantId) : fallback);
+    const stamped = (f) => (f && f.tenantId ? f : { ...f, tenantId: String(defaultTenantId || "") });
+    const ctxOf = (key) => ({ dir: path.join(tenantsRoot(repoRoot), key) });
+    const group = (list) => {
+        const m = new Map();
+        for (const f of list) {
+            const k = keyOf(f);
+            if (!m.has(k)) m.set(k, []);
+            m.get(k).push(stamped(f));
+        }
+        return m;
+    };
+
+    const live = await loadFindings(repoRoot);
+    const archives = await listArchives(repoRoot);
+    if (!live.length && !archives.length) return { live: 0, archives: 0, tenants: [], backup: null };
+
+    const backup = "legacy-backup-" + stampNow();
+    const backupDir = path.join(ledgerBase(repoRoot), backup);
+    await mkdir(backupDir, { recursive: true });
+    try { await cp(storePath(repoRoot), path.join(backupDir, "findings.json")); } catch { /* no live file */ }
+    try { await cp(archiveDir(repoRoot), path.join(backupDir, "archive"), { recursive: true }); } catch { /* no archives */ }
+
+    const touched = new Set();
+    for (const [key, items] of group(live)) {
+        const ctx = ctxOf(key);
+        const existing = await loadFindings(ctx);
+        const have = new Set(existing.map((f) => f.id));
+        const merged = existing.concat(items.filter((f) => !have.has(f.id)));
+        merged.sort((a, c) => (Number(c.ts) || 0) - (Number(a.ts) || 0));
+        await saveFindings(ctx, merged);
+        touched.add(key);
+    }
+    await saveFindings(repoRoot, []);
+
+    for (const a of archives) {
+        const src = path.join(archiveDir(repoRoot), a.file);
+        let j;
+        try { j = JSON.parse(await readFile(src, "utf8")); } catch { continue; }
+        const list = Array.isArray(j) ? j : (Array.isArray(j.findings) ? j.findings : []);
+        for (const [key, items] of group(list)) {
+            const dir = archiveDir(ctxOf(key));
+            await mkdir(dir, { recursive: true });
+            let file = a.file;
+            try {
+                await readFile(path.join(dir, file), "utf8");
+                file = a.file.replace(/(?:-[a-z0-9]{1,4})?\.json$/i, "") + "-" + Math.random().toString(36).slice(2, 5) + ".json";
+            } catch { /* no collision */ }
+            const base = Array.isArray(j) ? { archivedAt: null, stamp: a.stamp } : j;
+            await writeFile(path.join(dir, file), JSON.stringify({ ...base, count: items.length, findings: items }, null, 2), "utf8");
+            touched.add(key);
+        }
+        try { await unlink(src); } catch { /* best-effort */ }
+    }
+    return { live: live.length, archives: archives.length, tenants: [...touched], backup };
 }
 
 /** Small severity rollup for the tab badge / header. */

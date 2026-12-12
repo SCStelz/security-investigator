@@ -559,6 +559,12 @@ The panel opens with three tabs:
 - **📋 Queries** — all KQL query files, domain-filtered. Open any to read the markdown or hand it to the agent as context for a targeted hunt.
 - **📊 Findings** — when the agent finishes an investigation it records the result back into the canvas (severity, entities, evidence, and tailored one-click follow-ups). Click a severity pill to filter.
 
+**Working with several tenants:**
+
+- **Switch tenants:** the header's tenant dropdown copies `config.json.<name>` over `config.json` (any unsaved hand edits in `config.json` are written back to its own file first). The 🗂️ button opens a **Tenant configs** editor to view, edit, save and create (from `config.json.template`) each `config.json.<name>` file. These files are gitignored and local.
+- **Separate findings per tenant:** turn on **Settings → Record → Separate findings by tenant** and each tenant keeps its own findings and archives. A scope picker adds a read-only **All tenants** view, and each running investigation shows its tenant. Findings recorded earlier stay under **Legacy** until you assign them to a tenant.
+- **Two windows, two tenants:** windows on the same folder share one `config.json`. Give each tenant its own `git worktree` (findings stay shared) so they never fight over it. Step-by-step instructions are in the [Multi-Tenant Setup Guide](docs/multi-tenant-setup.md#one-folder-per-tenant-with-git-worktrees).
+
 The human launches work; the agent reports back to the same surface — a control plane for investigations, not just a UI.
 
 ![Mission Control — Skills tab: every investigation skill as a launchable card, filterable by domain, with a highlighted Threat Pulse starting point.](docs/images/mission-control-skills.png)

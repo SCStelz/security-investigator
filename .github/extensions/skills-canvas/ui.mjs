@@ -45,6 +45,40 @@ export function renderPage(prefs = {}) {
     padding: 5px 10px; border-radius: 999px; font-size: 12px; color: var(--muted);
   }
   .tenant b { color: var(--text); }
+  .tenant select { background: transparent; border: 0; color: var(--text); font: inherit; font-weight: 650;
+    cursor: pointer; outline: none; max-width: 170px; padding: 0; }
+  .tenant select option { background: var(--panel); color: var(--text); }
+  .tenant select:disabled { cursor: default; }
+  /* Tenant configs modal */
+  .modal-box.tenantcfg { width: min(920px, 96vw); height: min(78vh, 100%); resize: none; min-width: 0; min-height: 0; }
+  .tc-body { display: flex; flex: 1 1 auto; min-height: 0; }
+  .tc-side { width: 240px; flex: none; border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  .tc-list { flex: 1 1 auto; overflow: auto; padding: 8px; min-height: 0; }
+  .tc-new { flex: none; padding: 10px; border-top: 1px solid var(--border); }
+  .tc-new .row { display: flex; gap: 6px; }
+  .tc-new input { flex: 1 1 auto; min-width: 0; padding: 6px 8px; font-size: 12.5px; color: var(--text); background: var(--panel);
+    border: 1px solid var(--border); border-radius: 6px; outline: none; }
+  .tc-new input:focus { border-color: var(--accent); }
+  .tc-new .btn { padding: 5px 10px; font-size: 12px; }
+  .tc-new .hint { margin-top: 5px; font-size: 11px; color: var(--muted); }
+  .tc-sep { margin: 10px 4px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .tc-item { padding: 8px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .tc-item:hover { background: var(--panel); }
+  .tc-item.sel { background: var(--sel); border-color: var(--border); }
+  .tc-item .tn { display: flex; align-items: center; gap: 6px; font-weight: 620; font-size: 13px; }
+  .tc-item .ts { margin-top: 2px; color: var(--muted); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .tc-badge { font-size: 10px; font-weight: 500; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .tc-badge.ok { color: var(--ok); border-color: var(--ok); }
+  .tc-badge.bad { color: var(--hi); border-color: var(--hi); }
+  .tc-main { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; padding: 12px 14px; gap: 8px; }
+  .tc-status { font-size: 12px; color: var(--muted); min-height: 16px; }
+  .tc-status.bad { color: var(--hi); }
+  .tc-status.ok { color: var(--ok); }
+  .tc-ta { flex: 1 1 auto; min-height: 0; width: 100%; resize: none; padding: 10px 11px; font-size: 12.5px; line-height: 1.5;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--panel);
+    border: 1px solid var(--border); border-radius: 6px; outline: none; white-space: pre; overflow: auto; tab-size: 2; color-scheme: dark; }
+  .tc-ta:focus { border-color: var(--accent); }
+  .tc-ta[readonly] { opacity: .7; }
   .refresh {
     background: var(--chip); border: 1px solid var(--border); color: var(--muted);
     border-radius: 8px; padding: 6px 9px; cursor: pointer; font-size: 13px;
@@ -270,6 +304,8 @@ export function renderPage(prefs = {}) {
   @keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .3; transform: scale(.65); } }
   .liveskill { font-weight: 650; white-space: nowrap; }
   .liveent { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+  .liveten { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--accent2); color: var(--hl);
+    white-space: nowrap; }
   .livephase { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     flex: 1 1 auto; min-width: 50px; cursor: help; }
   .livemeta { display: flex; gap: 6px; align-items: center; margin-left: auto; flex: none;
@@ -415,6 +451,8 @@ export function renderPage(prefs = {}) {
   .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .72); display: none; z-index: 50;
     align-items: center; justify-content: center; padding: 24px; }
   .modal.on { display: flex; }
+  /* The generic confirm dialog is opened from other modals (Settings, Tenant configs), so it must stack above them regardless of DOM order. */
+  #confirmModal { z-index: 60; }
   .modal-box { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; width: min(1000px, 96vw);
     height: min(88vh, 100%); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,.6);
     resize: both; min-width: 460px; min-height: 300px; max-width: 96vw; max-height: 96vh; }
@@ -641,7 +679,8 @@ export function renderPage(prefs = {}) {
   <header>
     <span class="sat">🛰️</span>
     <h1>Security Investigator — Mission Control</h1>
-    <span class="tenant">tenant <b id="tenant">…</b></span>
+    <span class="tenant">tenant <select id="tenantSel" title="Switch tenant — copies config.json.&lt;name&gt; over config.json"><option>…</option></select></span>
+    <button class="refresh" id="tenantCfg" title="Tenant configs — view and edit config.json.&lt;name&gt; files">🗂️</button>
     <button class="refresh" id="refresh" title="Reload manifest">⟳</button>
   </header>
 
@@ -706,6 +745,7 @@ export function renderPage(prefs = {}) {
           <button class="btn ghost ap-chip" id="apChip" title="Autopilot — chase recommended follow-ups automatically">🛰️ Autopilot</button>
           <input class="findsearch" id="findSearch" placeholder="Search findings…" />
           <button class="btn ghost arctog" id="findArch" title="Also search archived snapshots">🗄️ Archives</button>
+          <select class="lookback arcsel" id="scopeSel" style="display:none" title="Which tenant's findings to show"></select>
           <select class="lookback arcsel" id="archiveSel" title="Browse an archived findings snapshot"></select>
           <button class="btn ghost" id="findClear" title="Archive or delete findings by age and severity">Manage ▾</button>
         </div>
@@ -863,6 +903,39 @@ export function renderPage(prefs = {}) {
   </div>
 </div>
 
+<div class="modal" id="tenantModal">
+  <div class="modal-box tenantcfg">
+    <div class="modal-head">
+      <span class="mt">Tenant configs</span>
+      <span class="mp" id="tcFile"></span>
+      <span class="spacer"></span>
+      <span class="x" id="tcClose" title="Close">×</span>
+    </div>
+    <div class="tc-body">
+      <div class="tc-side">
+        <div class="tc-list" id="tcList"></div>
+        <div class="tc-new" id="tcNew" style="display:none">
+          <div class="row">
+            <input type="text" id="tcNewName" placeholder="new tenant name" spellcheck="false" autocomplete="off" />
+            <button class="btn" id="tcNewBtn">+ Add</button>
+          </div>
+          <div class="hint">Creates config.json.&lt;name&gt; from config.json.template</div>
+        </div>
+      </div>
+      <div class="tc-main">
+        <div class="tc-status" id="tcStatus"></div>
+        <textarea id="tcEditor" class="tc-ta" spellcheck="false" autocomplete="off" wrap="off"></textarea>
+        <div class="confirm-actions">
+          <span class="grow ph-note" style="margin:0">Local, gitignored files — they can hold API tokens.</span>
+          <button class="btn ghost" id="tcRevert">Revert</button>
+          <button class="btn ghost" id="tcSaveSwitch">Save &amp; switch</button>
+          <button class="btn" id="tcSave">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="confirmModal">
   <div class="modal-box confirm">
     <div class="modal-head">
@@ -935,7 +1008,7 @@ export function renderPage(prefs = {}) {
     </div>
     <div class="stabs">
       <button class="stab on" data-st="mem">🧠 Memory</button>
-      <button class="stab" data-st="post">⬇ Record prompt</button>
+      <button class="stab" data-st="post">⬇ Record</button>
       <button class="stab" data-st="compact">🗜 Compact prompt</button>
       <button class="stab" data-st="auto">🛰️ Autopilot</button>
     </div>
@@ -956,6 +1029,19 @@ export function renderPage(prefs = {}) {
         Leave this empty to send launches with no memory preamble at all.</p>
       </div>
       <div class="spane" id="spane-post">
+        <p class="sgroup">Where findings are stored</p>
+        <label class="memck" style="margin:0 0 8px" title="Keep a separate findings ledger per tenant (config.json tenant_id)">
+          <input type="checkbox" id="tenantSepChk" /> Separate findings by tenant
+        </label>
+        <p class="ph-note" style="margin:0 0 10px">Off: one shared ledger. On: each tenant gets its own findings and archives, and the
+        Findings tab follows whichever tenant is active — including when <code>config.json</code> is changed outside the canvas.
+        A run files its findings under the tenant it <em>started</em> in, even if you switch before it finishes. Use the scope
+        picker on the Findings tab to see <b>All tenants</b>. Cost history stays shared.</p>
+        <div id="legacyBox" class="ph-note" style="display:none; margin:0 0 4px; padding:10px 12px; border:1px solid var(--border); border-radius:8px">
+          <span id="legacyMsg"></span>
+          <div style="margin-top:8px"><button class="btn ghost" id="legacyAssign">Assign to active tenant</button></div>
+        </div>
+        <p class="sgroup split">Record prompt</p>
         <p>Added <b>after</b> every launch, below a <code>---</code> separator. This is what brings results back into
         the Findings tab instead of leaving them in chat — with no directive, an investigation still runs but
         Mission Control records nothing for it.</p>
@@ -1204,7 +1290,7 @@ function fillOutput(el) { if (el) el.innerHTML = outputOptionsHTML(); }
 async function load() {
   const res = await fetch("/api/data");
   DATA = await res.json();
-  document.getElementById("tenant").textContent = DATA.tenant.name || "unknown";
+  renderTenantSel();
   const err = document.getElementById("errbanner");
   err.innerHTML = DATA.error ? '<div class="banner">⚠️ ' + DATA.error + '</div>' : "";
   document.getElementById("feature").style.display = DATA.skills.some(s => s.name === "threat-pulse") ? "flex" : "none";
@@ -1711,6 +1797,14 @@ function openCompact() {
 }
 function closeCompact() { document.getElementById("compactModal").classList.remove("on"); }
 
+// Where the findings ledger lives right now (the compact prompt points the agent at it).
+function findingsFilePath() {
+  var s = scopeInfo();
+  if (!s.enabled) return ".mission-control/findings.json";
+  var id = String(s.tenantId || "");
+  var ok = id.length > 0 && id.length <= 64 && id.split("").every(function (c) { return /[A-Za-z0-9_-]/.test(c); });
+  return ".mission-control/tenants/" + (ok ? id : "_unconfigured") + "/findings.json";
+}
 function doCompact() {
   var file = memFile();
   if (!file) { toast("Set a memory file (⚙) to enable"); return; }
@@ -1731,7 +1825,8 @@ function doCompact() {
     .split("{inRange}").join(String(inRange))
     .split("{total}").join(String(total))
     .split("{window}").join(win.label || "")
-    // An empty {scope} would otherwise leave a hole where its paragraph was.
+    .split(".mission-control/findings.json").join(findingsFilePath())
+    // An empty {scope} would otherwise leave a hole where its paragraph was. would otherwise leave a hole where its paragraph was.
     .replace(/[ \\t]+$/gm, "")
     .replace(/\\n{3,}/g, "\\n\\n")
     .trim();
@@ -1821,6 +1916,8 @@ function openMemFile() {
   });
   document.getElementById("memFileMeta").textContent = memConfigured() ? "Memory file set in config.json" : "Memory file using a default name";
   fillAutopilotSettings();
+  document.getElementById("tenantSepChk").checked = !!scopeInfo().enabled;
+  syncLegacyBox();
   setSettingsTab("mem");
   document.getElementById("memFileModal").classList.add("on");
   setTimeout(function () { inp.focus(); inp.select(); }, 30);
@@ -1852,6 +1949,38 @@ function autopilotDirty() {
     n.output !== (l.output || "");
 }
 function closeMemFile() { document.getElementById("memFileModal").classList.remove("on"); }
+
+// Legacy = findings recorded before "Separate by tenant" was switched on.
+function syncLegacyBox() {
+  var s = scopeInfo(), lg = s.legacy || {};
+  var n = (lg.live || 0) + (lg.archives || 0);
+  var box = document.getElementById("legacyBox");
+  box.style.display = s.enabled && n ? "" : "none";
+  if (!s.enabled || !n) return;
+  document.getElementById("legacyMsg").textContent =
+    "📦 " + (lg.live || 0) + " live finding" + (lg.live === 1 ? "" : "s") + " and " + (lg.archives || 0) + " archive snapshot" +
+    (lg.archives === 1 ? "" : "s") + " from before tenant separation sit in the Legacy view.";
+  document.getElementById("legacyAssign").textContent = "Assign to " + (s.name || "active tenant");
+}
+document.getElementById("legacyAssign").onclick = function () {
+  var s = scopeInfo();
+  openConfirm({
+    title: "Assign legacy findings?",
+    message: "Move all legacy findings and archives into " + (s.name || "the active tenant") + ". Anything already stamped with a tenant goes to that tenant instead. " +
+      "A backup copy is kept in .mission-control/legacy-backup-*.",
+    okLabel: "Assign", okClass: "go",
+    onOk: async function () {
+      try {
+        var j = await postJSON("/api/findings/assign-legacy", {});
+        if (!j.ok) { toast("⚠️ " + (j.error || "assign failed")); return; }
+        archiveView = null; ALLFINDINGS = null;
+        await loadFindings(true);
+        syncLegacyBox();
+        toast("Assigned " + (j.live || 0) + " findings and " + (j.archives || 0) + " archives");
+      } catch (e) { toast("⚠️ " + e.message); }
+    },
+  });
+};
 async function saveMemFile() {
   var name = document.getElementById("memFileInput").value.trim();
   var meta = document.getElementById("memFileMeta");
@@ -1867,6 +1996,22 @@ async function saveMemFile() {
   });
   var done = [];
   try {
+    // Findings storage mode. Server-side pref, so an agent-driven record_finding
+    // (which never touches this page) routes the same way.
+    var sepNow = !!scopeInfo().enabled, sepWant = document.getElementById("tenantSepChk").checked;
+    if (sepWant !== sepNow) {
+      var sres = await fetch("/api/prefs", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ patch: { "mc.tenantFindings": sepWant ? "1" : "0" } }),
+      });
+      var sj = await sres.json();
+      if (!sj.ok) { setSettingsTab("post"); meta.textContent = "⚠️ " + (sj.error || "save failed"); return; }
+      archiveView = null; ALLFINDINGS = null; setLiveControlsDisabled(false);
+      await loadFindings(true);
+      var lg = scopeInfo().legacy;
+      done.push("findings " + (sepWant ? "separated by tenant" : "in one shared ledger") +
+        (sepWant && lg && (lg.live || lg.archives) ? " (existing findings are under Legacy)" : ""));
+    }
     if (dirty) {
       var pres = await fetch("/api/prefs", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -1930,6 +2075,195 @@ Object.keys(PROMPT_TABS).forEach(function (k) {
 
 document.getElementById("search").addEventListener("input", (e) => { searchTerm = e.target.value.toLowerCase(); renderGrid(); renderQueries(); });
 document.getElementById("refresh").onclick = () => { toast("Reloading manifest…"); load(); };
+
+// --- Tenant switcher + tenant config editor ---
+// The dropdown swaps config.json.<name> over config.json (server-side); the
+// modal views/edits the config.json.<name> files themselves.
+function tenantList() { return (DATA.tenants && DATA.tenants.tenants) || []; }
+function shortId(s) { return s ? String(s).slice(0, 8) + "…" : "no id"; }
+
+function renderTenantSel() {
+  var sel = document.getElementById("tenantSel");
+  var list = tenantList();
+  var h = "";
+  if (!list.some(function (t) { return t.active; })) {
+    h += '<option value="" selected disabled>' + esc((DATA.tenant && DATA.tenant.name) || "unknown") + "</option>";
+  }
+  list.forEach(function (t) {
+    h += '<option value="' + esc(t.name) + '"' + (t.active ? " selected" : "") + (t.valid && !t.placeholder ? "" : " disabled") + ">" +
+      esc(t.name) + (!t.valid ? " (invalid)" : t.placeholder ? " (needs setup)" : "") + "</option>";
+  });
+  sel.innerHTML = h;
+  sel.disabled = !list.length;
+}
+
+function tenantBusy() {
+  var ap = (AP.state && AP.state.status) || "off";
+  return (ACTIVITY.active || []).length + (ACTIVITY.queued || []).length > 0 || ap === "armed" || ap === "running";
+}
+
+async function postJSON(url, body) {
+  var res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json();
+}
+
+async function doTenantSwitch(name) {
+  try {
+    var j = await postJSON("/api/tenants/switch", { name: name });
+    if (!j.ok) { toast("⚠️ " + (j.error || "switch failed")); return false; }
+    await load();
+    loadFindings(true); // follow the new tenant's ledger now, not on the next poll
+    toast("Switched to " + name + (j.syncedBack ? " (kept edits in " + j.syncedBack + ")" : ""));
+    return true;
+  } catch (e) { toast("⚠️ " + e.message); return false; }
+}
+
+function requestTenantSwitch(name, after) {
+  var go = async function () { var ok = await doTenantSwitch(name); if (after) after(ok); };
+  if (!tenantBusy()) { go(); return; }
+  openConfirm({
+    title: "Switch to " + name + "?",
+    message: "Investigations are running or queued. They keep going, but anything launched from now on — and any tool reading config.json — uses " + name + ".",
+    okLabel: "Switch", okClass: "go", onOk: go,
+  });
+}
+
+document.getElementById("tenantSel").onchange = function () {
+  var name = this.value;
+  renderTenantSel(); // snap back until the switch is confirmed and applied
+  if (name && name !== (DATA.tenants || {}).active) requestTenantSwitch(name);
+};
+
+var TC = { sel: null, orig: "", readOnly: false };
+function tcEditor() { return document.getElementById("tcEditor"); }
+function tcDirty() { return !TC.readOnly && TC.sel !== null && tcEditor().value !== TC.orig; }
+
+function tcParse() {
+  try { var o = JSON.parse(tcEditor().value); return (o && typeof o === "object" && !Array.isArray(o)) ? { ok: true, obj: o } : { ok: false, error: "must be a JSON object" }; }
+  catch (e) { return { ok: false, error: e.message }; }
+}
+
+function tcSyncUI() {
+  var st = document.getElementById("tcStatus");
+  var p = tcParse();
+  var cur = tenantList().filter(function (t) { return t.name === TC.sel; })[0];
+  if (TC.sel === null) { st.className = "tc-status"; st.textContent = "Select a config on the left."; }
+  else if (TC.readOnly) { st.className = "tc-status"; st.textContent = "🔵 Live config.json — read-only. Edit the matching tenant file to change it."; }
+  else if (!p.ok) { st.className = "tc-status bad"; st.textContent = "⚠️ Invalid JSON: " + p.error; }
+  else { st.className = "tc-status ok"; st.textContent = "✅ Valid JSON" + (tcDirty() ? " — unsaved changes" : ""); }
+  var canSave = !TC.readOnly && TC.sel !== null && p.ok && tcDirty();
+  document.getElementById("tcSave").disabled = !canSave;
+  document.getElementById("tcRevert").disabled = !tcDirty();
+  document.getElementById("tcSaveSwitch").disabled = TC.readOnly || TC.sel === null || !p.ok || !!(cur && cur.active) || (p.ok && /^YOUR_/.test(String(p.obj.tenant_id || "")));
+  document.getElementById("tcFile").textContent = TC.sel === "active" ? "config.json" : (TC.sel ? "config.json." + TC.sel : "");
+  tcEditor().readOnly = TC.readOnly;
+}
+
+function renderTcList() {
+  var h = "";
+  // Active tenant first; the rest keep the server's alphabetical order.
+  var ordered = tenantList().slice().sort(function (a, b) { return (b.active ? 1 : 0) - (a.active ? 1 : 0); });
+  ordered.forEach(function (t) {
+    h += '<div class="tc-item' + (TC.sel === t.name ? " sel" : "") + '" data-n="' + esc(t.name) + '">' +
+      '<div class="tn">' + esc(t.name) + (t.active ? ' <span class="tc-badge ok">Active</span>' : "") +
+      (t.valid ? (t.placeholder ? ' <span class="tc-badge">Needs setup</span>' : "") : ' <span class="tc-badge bad">Invalid JSON</span>') + "</div>" +
+      '<div class="ts">tenant ' + esc(shortId(t.tenantId)) + " · ws " + esc(shortId(t.workspaceId)) + "</div></div>";
+  });
+  if (!tenantList().length) h += '<div class="tc-sep">No tenant configs yet</div><div class="ts" style="padding:0 6px">' +
+    (tcHasTemplate() ? "Name one below to create it from config.json.template." : "Copy config.json.template to config.json.&lt;name&gt; to get started.") + "</div>";
+  h += '<div class="tc-sep">Live copy</div>' +
+    '<div class="tc-item' + (TC.sel === "active" ? " sel" : "") + '" data-n="active"><div class="tn">config.json</div>' +
+    '<div class="ts">read-only</div></div>';
+  var host = document.getElementById("tcList");
+  host.innerHTML = h;
+  host.querySelectorAll(".tc-item").forEach(function (el) { el.onclick = function () { tcSelect(el.dataset.n); }; });
+  document.getElementById("tcNew").style.display = tcHasTemplate() ? "" : "none";
+}
+function tcHasTemplate() { return !!(DATA.tenants && DATA.tenants.templateExists); }
+
+async function tcCreate() {
+  var inp = document.getElementById("tcNewName");
+  var name = inp.value.trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(name) || name === "template") { toast("⚠️ Use letters, numbers, dash or underscore"); return; }
+  tcConfirmDiscard(async function () {
+    var j;
+    try { j = await postJSON("/api/tenants/create", { name: name }); } catch (e) { j = { ok: false, error: e.message }; }
+    if (!j.ok) { toast("⚠️ " + (j.error || "create failed")); return; }
+    inp.value = "";
+    await tcRefreshList();
+    await tcLoadFile(name);
+    toast("Created config.json." + name + " — fill in your IDs, then Save & switch");
+  });
+}
+document.getElementById("tcNewBtn").onclick = tcCreate;
+document.getElementById("tcNewName").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); tcCreate(); } });
+
+async function tcRefreshList() {
+  try {
+    var r = await (await fetch("/api/tenants")).json();
+    if (r.ok) { DATA.tenants = r; renderTenantSel(); }
+  } catch (e) { /* keep the cached list */ }
+  renderTcList();
+}
+
+async function tcLoadFile(name) {
+  var r;
+  try { r = await (await fetch("/api/tenants/file?name=" + encodeURIComponent(name))).json(); }
+  catch (e) { r = { ok: false, error: e.message }; }
+  if (!r.ok) { TC.sel = null; tcEditor().value = ""; TC.orig = ""; TC.readOnly = true; renderTcList(); tcSyncUI(); document.getElementById("tcStatus").className = "tc-status bad"; document.getElementById("tcStatus").textContent = "⚠️ " + (r.error || "could not read file"); return; }
+  TC.sel = name; TC.orig = r.text; TC.readOnly = !!r.readOnly;
+  tcEditor().value = r.text;
+  TC.orig = tcEditor().value; // the textarea normalizes CRLF to LF, so compare against what it holds
+  renderTcList(); tcSyncUI();
+}
+
+function tcConfirmDiscard(next) {
+  if (!tcDirty()) { next(); return; }
+  openConfirm({ title: "Discard unsaved changes?", message: "Your edits to config.json." + TC.sel + " haven't been saved.", okLabel: "Discard", onOk: next });
+}
+function tcSelect(name) { if (name !== TC.sel) tcConfirmDiscard(function () { tcLoadFile(name); }); }
+
+async function openTenantCfg() {
+  document.getElementById("tenantModal").classList.add("on");
+  await tcRefreshList();
+  var list = tenantList();
+  var first = (list.filter(function (t) { return t.active; })[0] || list[0] || {}).name;
+  await tcLoadFile(first || "active");
+}
+function closeTenantCfg() {
+  var m = document.getElementById("tenantModal");
+  if (!m.classList.contains("on")) return;
+  tcConfirmDiscard(function () { tcEditor().value = TC.orig; m.classList.remove("on"); });
+}
+
+async function tcSave(thenSwitch) {
+  var name = TC.sel, text = tcEditor().value;
+  if (!name || TC.readOnly || !tcParse().ok) return;
+  var j;
+  try { j = await postJSON("/api/tenants/file", { name: name, content: text }); }
+  catch (e) { j = { ok: false, error: e.message }; }
+  if (!j.ok) { toast("⚠️ " + (j.error || "save failed")); return; }
+  TC.orig = text;
+  await tcRefreshList();
+  tcSyncUI();
+  if (j.wasActive) await load(); // config.json was refreshed too
+  if (thenSwitch) {
+    requestTenantSwitch(name, async function (ok) { if (ok) await tcRefreshList(); tcSyncUI(); });
+  } else {
+    toast("Saved config.json." + name + (j.wasActive ? " (active — config.json updated)" : ""));
+  }
+}
+
+document.getElementById("tenantCfg").onclick = openTenantCfg;
+document.getElementById("tcClose").onclick = closeTenantCfg;
+document.getElementById("tcSave").onclick = function () { tcSave(false); };
+document.getElementById("tcSaveSwitch").onclick = function () { tcSave(true); };
+document.getElementById("tcRevert").onclick = function () { tcEditor().value = TC.orig; tcSyncUI(); };
+tcEditor().addEventListener("input", tcSyncUI);
+tcEditor().addEventListener("keydown", function (e) {
+  if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) { e.preventDefault(); if (!document.getElementById("tcSave").disabled) tcSave(false); }
+});
+bindBackdropClose("tenantModal", closeTenantCfg);
 
 // --- Collapsible left rail (search / domain filter) ---
 var railToggle = document.getElementById("railToggle");
@@ -2332,12 +2666,20 @@ function fmtElapsed(ms) {
   return h + "h" + String(m % 60).padStart(2, "0") + "m";
 }
 
+function tenantPill(id) {
+  if (!id) return "";
+  const t = tenantList().filter(function (x) { return x.tenantId === id; })[0];
+  const name = t ? t.name : shortId(id);
+  return '<span class="liveten" title="Tenant this run started under">' + esc(name) + "</span>";
+}
+
 function liveRow(r) {
   const stale = !!r.stale;
   const p = [];
   p.push('<div class="liverow' + (stale ? " stale" : "") + '">');
   p.push('<span class="livedot"></span>');
   p.push('<span class="liveskill">' + esc(r.skill || "investigation") + "</span>");
+  p.push(tenantPill(r.tenantId));
   if (r.entity) p.push('<span class="liveent">' + esc(r.entity) + "</span>");
   const phase = stale ? "No heartbeat \u2014 session may have stopped" : (r.phase || "Working\u2026");
   // Row is a single clipped line; the tooltip carries the untruncated update so
@@ -2381,6 +2723,7 @@ function recentItem(r) {
   const p = [];
   p.push('<div class="recentitem">');
   p.push('<span class="rskill">' + esc(r.skill || "run") + "</span>");
+  p.push(tenantPill(r.tenantId));
   if (r.entity) p.push("<span>" + esc(r.entity) + "</span>");
   if (!r.self) p.push('<span class="livesess">' + esc(r.sessionTitle || ("session " + String(r.sessionId || "").slice(0, 6))) + "</span>");
   p.push('<span style="margin-left:auto">' + esc(dur) + "</span>");
@@ -2397,7 +2740,7 @@ function recentItem(r) {
 // costUnitLabel() is included so a currency switch still forces a redraw.
 function activitySig() {
   const one = function (r) {
-    return [r.sessionId, r.skill, r.entity, r.phase, r.toolCount, r.subagents,
+    return [r.sessionId, r.skill, r.entity, r.tenantId, r.phase, r.toolCount, r.subagents,
       r.creditsNaiu, r.stale ? 1 : 0, r.recorded ? 1 : 0, r.sessionTitle,
       r.todos ? (r.todos.done + "/" + r.todos.total) : ""].join("|");
   };
@@ -2472,6 +2815,8 @@ function tickElapsed() {
 }
 
 let _lastFindingsRaw = null;
+let _lastScopeSig = null; // active tenant + separation flag; a change resets archive/scope views
+let _tenantReloading = false;
 // The "ago" field is a relative timestamp the server recomputes on every request
 // ("42s ago" ticks every second), so comparing the raw body would report a
 // change on nearly every poll and defeat the guard entirely. Strip it out of
@@ -2516,6 +2861,24 @@ async function loadFindings(force) {
   if (!force && sig === _lastFindingsRaw) { refreshAgo(); return; }
   _lastFindingsRaw = sig;
   try { FINDINGS = JSON.parse(raw); } catch (e) { return; }
+  // The active tenant is whatever config.json says, and another window (or a
+  // hand edit) can change it. This poll already runs, so piggyback on it: when
+  // the tenant differs from what the header was built from, reload that state.
+  if (DATA.tenants && !_tenantReloading && FINDINGS.activeTenant !== undefined &&
+      String(FINDINGS.activeTenant || "") !== String(DATA.tenants.currentTenantId || "")) {
+    _tenantReloading = true;
+    load().finally(function () { _tenantReloading = false; });
+  }
+  // The active tenant (or the separate-by-tenant setting) changed: whatever
+  // archive/scope view or search cache was on screen belonged to the old ledger.
+  const ts = FINDINGS.tenantScope || { enabled: false };
+  const tsig = (ts.enabled ? ts.tenantId : "") + "|" + (ts.enabled ? 1 : 0);
+  if (_lastScopeSig !== null && _lastScopeSig !== tsig) {
+    archiveView = null; ALLFINDINGS = null; _lastArchivesRaw = null;
+    setLiveControlsDisabled(false);
+  }
+  _lastScopeSig = tsig;
+  renderScopeSel();
   const n = FINDINGS.summary ? FINDINGS.summary.total : (FINDINGS.findings || []).length;
   // Live ledger changed (new run, dismiss, etc.) → drop the cross-archive cache
   // so the next global search reflects the fresh set.
@@ -2598,10 +2961,14 @@ function renderFindings() {
       '<span class="ab-meta">' + list.length + ' match' + (list.length === 1 ? '' : 'es') + ' for “' + esc(findSearch) + '”</span>' +
       '<button class="btn ghost ab-back" id="globOff">✕ Live only</button></div>'
     : (archiveView
-      ? '<div class="arc-banner"><span class="ab-t">🗄️ Archived snapshot</span>' +
+      ? (isScopeView()
+        ? '<div class="arc-banner"><span class="ab-t">' + (archiveView.file === "__legacy__" ? "📦 Legacy (unassigned)" : "🌐 All tenants") + '</span>' +
+          '<span class="ab-meta">read-only · ' + (archiveView.count != null ? archiveView.count : (archiveView.findings || []).length) + ' findings incl. archives</span>' +
+          '<button class="btn ghost ab-back" id="arcBack">↩ Back to live</button></div>'
+        : '<div class="arc-banner"><span class="ab-t">🗄️ Archived snapshot</span>' +
         '<span class="ab-meta">' + esc(archiveView.stamp || archiveView.file || "") +
         ' · ' + (archiveView.count != null ? archiveView.count : (archiveView.findings || []).length) + ' findings</span>' +
-        '<button class="btn ghost ab-back" id="arcBack">↩ Back to live</button></div>'
+        '<button class="btn ghost ab-back" id="arcBack">↩ Back to live</button></div>')
       : "");
   if (!all.length) {
     host.innerHTML = banner +
@@ -2670,7 +3037,9 @@ function renderFindings() {
       ? (f._sourceFile
         ? '<span class="fsrc" title="Archived snapshot: ' + esc(f._sourceFile) + '">\uD83D\uDDC4\uFE0F ' + esc(f._source || 'Archive') + '</span>'
         : '<span class="fsrc live" title="From the live ledger">Live</span>')
-      : "";
+      : (isScopeView() && f._source
+        ? '<span class="fsrc' + (f._sourceFile ? '' : ' live') + '" title="' + esc(f._sourceFile ? 'Archived snapshot: ' + f._sourceFile : 'Live ledger') + '">' + esc(f._source) + '</span>'
+        : "");
 
     card.innerHTML =
       (readOnly ? '' : '<span class="farch" title="Archive this finding (moves it to today\\u2019s Quick archive)">\uD83D\uDDC4\uFE0F</span><span class="dismiss" title="Dismiss">×</span>') +
@@ -2742,6 +3111,44 @@ function setSearchArchives(on) {
   renderFindings();
 }
 
+// --- Tenant scope picker (only when "Separate findings by tenant" is on) ---
+// "All tenants" and "Legacy" reuse the read-only archive view: same banner,
+// same disabled mutation buttons, same "Back to live" exit.
+function scopeInfo() { return (FINDINGS && FINDINGS.tenantScope) || { enabled: false }; }
+function isScopeView() { return !!(archiveView && String(archiveView.file || "").indexOf("__") === 0); }
+
+function renderScopeSel() {
+  const sel = document.getElementById("scopeSel");
+  if (!sel) return;
+  const s = scopeInfo();
+  sel.style.display = s.enabled ? "" : "none";
+  if (!s.enabled) return;
+  const legacyN = s.legacy ? (s.legacy.live || 0) + (s.legacy.archives || 0) : 0;
+  const opts = ['<option value="">📍 ' + esc(s.name || "This tenant") + '</option>', '<option value="all">🌐 All tenants</option>'];
+  if (legacyN || (isScopeView() && archiveView.file === "__legacy__")) opts.push('<option value="legacy">📦 Legacy (unassigned)</option>');
+  const html = opts.join("");
+  if (sel.getAttribute("data-sig") !== html) { sel.innerHTML = html; sel.setAttribute("data-sig", html); }
+  sel.value = isScopeView() ? (archiveView.file === "__legacy__" ? "legacy" : "all") : "";
+  sel.classList.toggle("active", isScopeView());
+}
+
+async function viewScope(which) {
+  if (!which) { exitArchive(); return; }
+  try {
+    const res = await fetch("/api/findings/scope?scope=" + encodeURIComponent(which));
+    if (!res.ok) throw new Error("scope unavailable");
+    archiveView = await res.json();
+  } catch (e) {
+    toast("Could not load " + which + " findings");
+    archiveView = null;
+  }
+  setLiveControlsDisabled(!!archiveView);
+  renderArchiveSel();
+  renderScopeSel();
+  renderFindings();
+}
+document.getElementById("scopeSel").onchange = function () { viewScope(this.value); };
+
 // Populate the archive-browser dropdown. First option returns to the live
 // ledger; the rest are snapshots newest-first.
 function renderArchiveSel() {
@@ -2753,8 +3160,8 @@ function renderArchiveSel() {
     opts.push('<option value="' + esc(a.file) + '">🗄️ ' + esc(label) + '</option>');
   }
   sel.innerHTML = opts.join("");
-  sel.value = archiveView ? archiveView.file : "";
-  sel.classList.toggle("active", !!archiveView);
+  sel.value = isScopeView() ? "" : (archiveView ? archiveView.file : "");
+  sel.classList.toggle("active", !!archiveView && !isScopeView());
   // No snapshots yet → dim the control but keep it visible for discoverability.
   sel.disabled = ARCHIVES.length === 0 && !archiveView;
 }
@@ -2791,6 +3198,7 @@ async function viewArchive(file) {
     archiveView = null;
   }
   setLiveControlsDisabled(!!archiveView);
+  renderScopeSel();
   renderArchiveSel();
   renderFindings();
 }
@@ -2799,6 +3207,7 @@ async function viewArchive(file) {
 function exitArchive() {
   archiveView = null;
   setLiveControlsDisabled(false);
+  renderScopeSel();
   renderArchiveSel();
   renderFindings();
 }
@@ -3803,7 +4212,7 @@ document.getElementById("reportClose").onclick = closeReport;
 document.getElementById("reportFull").onclick = () => setReportFull(!document.getElementById("reportModal").classList.contains("full"));
 try { if (localStorage.getItem("mc.report.full") === "1") setReportFull(true); } catch (e) {}
 bindBackdropClose("reportModal", closeReport);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeReport(); closeCompose(); closeConfirm(); closeMemFile(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (document.getElementById("confirmModal").classList.contains("on")) { closeConfirm(); return; } closeReport(); closeCompose(); closeConfirm(); closeTenantCfg(); closeMemFile(); } });
 
 // ---- Reports tab: browse reports/ and preview inline ------------------------
 // The rendering half already exists: /api/report serves any repo file (markdown

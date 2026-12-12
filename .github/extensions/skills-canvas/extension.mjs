@@ -16,7 +16,8 @@ import { loadCanvasData, composePrompt, lookbackPhrase, outputPhrase, NO_AUTOPIL
 import { loadPrefs, savePrefs, memoryPromptTemplate, memoryEnabled, recordPromptTemplate, DEFAULT_MEMORY_PROMPT, DEFAULT_RECORD_PROMPT, autopilotLimits, AUTOPILOT_DEFAULTS, AUTOPILOT_CEILINGS, AUTOPILOT_KEYS } from "./prefs.mjs";
 import { renderMarkdown, htmlReportPage, codeReportPage } from "./md.mjs";
 import { listReports } from "./reports.mjs";
-import { migrateLegacyState } from "./paths.mjs";
+import { migrateLegacyState, tenantLedgerDir } from "./paths.mjs";
+import { listTenants, readTenantFile, switchTenant, saveTenantFile, createTenant, currentTenantIdSync } from "./tenants.mjs";
 import {
     loadFindings,
     addFinding,
@@ -28,6 +29,9 @@ import {
     listArchives,
     readArchive,
     loadAllFindingsAggregated,
+    loadAllTenantsAggregated,
+    legacySummary,
+    assignLegacy,
     getFinding,
     setVerdict,
     chainFor,
@@ -111,6 +115,9 @@ const lastByModel = new Map();
 // total. Report paths written during a run are harvested from tool arguments so
 // `record_finding` can auto-fill `reports` without the agent being told to.
 let runBaselineNaiu = 0;
+// Tenant the open run started under. Its findings are filed there even if the
+// analyst switches tenants before the agent records them.
+let runTenantId = "";
 // Credits attributable to autopilot. The budget governor must measure what
 // AUTOPILOT spent, not what the session spent: the documented flow is to arm
 // first and then launch a seed hunt by hand, so a session-wide delta silently
@@ -386,6 +393,7 @@ async function dispatchRun(spec) {
         try {
             cancelEnd(); // a close scheduled by the previous run must not hit this one
             runBaselineNaiu = cumulativeNaiu;
+            runTenantId = currentTenantIdSync(REPO_ROOT);
             activeRunIsAutopilot = !!spec.autopilot;
             runReportPaths = [];
             beginRun({
@@ -396,6 +404,7 @@ async function dispatchRun(spec) {
                 fleet: spec.fleet === true,
                 source: "canvas",
                 autopilot: spec.autopilot || null,
+                tenantId: runTenantId,
             });
         } catch { /* ledger is best-effort */ }
         return { ok: true };
@@ -474,13 +483,54 @@ async function knownSkillNames() {
     return new Set((cache.skills || []).map((s) => s.name));
 }
 
+// ---------------------------------------------------------------------------
+// Findings scoping. With the "Separate findings by tenant" setting off (the
+// default) every ledger call uses the original single ledger. With it on, the
+// ledger is the active tenant's folder — resolved from config.json at call time,
+// so a switch made from the canvas OR by editing/copying config.json by hand is
+// picked up with no extra signal.
+// ---------------------------------------------------------------------------
+const TENANT_FINDINGS_KEY = "mc.tenantFindings";
+
+async function tenantMode() {
+    return (await loadPrefs(REPO_ROOT))[TENANT_FINDINGS_KEY] === "1";
+}
+
+/** Ledger context for a tenant id (default: the active tenant). */
+async function ledger(tenantId) {
+    if (!(await tenantMode())) return REPO_ROOT;
+    return { dir: tenantLedgerDir(REPO_ROOT, tenantId === undefined ? currentTenantIdSync(REPO_ROOT) : tenantId) };
+}
+
+/** tenant_id -> variant label (first match), for naming tenant folders in the UI. */
+async function tenantNames() {
+    const m = new Map();
+    for (const t of (await listTenants(REPO_ROOT)).tenants) {
+        if (t.tenantId && !m.has(t.tenantId)) m.set(t.tenantId, t.name);
+    }
+    return m;
+}
+
+async function tenantScopeInfo() {
+    const enabled = await tenantMode();
+    if (!enabled) return { enabled: false };
+    const id = currentTenantIdSync(REPO_ROOT);
+    const names = await tenantNames();
+    return {
+        enabled: true,
+        tenantId: id,
+        name: names.get(id) || (id ? id.slice(0, 8) + "…" : "no tenant"),
+        legacy: await legacySummary(REPO_ROOT),
+    };
+}
+
 async function findingsPayload() {
-    const findings = (await loadFindings(REPO_ROOT)).map((f) => ({ ...f, ago: relAgo(f.ts) }));
+    const findings = (await loadFindings(await ledger())).map((f) => ({ ...f, ago: relAgo(f.ts) }));
     // An emptied board leaves a finished chain's trail describing findings that
     // are no longer there — clear it with them. A no-op unless autopilot is off,
     // so archiving during a live chain can't erase its state.
     if (!findings.length) { try { clearAutopilotTrail(); } catch { /* best-effort */ } }
-    return { findings, summary: summarize(findings) };
+    return { findings, summary: summarize(findings), tenantScope: await tenantScopeInfo(), activeTenant: currentTenantIdSync(REPO_ROOT) };
 }
 
 // Persistent cost ledger payload. Auto-seeds from the current findings on first
@@ -489,7 +539,7 @@ async function costingPayload() {
     let rows = await loadCosting(REPO_ROOT);
     if (!rows.length) {
         try {
-            rows = await seedCostingFromFindings(REPO_ROOT, await loadFindings(REPO_ROOT));
+            rows = await seedCostingFromFindings(REPO_ROOT, await loadFindings(await ledger()));
         } catch {
             rows = [];
         }
@@ -602,6 +652,18 @@ async function serveMemFile(raw, res) {
     res.end(htmlReportPage(file, renderMarkdown(text, file)));
 }
 
+function sameOriginLoopback(req) {
+    const host = String(req.headers.host || "");
+    if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host)) return false;
+    const origin = req.headers.origin;
+    if (!origin) return true; // same-origin GETs may omit Origin
+    try {
+        return new URL(origin).host.toLowerCase() === host.toLowerCase();
+    } catch {
+        return false;
+    }
+}
+
 async function handle(req, res) {
     const url = new URL(req.url, "http://127.0.0.1");
     try {
@@ -635,7 +697,7 @@ async function handle(req, res) {
                 // just a UI transition — write it back onto the finding it was
                 // made about before tearing the chain down.
                 const fid = snap.findingId;
-                if (fid) { try { await setVerdict(REPO_ROOT, fid, "stopped", body?.reason); } catch {} }
+                if (fid) { try { await setVerdict(await ledger(), fid, "stopped", body?.reason); } catch {} }
                 // Pausing must never touch analyst-queued work; stopping drops
                 // only the launches autopilot itself added.
                 let dropped = 0;
@@ -645,7 +707,7 @@ async function handle(req, res) {
             } else if (action === "resume") {
                 const fid = snap.findingId;
                 if (fid && snap.reason === "critical") {
-                    try { await setVerdict(REPO_ROOT, fid, "approved", body?.reason); } catch {}
+                    try { await setVerdict(await ledger(), fid, "approved", body?.reason); } catch {}
                 }
                 snap = await resumeAutopilot();
             } else if (action === "clear-trail") {
@@ -681,7 +743,7 @@ async function handle(req, res) {
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/chain") {
-            json(res, 200, { chain: await chainFor(REPO_ROOT, String(url.searchParams.get("id") || "")) });
+            json(res, 200, { chain: await chainFor(await ledger(), String(url.searchParams.get("id") || "")) });
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/data") {
@@ -773,18 +835,18 @@ async function handle(req, res) {
         }
         if (req.method === "POST" && url.pathname === "/api/findings/dismiss") {
             const { id } = await readBody(req);
-            await dismissFinding(REPO_ROOT, id);
+            await dismissFinding(await ledger(), id);
             json(res, 200, { ok: true, ...(await findingsPayload()) });
             return;
         }
         if (req.method === "POST" && url.pathname === "/api/findings/clear") {
-            await clearFindings(REPO_ROOT);
+            await clearFindings(await ledger());
             json(res, 200, { ok: true, ...(await findingsPayload()) });
             return;
         }
         if (req.method === "POST" && url.pathname === "/api/findings/prune") {
             const body = await readBody(req);
-            await pruneFindings(REPO_ROOT, {
+            await pruneFindings(await ledger(), {
                 olderThanDays: body.olderThanDays,
                 severities: body.severities,
             });
@@ -793,7 +855,7 @@ async function handle(req, res) {
         }
         if (req.method === "POST" && url.pathname === "/api/findings/archive") {
             const body = await readBody(req);
-            const r = await archiveFindings(REPO_ROOT, {
+            const r = await archiveFindings(await ledger(), {
                 olderThanDays: body.olderThanDays,
                 severities: body.severities,
             });
@@ -801,39 +863,64 @@ async function handle(req, res) {
                 ok: true,
                 archived: r.archived,
                 file: r.file,
-                archives: await listArchives(REPO_ROOT),
+                archives: await listArchives(await ledger()),
                 ...(await findingsPayload()),
             });
             return;
         }
         if (req.method === "POST" && url.pathname === "/api/findings/archive-one") {
             const { id } = await readBody(req);
-            const r = await archiveOneFinding(REPO_ROOT, id);
+            const r = await archiveOneFinding(await ledger(), id);
             json(res, 200, {
                 ok: true,
                 archived: r.archived,
                 file: r.file,
-                archives: await listArchives(REPO_ROOT),
+                archives: await listArchives(await ledger()),
                 ...(await findingsPayload()),
             });
             return;
         }
+        if (req.method === "GET" && url.pathname === "/api/findings/scope") {
+            // Read-only cross-tenant views. "all" merges the legacy ledger and every
+            // tenant ledger (live + archives); "legacy" is the original ledger alone.
+            const which = String(url.searchParams.get("scope") || "");
+            if (!(await tenantMode())) { json(res, 400, { ok: false, error: "Tenant separation is off" }); return; }
+            let items;
+            let stamp;
+            if (which === "legacy") {
+                items = (await loadAllFindingsAggregated(REPO_ROOT)).map((f) => ({ ...f, _tenant: "Legacy" }));
+                stamp = "Legacy (unassigned)";
+            } else {
+                const names = await tenantNames();
+                items = await loadAllTenantsAggregated(REPO_ROOT, (k) => names.get(k) || (k.length > 8 ? k.slice(0, 8) + "…" : k));
+                stamp = "All tenants";
+            }
+            items = items.map((f) => ({ ...f, ago: relAgo(f.ts) }));
+            json(res, 200, { ok: true, file: "__" + (which || "all") + "__", stamp, archivedAt: null, count: items.length, findings: items, summary: summarize(items) });
+            return;
+        }
+        if (req.method === "POST" && url.pathname === "/api/findings/assign-legacy") {
+            if (!(await tenantMode())) { json(res, 400, { ok: false, error: "Tenant separation is off" }); return; }
+            const r = await assignLegacy(REPO_ROOT, currentTenantIdSync(REPO_ROOT));
+            json(res, 200, { ok: true, ...r, ...(await findingsPayload()) });
+            return;
+        }
         if (req.method === "GET" && url.pathname === "/api/findings/all") {
-            const items = (await loadAllFindingsAggregated(REPO_ROOT)).map((f) => ({ ...f, ago: relAgo(f.ts) }));
+            const items = (await loadAllFindingsAggregated(await ledger())).map((f) => ({ ...f, ago: relAgo(f.ts) }));
             json(res, 200, {
                 ok: true,
                 items,
-                archives: await listArchives(REPO_ROOT),
+                archives: await listArchives(await ledger()),
                 summary: summarize(items),
             });
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/findings/archives") {
-            json(res, 200, { archives: await listArchives(REPO_ROOT) });
+            json(res, 200, { archives: await listArchives(await ledger()) });
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/findings/archive") {
-            const a = await readArchive(REPO_ROOT, url.searchParams.get("file") || "");
+            const a = await readArchive(await ledger(), url.searchParams.get("file") || "");
             if (!a) {
                 json(res, 404, { ok: false, error: "archive not found" });
                 return;
@@ -853,6 +940,51 @@ async function handle(req, res) {
         if (req.method === "POST" && url.pathname === "/api/memory-file") {
             json(res, 200, await setMemoryFile((await readBody(req)).file));
             return;
+        }
+        if (url.pathname.startsWith("/api/tenants")) {
+            // Tenant config files can hold API tokens: only answer same-origin
+            // loopback requests (blocks cross-site POSTs and DNS rebinding).
+            if (!sameOriginLoopback(req)) {
+                json(res, 403, { ok: false, error: "forbidden" });
+                return;
+            }
+            if (req.method === "GET" && url.pathname === "/api/tenants") {
+                json(res, 200, { ok: true, ...(await listTenants(REPO_ROOT)) });
+                return;
+            }
+            if (req.method === "GET" && url.pathname === "/api/tenants/file") {
+                json(res, 200, await readTenantFile(REPO_ROOT, String(url.searchParams.get("name") || "")));
+                return;
+            }
+            if (req.method === "POST" && url.pathname === "/api/tenants/switch") {
+                const r = await switchTenant(REPO_ROOT, String((await readBody(req)).name || ""));
+                if (r.ok) {
+                    cache = null; // re-read the active tenant on next /api/data
+                    // A follow-up chain must not cross tenants: stop autopilot and
+                    // drop what it queued. Analyst-queued launches are left alone.
+                    try {
+                        if (autopilotSnapshot().status !== "off") {
+                            dropAutopilotQueued();
+                            await stopAutopilot("Tenant switched");
+                        }
+                    } catch { /* best-effort */ }
+                }
+                json(res, 200, r);
+                return;
+            }
+            if (req.method === "POST" && url.pathname === "/api/tenants/create") {
+                const r = await createTenant(REPO_ROOT, String((await readBody(req)).name || ""));
+                if (r.ok) cache = null;
+                json(res, 200, r);
+                return;
+            }
+            if (req.method === "POST" && url.pathname === "/api/tenants/file") {
+                const b = await readBody(req);
+                const r = await saveTenantFile(REPO_ROOT, String(b.name || ""), b.content);
+                if (r.ok) cache = null;
+                json(res, 200, r);
+                return;
+            }
         }
         if (req.method === "GET" && url.pathname === "/api/reports") {
             // Directory listing for the Reports tab browser. The singular
@@ -1028,7 +1160,11 @@ sessionRef = await joinSession({
                             };
                         }
                         try {
-                            const finding = await addFinding(REPO_ROOT, args, await knownSkillNames());
+                            // File the finding under the tenant the run started in, so a
+                            // mid-run switch can't misfile it. No open run → current tenant.
+                            const tid = run ? runTenantId : currentTenantIdSync(REPO_ROOT);
+                            args.tenantId = tid;
+                            const finding = await addFinding(await ledger(tid), args, await knownSkillNames());
                             try { await addCosting(REPO_ROOT, { ...finding, model: args.model }); } catch {}
                             // Link the finding to the run so the live strip can show it
                             // resolved and the recent-runs line doesn't flag it unrecorded.
@@ -1127,8 +1263,8 @@ initAutopilot({
     limits: async () => autopilotLimits(await loadPrefs(REPO_ROOT)),
     credits: () => autopilotSpentNaiu(),
     knownSkills: async () => new Set([...(await knownSkillNames())].filter((n) => !NO_AUTOPILOT.has(n))),
-    getFinding: (id) => getFinding(REPO_ROOT, id),
-    listFindings: () => loadFindings(REPO_ROOT),
+    getFinding: async (id) => getFinding(await ledger(), id),
+    listFindings: async () => loadFindings(await ledger()),
     // Every run that actually executed, recorded or not — the only source that
     // knows about runs which finished without producing a finding.
     recentRuns: async () => (await readActivity(REPO_ROOT, activitySessionId())).recent || [],
@@ -1160,10 +1296,11 @@ on("skill.invoked", (event) => {
     }
     cancelEnd(); // a stale close scheduled by the previous run must not hit this one
     runBaselineNaiu = cumulativeNaiu;
+    runTenantId = currentTenantIdSync(REPO_ROOT);
     // A run the agent started itself (skill tool) is the analyst's, not autopilot's.
     activeRunIsAutopilot = false;
     runReportPaths = [];
-    beginRun({ skill: String(d.name || "investigation"), source: "skill-tool" });
+    beginRun({ skill: String(d.name || "investigation"), source: "skill-tool", tenantId: runTenantId });
 });
 
 // The live one-liner shown in the strip. `assistant.intent` is the documented

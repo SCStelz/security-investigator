@@ -8,6 +8,7 @@
     "tenant": "YOUR_TENANT_ID_HERE",
     "subscription": "YOUR_SUBSCRIPTION_ID_HERE"
   },
+  "__api_tokens_comment": "Optional enrichment API keys. PREFERRED: put them in the .env file (copy .env.template to .env; IPINFO_TOKEN, ABUSEIPDB_TOKEN, VPNAPI_TOKEN, VPNDETECTION_TOKEN, IP2LOCATION_TOKEN, SHODAN_TOKEN) — .env is gitignored, shared across all tenants, and takes precedence over this file. The values below are only a FALLBACK used when the matching environment variable is not set. Leave them null (do NOT put placeholder text here — any non-null value is sent as a real key).",
   "ipinfo_token": null,
   "abuseipdb_token": null,
   "vpnapi_token": null,

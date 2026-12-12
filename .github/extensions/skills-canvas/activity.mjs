@@ -217,6 +217,9 @@ export function beginRun(info) {
         runId: state.sessionId.slice(0, 8) + "-" + now.toString(36),
         skill: String(info?.skill || "investigation").slice(0, 120),
         entity: String(info?.entity || "").slice(0, 160),
+        // Tenant (config.json tenant_id) the run started under, so the shared
+        // strip can say which tenant each session's work belongs to.
+        tenantId: String(info?.tenantId || "").slice(0, 64),
         scope: {
             lookback: String(info?.lookback || ""),
             output: String(info?.output || ""),
@@ -362,6 +365,7 @@ export function endRun(opts) {
         runId: r.runId,
         skill: r.skill,
         entity: r.entity,
+        tenantId: r.tenantId || "",
         startedAt: r.startedAt,
         endedAt: Date.now(),
         toolCount: r.toolCount,

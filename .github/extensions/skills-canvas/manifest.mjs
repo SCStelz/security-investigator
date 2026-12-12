@@ -5,6 +5,7 @@
 
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { listTenants } from "./tenants.mjs";
 
 // Emoji per threat-pulse domain tag (mirrors the repo's Copilot instructions).
 export const DOMAIN_ICONS = {
@@ -533,6 +534,7 @@ export async function loadCanvasData(repoRoot) {
     }));
 
     const tenant = await resolveTenant(repoRoot);
+    const tenants = await listTenants(repoRoot);
     const queries = await loadQueries(repoRoot, manifest.queries);
     const mitre = await loadMitreMatrix(repoRoot);
 
@@ -543,6 +545,7 @@ export async function loadCanvasData(repoRoot) {
         queries,
         queryTotal: manifest.queries.length,
         tenant,
+        tenants,
         mitre,
         lookbackOptions: LOOKBACK_OPTIONS,
         outputModes: OUTPUT_MODES,
