@@ -246,7 +246,7 @@ export const OUTPUT_MODES = [
     {
         value: "markdown",
         label: "📄 Markdown",
-        phrase: "in addition to a concise inline summary, generate a full Markdown report file, save it under the session's reports folder, and share the saved file path",
+        phrase: "in addition to a concise inline summary, generate a full Markdown report file, save it under the repo's reports folder, and share the saved file path",
     },
 ];
 
