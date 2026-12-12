@@ -8,8 +8,7 @@
     "build:app": "vite build",
     "build:server": "tsc -p tsconfig.server.json",
     "dev": "vite",
-    "start:stdio": "node dist/index.js --stdio",
-    "start:http": "node dist/index.js --http"
+    "start:stdio": "node dist/main.js --stdio"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.0.1",
