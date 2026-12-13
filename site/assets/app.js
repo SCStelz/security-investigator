@@ -21,8 +21,8 @@ function h(tag, props, ...kids) {
 
 const S = {};
 const SECTIONS = [
-  ['', 'Home'], ['architecture', 'Architecture'], ['skills', 'Skills'], ['queries', 'Queries'],
-  ['mcp', 'MCP & integrations'], ['mission-control', 'Mission Control'], ['mitre', 'MITRE coverage'], ['usecases', 'Use cases'], ['start', 'Get started'],
+  ['', 'Home'], ['architecture', 'Architecture'], ['mcp', 'MCP & integrations'], ['skills', 'Skills'], ['queries', 'Queries'],
+  ['mission-control', 'Mission Control'], ['mitre', 'MITRE coverage'], ['usecases', 'Use cases'], ['start', 'Get started'],
 ];
 let timers = [];
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
@@ -172,24 +172,25 @@ VIEWS[''] = {
     const tabs = h('div', { class: 'tabs' }, EXAMPLES.map((ex, i) => h('button', { class: 'chip-btn' + (i === 0 ? ' on' : ''), style: `--ex:${ex.color || '#4493f8'}`, onclick: (e) => {
       tabs.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); playExample(box, i);
     } }, ex.label)));
-    const stats = [['skills', 'Agent Skills', '#/skills'], ['queryFiles', 'Query files', '#/queries'], ['queries', 'KQL queries', '#/queries'], ['mitreTechniques', 'ATT&CK techniques covered', '#/mitre'], ['mcpServers', 'MCP servers', '#/mcp']];
+    const stats = [['skills', 'Agent Skills', '#/skills'], ['queries', 'KQL queries', '#/queries'], ['queryFiles', 'Query files', '#/queries'], ['mitreTechniques', 'ATT&CK techniques covered', '#/mitre'], ['mcpServers', 'MCP servers', '#/mcp']];
     main.append(
       h('section', { class: 'hero' },
         h('div', null,
           h('h1', null, 'Natural-language ', h('span', { class: 'grad' }, 'security investigations'), ' with GitHub Copilot'),
-          h('p', { class: 'lead' }, 'Explore how Agent Skills, MCP servers and a verified KQL library turn questions like “Is this user compromised?” into evidence-backed answers across Microsoft Sentinel, Defender XDR and Entra ID.'),
+          h('p', { class: 'lead' }, 'Explore how Agent Skills, MCP servers and a verified KQL library turn questions like “Is this user compromised?” into evidence-backed answers across Sentinel, Defender XDR, Entra and Azure, enriched with third-party threat intel.*'),
           h('div', { class: 'cta' },
             h('a', { class: 'btn primary', href: '#/start' }, 'Get started'),
             h('a', { class: 'btn', href: '#/architecture' }, 'See the architecture'),
-            h('a', { class: 'btn', href: `https://github.com/${S.meta.repo}`, target: '_blank', rel: 'noopener' }, 'View on GitHub'))),
+            h('a', { class: 'btn', href: `https://github.com/${S.meta.repo}`, target: '_blank', rel: 'noopener' }, 'View on GitHub')),
+          h('p', { class: 'fine' }, '*Built, tested and tuned with Anthropic models in GitHub Copilot.')),
         h('div', { class: 'flowcard', 'aria-live': 'polite' }, tabs, box, h('a', { class: 'ex-link', href: `#/usecases?case=${EXAMPLES[0].uc}` }, 'See the full walkthrough and example finding →'))),
       h('div', { class: 'stats' }, stats.map(([k, label, href], i) => h('a', { class: 'stat card', href }, h('b', { 'data-n': c[k] }, '0'), h('span', null, label)))),
       h('div', { class: 'section' }, h('h2', null, 'Explore'),
         h('div', { class: 'cards' }, [
           ['Architecture', 'How a question flows from you to GitHub Copilot, skills, MCP servers and data, and back.', '#/architecture'],
+          ['MCP & integrations', 'Which servers provide data and knowledge, what they can do and which skills use them.', '#/mcp'],
           ['Skills explorer', 'Filter investigation, posture, visualization and tooling skills. Copy ready-made prompts.', '#/skills'],
           ['Query library', 'Browse verified, pitfall-aware KQL with tables, MITRE mapping and detection readiness.', '#/queries'],
-          ['MCP & integrations', 'Which servers provide data and knowledge, what they can do and which skills use them.', '#/mcp'],
           ['Mission Control', 'The GitHub Copilot app canvas that launches skills, collects findings and tracks cost.', '#/mission-control'],
           ['MITRE coverage', 'A heatmap of ATT&CK techniques covered by the query library.', '#/mitre'],
           ['Use cases', 'Guided walkthroughs: triage, compromised user, IoC, posture, threat-intel campaigns.', '#/usecases'],
@@ -405,7 +406,9 @@ VIEWS.mcp = {
       h('dl', { class: 'kv' }, h('dt', null, 'Auth'), h('dd', null, s.auth), h('dt', null, 'Permissions'), h('dd', null, s.permissions), h('dt', null, 'Docs'), h('dd', null, h('a', { href: s.docs, target: '_blank', rel: 'noopener' }, 'Documentation'))),
       h('div', { class: 'tools' }, s.tools.map((t) => h('span', { class: 'pill tool' }, t))),
       h('div', { class: 'foot' }, h('a', { href: `#/skills?mcp=${s.id}` }, `Used by ${plural(s.usedBy.length, 'skill')} →`)));
-    main.append(h('div', { class: 'page-head' }, h('h1', null, 'MCP servers & integrations'), h('p', null, 'The Model Context     protocol gives GitHub Copilot controlled, authenticated access to data and knowledge. Skills declare which tools they need; nothing here changes tenant state.')),
+    main.append(h('div', { class: 'page-head' }, h('h1', null, 'MCP servers & integrations'), h('p', null, 'The Model Context Protocol gives GitHub Copilot controlled, authenticated access to data and knowledge, acting on your behalf (OBO) with your own Entra permissions. Skills declare which tools they need; nothing here changes tenant state.')),
+      h('div', { class: 'callout' }, h('p', null, h('b', null, 'Microsoft-hosted, Entra ID authenticated. '), 'Sentinel, Defender, Perception, Graph and Azure MCP: nothing to install, no API keys, a much smaller supply chain.*'),
+        h('p', { class: 'fine' }, '*Excluding optional local MCP Apps (heatmap, geomap).')),
       h('div', { class: 'mcp-grid' }, S.mcp.servers.map(card)),
       h('div', { class: 'section' }, h('h2', null, 'Data sources behind the servers'), h('div', { class: 'cards' }, S.mcp.dataSources.map((d) => h('div', { class: 'card' }, h('h3', null, d.name), h('p', null, d.detail))))),
       h('div', { class: 'section' }, h('h2', null, 'IP enrichment (enrich_ips.py)'), h('p', { class: 'count' }, `Local Python utility; API keys stay in a gitignored .env. Referenced by ${plural(S.mcp.enrichmentUsedBy.length, 'skill')}.`),

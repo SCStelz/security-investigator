@@ -423,3 +423,10 @@ details.alt summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
 details.alt summary:hover { color: var(--text); }
 .cards.surfaces { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 10px; }
 .plainlist { padding-left: 18px; margin: 0; }
+
+.hero .fine { margin-top: 14px; font-size: .78rem; color: var(--muted); opacity: .8; }
+
+/* MCP page: supply-chain callout */
+.callout { margin: 4px 0 18px; padding: 14px 16px; background: var(--bg2); border: 1px solid var(--line); border-left: 4px solid var(--sec, var(--accent)); border-radius: var(--radius); }
+.callout p { margin: 0; color: var(--text); }
+.callout .fine { margin-top: 8px; font-size: .8rem; color: var(--muted); }
