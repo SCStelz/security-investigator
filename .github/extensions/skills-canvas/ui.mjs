@@ -150,7 +150,7 @@ export function renderPage(prefs = {}) {
   .btn.ghost:hover { color: var(--text); border-color: var(--accent2); }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .card .top { display: flex; align-items: flex-start; gap: 9px; }
   .card .ic { font-size: 18px; line-height: 1; margin-top: 1px; }
   .card .nm { font-weight: 620; font-size: 13.5px; word-break: break-word; flex: 1 1 110px; min-width: 110px; }
@@ -182,6 +182,8 @@ export function renderPage(prefs = {}) {
   .card .row { display: flex; gap: 7px; align-items: center; margin-top: 2px; flex-wrap: wrap; }
   .card .row.skrow { flex-wrap: nowrap; gap: 6px; }
   .skrow .lookback, .skrow .output { flex: 0 0 auto; width: auto; min-width: 0; max-width: none; }
+  /* Only Output may shrink: it is sized for its longest option ("Markdown") so it has slack when showing "Inline", whereas Lookback's text would clip. */
+  .skrow .output { flex: 0 1 auto; }
   .skrow .btn.open { padding: 8px 8px; flex: 0 0 auto; }
   .skrow .run { flex: 0 0 auto; padding: 7px 12px; margin-left: auto; white-space: nowrap; }
   .skrow .status:empty { display: none; }
