@@ -391,6 +391,14 @@ export function renderPage(prefs = {}) {
   .sev-all:hover { color: var(--text); border-color: var(--accent, #388bfd); }
   .sev-all.active { color: var(--text); border-color: var(--accent, #388bfd); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--accent, #388bfd); }
   .sev-all.dim { opacity: .55; }
+  .roll-sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 4px; }
+  .ten-pill { font-size: 11px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--accent2); color: var(--hl);
+    background: var(--chip); cursor: pointer; user-select: none; transition: opacity .12s, box-shadow .12s, transform .06s; }
+  .ten-pill:hover { transform: translateY(-1px); }
+  .ten-pill.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--accent2); }
+  .ten-pill.dim { opacity: .4; }
+  .ten-pill.dim:hover { opacity: .75; }
+  .ten-pill.none { border-color: var(--border); color: var(--muted); }
   .sev-critical { background: #3a1420; border-color: #f85149; color: #ffb3bd; }
   .sev-high { background: #3a2416; border-color: #f0883e; color: #ffcaa0; }
   .sev-medium { background: #3a3416; border-color: #d29922; color: #f2d98a; }
@@ -2347,6 +2355,7 @@ let costUnit = "aic";
 let costSkillMode = "total"; // costing display unit: aic | usd
 let costModel = "__all"; // costing model filter: __all | <model id>
 let sevFilter = new Set(); // empty = show all; otherwise a set of severity strings (multi-select)
+let tenFilter = new Set(); // findings tenant filter (multi-select): tenant GUIDs, plus "__none" for untagged
 let findSearch = ""; // findings tab free-text filter (lowercased)
 let archiveView = null; // when set, the Findings tab shows a read-only archive snapshot instead of the live ledger
 let ARCHIVES = []; // metadata for the archive-browser dropdown
@@ -2396,6 +2405,7 @@ function revealFinding(id) {
   const find = function () { return document.querySelector('[data-fid="' + id + '"]'); };
   if (!find()) {
     sevFilter.clear();
+    tenFilter.clear();
     findSearch = "";
     const s = document.getElementById("findSearch");
     if (s) s.value = "";
@@ -2668,11 +2678,44 @@ function fmtElapsed(ms) {
   return h + "h" + String(m % 60).padStart(2, "0") + "m";
 }
 
-function tenantPill(id) {
+function tenantPill(id, title) {
   if (!id) return "";
   const t = tenantList().filter(function (x) { return x.tenantId === id; })[0];
   const name = t ? t.name : shortId(id);
-  return '<span class="liveten" title="Tenant this run started under">' + esc(name) + "</span>";
+  return '<span class="liveten" title="' + esc(title || "Tenant this run started under") + '">' + esc(name) + "</span>";
+}
+
+// Tenant bubble on a finding card. Shown only when it tells you something: one shared
+// findings list, more than one configured tenant, and a finding that knows its tenant.
+// Skipped when findings are separated by tenant (the picker and the All-tenants source
+// badge already say which tenant), for older findings with no tenant, and for
+// single-tenant setups where it would just be noise.
+function findingTenantBadge(f) {
+  if (!f.tenantId) return "";
+  if (!sharedTenantList()) return "";
+  return tenantPill(f.tenantId, "Tenant this finding was recorded under");
+}
+
+// One findings list shared by every tenant, with more than one tenant configured.
+function sharedTenantList() {
+  if (scopeInfo().enabled) return false;
+  return tenantList().filter(function (t) { return t.valid && !t.placeholder; }).length >= 2;
+}
+// The tenant filter pills apply to that shared list, and to the "All tenants" view
+// when findings are separated by tenant.
+function allTenantsView() { return isScopeView() && archiveView.file !== "__legacy__"; }
+function tenantFilterEligible() { return sharedTenantList() || (scopeInfo().enabled && allTenantsView()); }
+function findingTenantKey(f) {
+  const id = f._tenantId !== undefined ? f._tenantId : f.tenantId;
+  return id || "__none";
+}
+function tenantMatches(f) {
+  return !tenFilter.size || !tenantFilterEligible() || tenFilter.has(findingTenantKey(f));
+}
+function tenantKeyName(k) {
+  if (k === "__none") return allTenantsView() ? "legacy" : "untagged";
+  const t = tenantList().filter(function (x) { return x.tenantId === k; })[0];
+  return t ? t.name : shortId(k);
 }
 
 function liveRow(r) {
@@ -2904,25 +2947,65 @@ async function loadCostingData() {
 
 function renderRoll() {
   const host = document.getElementById("findRoll");
-  const by = findCounts();
+  const src = findSource();
+  const elig = tenantFilterEligible();
+  // Tenant pills: one per tenant present in the findings, plus "untagged" for older
+  // findings. Only worth showing when two or more are present.
+  const tenKeys = [];
+  if (elig) {
+    const seen = {};
+    for (const f of src) { const k = findingTenantKey(f); seen[k] = (seen[k] || 0) + 1; }
+    Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a] || tenantKeyName(a).localeCompare(tenantKeyName(b)); })
+      .forEach(function (k) { tenKeys.push(k); });
+  }
+  const showTen = tenKeys.length >= 2;
+  [...tenFilter].forEach(function (k) { if (!showTen || tenKeys.indexOf(k) < 0) tenFilter.delete(k); });
+  const tenOn = showTen && tenFilter.size > 0;
+  // Severity counts follow the tenant filter; tenant counts follow the severity filter.
+  let by;
+  if (tenOn) {
+    by = {};
+    for (const f of src) { if (!tenantMatches(f)) continue; const s = (f.severity || "info").toLowerCase(); by[s] = (by[s] || 0) + 1; }
+  } else by = findCounts();
   const anyActive = sevFilter.size > 0;
   const total = SEV_ORDER.reduce((n, s) => n + (by[s] || 0), 0);
-  // "All" clears the filter; each severity pill toggles its own inclusion in the
+  // "All" clears the filters; each severity pill toggles its own inclusion in the
   // multi-select set. When one or more severities are selected, the selected pills
   // stay lit and the rest dim so the active subset stands out.
-  const all = '<span class="sev-all' + (anyActive ? "" : " active") + '" data-sev="" title="Show all findings">All ' + total + '</span>';
-  const parts = SEV_ORDER.filter(s => by[s]).map(s => {
+  const all = '<span class="sev-all' + (anyActive || tenOn ? "" : " active") + '" data-sev="" title="Show all findings">All ' + total + '</span>';
+  const parts = SEV_ORDER.filter(s => by[s] || sevFilter.has(s)).map(s => {
     const cls = anyActive ? (sevFilter.has(s) ? " active" : " dim") : "";
-    return '<span class="sev-pill sev-' + s + cls + '" data-sev="' + s + '" title="Filter to ' + s + ' findings (multi-select)">' + by[s] + ' ' + s + '</span>';
+    return '<span class="sev-pill sev-' + s + cls + '" data-sev="' + s + '" title="Filter to ' + s + ' findings (multi-select)">' + (by[s] || 0) + ' ' + s + '</span>';
   });
-  host.innerHTML = all + parts.join("");
+  let tens = "";
+  if (showTen) {
+    const cnt = {};
+    for (const f of src) {
+      if (anyActive && !sevFilter.has((f.severity || "info").toLowerCase())) continue;
+      const k = findingTenantKey(f); cnt[k] = (cnt[k] || 0) + 1;
+    }
+    tens = '<span class="roll-sep"></span>' + tenKeys.map(function (k) {
+      const cls = tenOn ? (tenFilter.has(k) ? " active" : " dim") : "";
+      const title = k === "__none" ? "Findings recorded before tenants were tracked (multi-select)" : "Filter to " + tenantKeyName(k) + " findings (multi-select)";
+      return '<span class="ten-pill' + (k === "__none" ? " none" : "") + cls + '" data-ten="' + esc(k) + '" title="' + esc(title) + '">' +
+        (cnt[k] || 0) + ' ' + esc(tenantKeyName(k)) + '</span>';
+    }).join("");
+  }
+  host.innerHTML = all + parts.join("") + tens;
   host.querySelectorAll("[data-sev]").forEach(el => {
     el.onclick = () => {
       const sev = el.getAttribute("data-sev");
-      // "All" (empty data-sev) clears the set; a severity toggles in/out of it.
-      if (!sev) sevFilter.clear();
+      // "All" (empty data-sev) clears both filters; a severity toggles in/out of its set.
+      if (!sev) { sevFilter.clear(); tenFilter.clear(); }
       else if (sevFilter.has(sev)) sevFilter.delete(sev);
       else sevFilter.add(sev);
+      renderFindings();
+    };
+  });
+  host.querySelectorAll("[data-ten]").forEach(el => {
+    el.onclick = () => {
+      const k = el.getAttribute("data-ten");
+      if (tenFilter.has(k)) tenFilter.delete(k); else tenFilter.add(k);
       renderFindings();
     };
   });
@@ -2954,7 +3037,8 @@ function renderFindings() {
   const globalMode = globalActive();
   const all = findSource();
   const sevList = sevFilter.size ? all.filter(f => sevFilter.has((f.severity || "info").toLowerCase())) : all;
-  const list = findSearch ? sevList.filter(f => findingHay(f).includes(findSearch)) : sevList;
+  const tenList = tenFilter.size ? sevList.filter(tenantMatches) : sevList;
+  const list = findSearch ? tenList.filter(f => findingHay(f).includes(findSearch)) : tenList;
   // Banner: cross-archive search takes precedence, else the read-only archive
   // snapshot banner, else nothing (plain live view).
   const archN = ARCHIVES.length;
@@ -2985,6 +3069,7 @@ function renderFindings() {
   if (!list.length) {
     const bits = [];
     if (sevFilter.size) bits.push('<b>' + esc([...sevFilter].join(", ")) + '</b>');
+    if (tenFilter.size) bits.push('<b>' + esc([...tenFilter].map(tenantKeyName).join(", ")) + '</b>');
     if (findSearch) bits.push('matching <b>' + esc(findSearch) + '</b>');
     host.innerHTML = banner +
       '<div class="empty-find"><div class="em">🔍</div>' +
@@ -3047,6 +3132,7 @@ function renderFindings() {
       (readOnly ? '' : '<span class="farch" title="Archive this finding (moves it to today\\u2019s Quick archive)">\uD83D\uDDC4\uFE0F</span><span class="dismiss" title="Dismiss">×</span>') +
       '<div class="fh"><span class="ftitle">' + esc(f.title) + '</span>' +
       '<span class="fskill">' + esc(f.skill) + '</span>' +
+      findingTenantBadge(f) +
       srcBadge +
       credChip +
       '<button class="frun" title="Compose an editable prompt seeded with this finding">▶ Investigate</button>' +
