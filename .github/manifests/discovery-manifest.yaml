@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-13T14:59:44Z'
+generated: '2026-12-13T16:25:55Z'
 valid_domains:
 - admin
 - cloud
@@ -130,6 +130,12 @@ skills:
   domains:
   - perception
   prompt: Search existing Perception investigations or run the Investigate attack playbook for incident {entity}
+- name: perception-plan-posture-remediation
+  path: .github/skills/perception-plan-posture-remediation/SKILL.md
+  domains:
+  - perception
+  prompt: Find the latest Perception Plan for posture remediation run, validate it, show the trend across recent runs and
+    re-test its themes against our own data
 - name: perception-protect-against-threat
   path: .github/skills/perception-protect-against-threat/SKILL.md
   domains:
@@ -356,6 +362,20 @@ queries:
   - TA0006
   - TA0009
   - TA0003
+- title: Perception Posture Plan — Theme Re-Test Queries
+  path: queries/cloud/perception_posture_verification.md
+  domains:
+  - cloud
+  - exposure
+  - identity
+  - perception
+  mitre:
+  - T1133
+  - T1078
+  - T1530
+  - T1098
+  - TA0001
+  - TA0006
 - title: Perception Recon Agent — Pre-flight, Candidate and Verification Queries
   path: queries/cloud/perception_recon_verification.md
   domains:

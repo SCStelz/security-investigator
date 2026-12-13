@@ -15,7 +15,7 @@ Turn a threat-intelligence article into **tenant-aware protection** using Micros
 
 **Entity:** a threat article — preferably the **internal Activity Profile ID + exact title** (known-good input form), otherwise an `https://` article URL — **or just a topic/name** ("LiteLLM", "are we protected against X?"), which Phase 1 resolves through the session cache.
 
-**Article or subscription?** This skill is article-driven (a threat → what to do about it). To map attack paths in an Azure **subscription** without a threat article, use `perception-identify-attack-paths`; for one user-assigned managed identity, `perception-assess-identity-risk`.
+**Article or subscription?** This skill is article-driven (a threat → what to do about it). To map attack paths in an Azure **subscription** without a threat article, use `perception-identify-attack-paths`; for one user-assigned managed identity, `perception-assess-identity-risk`. For the **current-state** "what should we fix first" posture plan (no threat, no input), use `perception-plan-posture-remediation`; this skill's posture report is threat-driven.
 
 **Runtime warning:** the full run is **≈ 1 hour** (TI ≈ 3 → Recon ≈ 14 → Detection Authoring ≈ 29 → Posture ≈ 30 min). It is meant to be **pre-run**; present it as a background job.
 

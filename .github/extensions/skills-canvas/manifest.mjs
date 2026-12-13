@@ -32,6 +32,7 @@ const SKILL_UI = {
     "perception-extract-threat-intel": { portal: { playbook: 'Extract threat intelligence', desc: 'Extract threats, indicators, and next steps from a Microsoft threat article or an external threat article.' }, entityHint: "threat topic, article title, article URL, or portal link (or tick recent articles)…" },
     "perception-identify-attack-paths": { portal: { playbook: 'Identify attack paths', desc: 'Map your tenant and Azure setup to find possible attack paths. This playbook runs safely and will not modify or leave artifacts on your network.' }, entityHint: "Azure subscription ID…" },
     "perception-assess-identity-risk": { portal: { playbook: 'Assess identity risks', desc: 'Find identity risks across users, apps, and other entities. This playbook provides prioritized fixes and next steps.' }, entityHint: "user-assigned managed identity (ARM ID or name)…" },
+        "perception-plan-posture-remediation": { portal: { playbook: 'Plan for posture remediation', desc: 'Build a prioritized remediation plan across clouds, devices, and AI. This playbook weighs exposure, exploitability, and asset context to target the highest-risk posture gaps.' }, entityHint: "optional focus, for example storage or AI agents…" },
 };
 
 // Microsoft Perception bills per agent outcome (USD), separately from the
@@ -83,6 +84,10 @@ const PERCEPTION_COST_BADGES = {
         low: 0, high: PERCEPTION_UNIT_COSTS.recon.high, approx: false, note: "reuse free · new run opt-in",
         tip: `Reusing an existing Assess identity risks (Recon Agent) session costs $0 on the Perception side. A NEW run (explicit confirmation only) is one reconnaissance report, estimated at ${usd(PERCEPTION_UNIT_COSTS.recon.low)}–${usd(PERCEPTION_UNIT_COSTS.recon.high)}; a single-identity run may cost less, which Microsoft does not publish. Not a quote — actual cost may be higher. Snapshot ${PERCEPTION_PRICE_SNAPSHOT}. Separate from the ⚡ Copilot AI credits.`,
     },
+            "perception-plan-posture-remediation": {
+                low: 0, high: PERCEPTION_UNIT_COSTS.posture.high, approx: false, note: "reuse free · new run opt-in",
+                tip: `Reusing an existing Plan for posture remediation (Posture Prioritization Agent) session, and the local trend view built from past runs, cost $0 on the Perception side. A NEW run (explicit confirmation only, with a duplicate-run warning) is one posture report, estimated at ${usd(PERCEPTION_UNIT_COSTS.posture.low)}–${usd(PERCEPTION_UNIT_COSTS.posture.high)} and 20–45 minutes; a weekly cadence is roughly $240–430 a month. Not a quote. Snapshot ${PERCEPTION_PRICE_SNAPSHOT}. Separate from the ⚡ Copilot AI credits.`,
+            },
 };
 
 /** Skills that must always be a human click: never chased by autopilot. Perception
@@ -96,6 +101,7 @@ export const NO_AUTOPILOT = new Set([
     "perception-triage-alert",
     "perception-identify-attack-paths",
     "perception-assess-identity-risk",
+    "perception-plan-posture-remediation",
 ]);
 
 // Skills that have no canned prompt in the manifest but are still worth
