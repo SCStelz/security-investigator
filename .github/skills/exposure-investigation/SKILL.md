@@ -48,11 +48,11 @@ This skill generates a comprehensive **Vulnerability & Exposure Management Repor
 
 **Investigation shortcuts:**
 - **Specific CVE assessment** (TP Q12): **Q2** (exploitable CVEs + KB details) → **Q5** (per-device vuln counts, scoped) → **Q14** (top vulnerable software) → **Q17/Q18** (file evidence drill-down)
-- **Internet-facing critical asset exposure** (TP Q11): **Q7** (critical asset inventory) → **Q15** (internet-facing + vulns) → **Q10a** (vulnerable device summary) → **Q10b** (blast radius edges) → **Q16** (multi-hop attack paths, optional)
+- **Internet-facing critical asset exposure** (TP Q11): **Q7** (critical asset inventory) → **Q15** (internet-facing + vulns) → **Q10a** (vulnerable device summary) → **Q10b** (blast radius edges) → **Q10c** (workload identities controlling VMs) → **Q16** (multi-hop attack paths, optional)
 - **Per-device vulnerability review** (TP Q12, TP Q1): **Q5** (per-device vuln counts) → **Q6** (per-device compliance) → **Q8** (high-impact misconfigs) → **Q13** (certificates)
 - **Fleet-wide posture report** (standalone): **Q1** (severity dist) → **Q2** (exploitable) → **Q3** (config compliance) → **Q4** (EoS software) → **Q7** (critical assets) → **Q9** (Defender health)
 - **Defender health audit** (TP Q11, standalone): **Q9** (fleet summary by control×OS) → **Q11** (non-compliant exceptions, active only) → **Q6** (per-device compliance scorecard)
-- **Attack path analysis** (TP Q11+Q12): **Q10a** (vulnerable device exposure) → **Q10b** (1-hop blast radius) → **Q15** (internet-facing critical + vulns) → **Q16** (multi-hop paths, optional)
+- **Attack path analysis** (TP Q11+Q12): **Q10a** (vulnerable device exposure) → **Q10b** (1-hop blast radius) → **Q10c** (workload identities controlling VMs) → **Q15** (internet-facing critical + vulns) → **Q16** (multi-hop paths, optional)
 - **Software version sprawl** (after Q14 or Q2): **Q14** (top vulnerable software) → **Q17** (version sprawl by source) → **Q18** (CVE to file mapping) → **Q19** (stale extension folders)
 
 > **⛔ Shortcut Default Rule:** When a matching shortcut exists for the investigation context, **use it** — don't run the full workflow. Only run the full query set when the user explicitly requests "full investigation", "comprehensive", or "deep dive". Shortcuts render only the report sections relevant to their query chain (plus Executive Summary and Recommendations, always).
@@ -123,7 +123,7 @@ Step 1: Determine scope (org-wide or specific device) and output mode
 Step 2: Run Phase 1 queries in parallel — CVE distribution, exploitable CVEs, config compliance
 Step 3: Run Phase 2 queries in parallel — EoS software, per-device vulns, per-device compliance
 Step 4: Run Phase 3 queries in parallel — ExposureGraph critical assets, high-impact misconfigs, Defender health fleet summary
-Step 5: Run Phase 4 queries in parallel — Attack paths, Defender health exceptions, certificates
+Step 5: Run Phase 4 queries in parallel — Attack paths (Q10a/Q10b), workload-identity VM control (Q10c), Defender health exceptions, certificates
 Step 6: Run Phase 5 (optional) — Top vulnerable software, internet-facing critical assets
 Step 7: Compute summary metrics and risk assessment
 Step 8: Render inline chat executive summary
@@ -160,12 +160,13 @@ Run these simultaneously:
 | **Q8** | High-impact misconfigurations with remediation | [Query 8](#query-8-high-impact-misconfigurations) |
 | **Q9** | Defender health fleet summary | [Query 9](#query-9-defender-health-fleet-summary) |
 
-### Phase 4: Attack Paths & Supplementary (4 parallel queries)
+### Phase 4: Attack Paths & Supplementary (5 parallel queries)
 
 | Query | Description | Reference |
 |-------|-------------|----------|
 | **Q10a** | Vulnerable device exposure summary (fast) | [Query 10a](#query-10a-vulnerable-device-exposure-summary) |
 | **Q10b** | Edge connectivity from vulnerable devices (fast) | [Query 10b](#query-10b-edge-connectivity-from-vulnerable-devices) |
+| **Q10c** | Workload-identity VM control (identity side, capped output) | [Query 10c](#query-10c-workload-identity-vm-control) |
 | **Q11** | Defender health non-compliant exceptions | [Query 11](#query-11-defender-health-non-compliant-exceptions) |
 | **Q13** | Certificate expiration status | [Query 13](#query-13-certificate-expiration-status) |
 
@@ -526,6 +527,59 @@ ExposureGraphEdges
 > **Interpretation:** High counts on "can authenticate as" edges to identities indicate lateral movement risk. High counts on "has permissions to" edges to data stores indicate data exfiltration risk. Feed the most concerning edge types into Q16 (optional deep-dive) if needed.
 
 > **Portal deep-dive:** For interactive multi-hop attack path exploration, use the [Exposure Management Attack Paths portal](https://security.microsoft.com/exposure-management/attack-paths).
+
+---
+
+### Query 10c: Workload-Identity VM Control
+
+```kql
+let controlRoles = dynamic(["Owner", "Contributor", "Virtual Machine Contributor", "User Access Administrator", "Role Based Access Control Administrator", "Azure Connected Machine Resource Administrator", "Virtual Machine Administrator Login"]);
+let vmIds = toscalar(ExposureGraphNodes | where NodeLabel == "microsoft.compute/virtualmachines" | summarize make_set(NodeId));
+let ctl = ExposureGraphEdges
+    | where EdgeLabel in ("has permissions to", "has role on")
+    | where SourceNodeLabel in ("managedidentity", "serviceprincipal", "user")
+    | where TargetNodeId in (vmIds)
+    | where tostring(EdgeProperties) has_any (controlRoles)
+    | mv-expand Role = parse_json(tostring(EdgeProperties.rawData.permissions.roles))
+    | extend RoleName = tostring(Role.name)
+    | where RoleName in (controlRoles)
+    | extend Scope = tostring(split(tostring(Role.roleAssignmentId), "/providers/Microsoft.Authorization")[0])
+    | extend ScopeRank = case(Scope matches regex @"^/subscriptions/[^/]+$" or Scope has "/managementGroups/", 3, Scope matches regex @"(?i)/resourceGroups/[^/]+$", 2, 1)
+    | summarize VMs = dcount(TargetNodeId), Roles = make_set(RoleName, 5), WidestScope = max(ScopeRank) by SourceNodeId, SourceNodeName, SourceNodeLabel;
+let ids = toscalar(ctl | where SourceNodeLabel != "user" | summarize make_set(SourceNodeId));
+let names = ExposureGraphNodes
+    | where NodeId in (ids)
+    | project NodeId, DisplayName = tostring(NodeProperties.rawData.accountDisplayName), AppId = tostring(NodeProperties.rawData.appId), ArmId = extract(@"(/subscriptions/[^""]+)", 1, tostring(NodeProperties.rawData.alternativeNames));
+let nonHuman = ctl
+    | where SourceNodeLabel != "user"
+    | join kind=leftouter names on $left.SourceNodeId == $right.NodeId
+    | extend ByDesign = SourceNodeLabel == "managedidentity" and ArmId has "/providers/Microsoft.Authorization/policyAssignments"
+    | extend BaseName = iff(isnotempty(DisplayName), DisplayName, iff(isnotempty(SourceNodeName), SourceNodeName, "unnamed"))
+    | extend Identity = iff(isnotempty(AppId), strcat(BaseName, " [", substring(AppId, 0, 8), "]"), BaseName)
+    | extend OwnerType = iff(SourceNodeLabel == "managedidentity", tostring(split(ArmId, "/")[7]), ""), ScopeText = case(WidestScope == 3, "subscription/MG", WidestScope == 2, "resource group", "resource");
+let rollup = nonHuman
+    | summarize Identities = count(), BroadScope = countif(WidestScope == 3) by Class = iff(ByDesign, "by design (Azure Policy)", "other")
+    | extend RowType = "rollup";
+let humans = ctl | where SourceNodeLabel == "user" | summarize Identities = count(), BroadScope = countif(WidestScope == 3) | extend RowType = "rollup", Class = "human users (see identity-posture)";
+let top = nonHuman
+    | where not(ByDesign)
+    | order by WidestScope desc, VMs desc
+    | take 15
+    | project RowType = "top", Identity, Kind = SourceNodeLabel, OwnerType, VMs, Roles, ScopeText;
+union rollup, humans, top
+```
+
+**Purpose:** The identity side of attack-path exposure. Q10a/Q10b/Q15 start from vulnerable *devices*; they never ask which *identities* can control many VMs. A workload identity (managed identity or service principal) with a control role on VMs at subscription scope turns one compromised runbook, pipeline or function into control of every VM, with no CVE involved. Returns at most 3 rollup rows and 15 identities:
+- **Rollup rows:** non-human identities split into `by design (Azure Policy)` (Defender and policy remediation identities; **count them, never list them**) and `other`, each with how many hold a subscription or management-group scope role (`BroadScope`), plus one line for **human users** (count only; standing human access is covered by `identity-posture`).
+- **Top rows:** the non-by-design identities, broadest scope first, with VMs controlled, roles, scope level and (for managed identities) the owner resource type.
+
+> **Performance:** ⚡ Fast: resolves node IDs first and filters edges with `in (...)` before any JSON parsing; no `graph-match`. A direct join of the full edge table against a computed node set hits the Advanced Hunting CPU limit, so keep this shape.
+
+> **Interpretation:** `subscription/MG` scope with `Contributor`, `Owner`, `Virtual Machine Contributor` or `Role Based Access Control Administrator` is the headline (a role-assignment admin can grant itself the rest). `OwnerType` tells you what runs as the identity (`workflows`, `automationAccounts`, `userAssignedIdentities`). `unnamed` is a service principal with no display name in the graph: resolve it with `app-registration-posture`. Targets are **VMs only**; storage, Key Vault and other targets are out of scope for this query.
+
+> **Limits:** (1) The graph is a **snapshot that lags live Azure** (seen: a subscription-scope role narrowed to resource groups still showed the old scope). Before reporting a broad-scope row as current, check for newer verification (saved reports under `reports/`, and the Mission Control findings ledger: `.mission-control/findings.json`, **or `.mission-control/tenants/<tenant_id from config.json>/findings.json` when findings are separated by tenant**; check both) or verify live; otherwise say "graph snapshot, not live". (2) The `can authenticate as` edge from a resource to its managed identity is **missing for Automation accounts, Container Apps, Arc machines, Kusto, Data Factory and others**, so this query starts from the identity and does not depend on that edge. (3) Entra-only roles (edges to app registrations) have no role assignment ID and are not VM control; they are out of scope here. (4) `subscription/MG` merges two scopes. When verifying live, list assignments **with inheritance** (a principal can hold Owner at the subscription *and* at the tenant-root management group, so removing only the subscription assignment would change nothing, and the subscription-level count understates the real reach).
+
+> **Drill-down (only on request or when a row is flagged):** `find_blastradius` for the top identity; a user-assigned managed identity can be assessed with `perception-assess-identity-risk`, a system-assigned one (for example an Automation account) with `perception-identify-attack-paths`, and a service principal with `app-registration-posture`.
 
 ---
 
@@ -924,6 +978,7 @@ Compute an overall risk rating based on query results:
 | Critical assets with vulnerabilities | N |
 | Lateral movement paths (identity edges) | X → Y targets |
 | Data access paths (permission edges) | X → Y targets |
+| Workload identities with a control role on VMs (Q10c) | N other (M at subscription/MG scope) · K by design (Azure Policy) · H human users (see `identity-posture`) |
 
 🔗 **Full interactive attack paths:** [Exposure Management Portal](https://security.microsoft.com/exposure-management/attack-paths)
 
@@ -942,6 +997,8 @@ Compute an overall risk rating based on query results:
 1. 🔴 <Action 1 — e.g., Patch X exploitable CVEs on internet-facing assets>
 2. 🟠 <Action 2 — e.g., Remediate Y Impact-9 security misconfigurations>
 3. ⚠️ <Action 3 — e.g., Upgrade Z end-of-support software>
+
+> If Q10c shows a **non-by-design workload identity with a subscription/MG-scope control role on VMs**, make it one of the three actions (🟠, or 🔴 when it is also the owner of an internet-facing resource): *"Review <identity> (<OwnerType>): <role> at subscription scope reaches N VMs. Azure portal → Subscriptions → Access control (IAM) → Role assignments."* Portal path only; never a command (Remediation Output Policy). Mark it `[graph snapshot, not live]` unless re-verified.
 
 📄 Full report: reports/exposure/vulnerability_exposure_report_<YYYYMMDD_HHMMSS>.md
 ```
@@ -1027,6 +1084,19 @@ For each misconfiguration:
 
 **Interpretation:** <Narrative summarizing lateral movement risk, data access risk, and key choke points>
 
+**Workload Identities with VM Control (Q10c):**
+| Class | Identities | At subscription/MG scope |
+|-------|-----------:|-------------------------:|
+| Other workload identities | X | Y |
+| By design (Azure Policy), not listed | X | Y |
+| Human users (count only; see `identity-posture`) | X | Y |
+
+| Identity | Kind | Owner type | VMs | Roles | Scope |
+|----------|------|------------|----:|-------|-------|
+| <top rows, at most 15> | | | | | |
+
+> Graph snapshot: re-verify a broad-scope row against newer findings or live Azure before calling it current. Names marked `unnamed` need an Entra lookup (`app-registration-posture`).
+
 🔗 **Full interactive attack path analysis:** [Exposure Management Portal](https://security.microsoft.com/exposure-management/attack-paths)
 
 > If Q16 was run (optional deep-dive):
@@ -1078,6 +1148,8 @@ When user specifies a device name, scope all DeviceTvm queries to that device:
 | where NodeName has '<DEVICE_NAME>'  // Use has — NodeName may be FQDN, short name, or contain domain suffix
 ```
 
+- Per-device mode: Q10c is fleet-wide (identity side). Skip it for a single-device report unless the device's own identities are the question; then filter the `top` rows to identities that can authenticate as that device.
+
 **Per-device report differences:**
 - Section 5b (Attack paths) — filter to paths involving the specific device
 - Title changes to: `Vulnerability & Exposure Report — <DEVICE_NAME>`
@@ -1099,6 +1171,12 @@ When user specifies a device name, scope all DeviceTvm queries to that device:
 | DeviceTvm assessments refresh periodically | Data may be 12-24h old | Note data freshness in report appendix |
 | `DeviceTvmSecureConfigurationAssessment` with `Timestamp > ago(1d)` returns 0 results | Lab, weekend, and low-activity environments may not have assessments in the last 24h. The `ago(1d)` filter silently drops all data — the #1 cause of empty Q3/Q6/Q8 results | **NEVER** use `Timestamp > ago(1d)` as a pre-filter. Use `summarize arg_max(Timestamp, *) by DeviceId, ConfigurationId` to dedup to the latest assessment per device×config without a time floor. Q9 and Q11 already use this pattern correctly |
 | `graph-match` queries can be slow on large graphs | Timeout possible | Filter nodes BEFORE `make-graph` to reduce graph size |
+| Resource → managed-identity edge (`can authenticate as`) is **missing for some resource types** | Walking from the resource (Q10b-style) never finds identities for Automation accounts, Container Apps, Arc machines, Kusto, Data Factory, Purview, Bastion, ACI and others; an identity that "nothing uses" may still be in use | Also query **from the identity** (Q10c). Do not treat a missing edge as proof of no consumer |
+| Role **scope** is not a property of the permission edge | Looking at `.scope` finds nothing and wrongly suggests scope is unavailable | Scope is the part of `permissions.roles[].roleAssignmentId` before `/providers/Microsoft.Authorization/` (subscription, management group, resource group or resource) |
+| `has permissions to` edges include **read-only roles** (Reader, Key Vault Reader, Log Analytics Reader, Security Reader) | Counting every edge turns every monitoring identity into a "control" finding | Always role-filter to control roles (Owner, Contributor, Virtual Machine Contributor, User Access Administrator, Role Based Access Control Administrator, Azure Connected Machine Resource Administrator, Virtual Machine Administrator Login) and pre-filter with `tostring(EdgeProperties) has_any (...)` before `parse_json` |
+| Service principals often have an empty `NodeName`; the name is in `NodeProperties.rawData.accountDisplayName` (some have none) | Q10c rows with blank or duplicate identities | Q10c falls back to the display name, then to `unnamed`, and appends the first 8 characters of the app ID. Resolve `unnamed` rows with `app-registration-posture` |
+| Entra-side role edges (target label `Microsoft Entra OAuth App`) carry `rawData.roles.rolePermissions[].roleValue` and **no** `roleAssignmentId` | A query that reads only the Azure shape shows such an identity as having no roles | Q10c is VM-only (Azure shape). For an identity's full reach use `queries/cloud/perception_recon_verification.md` Query 3, which reads both shapes |
+| The Exposure Graph is a **snapshot that lags live Azure** | A role narrowed or deleted recently still appears (seen: subscription scope after a change to three resource groups) | Check saved reports and Mission Control findings for newer verification of the same identity (findings ledger: `.mission-control/findings.json` **and** `.mission-control/tenants/<tenant_id>/findings.json` when separated by tenant), or verify live; otherwise label "graph snapshot, not live" |
 | `parse_json()` and `graph-match project` produce dynamic-typed columns | `order by` fails with "key can't be of dynamic type" error | Always wrap in explicit type casts (`toint()`, `tostring()`, `tolong()`) before using in `order by`, `summarize`, or comparisons. Applies to ALL `parse_json()` output — not just `graph-match`. Example: `| extend critValue = toint(rawData.criticalityLevel.criticalityLevel)` then `| order by critValue asc` |
 | `DeviceTvmInfoGathering` table exists but is NOT used by this skill | Agent may attempt to query it for Defender health data, causing errors due to unfamiliar schema | Defender sensor health is covered by Q9 (SCIDs in `DeviceTvmSecureConfigurationAssessment`). Do NOT improvise queries against `DeviceTvmInfoGathering` — its schema differs from other DeviceTvm* tables and is not documented here |
 | `DeviceTvmCertificateInfo` has NO `DeviceName` column | `Failed to resolve scalar expression named 'DeviceName'` | Join with `DeviceInfo \| summarize arg_max(Timestamp, DeviceName) by DeviceId` to resolve device names |

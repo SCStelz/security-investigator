@@ -1,7 +1,7 @@
 # ExposureGraph Critical Assets & Attack Paths - Complete Query Library
 
 **Created:** 2026-01-15  
-**Updated:** 2026-04-10  
+**Updated:** 2026-12-13  
 **Platform:** Microsoft Defender XDR | Azure Resource Graph  
 **Tables:** ExposureGraphNodes, ExposureGraphEdges, securityresources (ARG)  
 **Keywords:** exposure graph, critical assets, attack paths, vulnerabilities, RCE, privilege escalation, internet-facing, cloud resources, Azure, AWS, GCP, identity, storage, entra-userCookie, cookie chain, choke point, blast radius, highRiskVulnerabilityInsights, Key Vault, OpenAI, permissions, Owner, Contributor, Secrets Officer, graph_find_blastradius, graph_exposure_perimeter, graph_find_walkable_paths, graph_find_connected_nodes, Sentinel Graph MCP  
@@ -16,7 +16,7 @@
 This guide covers two approaches for analyzing the Exposure Management attack surface:
 
 1. **Sentinel Graph MCP Tools** (recommended first pass) — purpose-built blast radius, exposure perimeter, walkable path, and connected node tools that return structured multi-hop results instantly. Start here for rapid triage.
-2. **KQL Queries** (deep dive / reference) — 32 production-ready queries against `ExposureGraphNodes` and `ExposureGraphEdges` tables in Advanced Hunting, plus Azure Resource Graph queries. Use these for custom analysis, fleet-wide sweeps, and scenarios the MCP tools don't cover.
+2. **KQL Queries** (deep dive / reference) — 33 production-ready queries against `ExposureGraphNodes` and `ExposureGraphEdges` tables in Advanced Hunting, plus Azure Resource Graph queries. Use these for custom analysis, fleet-wide sweeps, and scenarios the MCP tools don't cover.
 
 ---
 
@@ -61,6 +61,7 @@ This guide covers two approaches for analyzing the Exposure Management attack su
 | 28 | [Critical Users (by Entra Criticality) Reachable from Vulnerable Dev...](#query-28-critical-users-by-entra-criticality-reachable-from-vulnerable-devices) | Investigation | `ExposureGraphEdges` + `ExposureGraphNodes` |
 | 29 | [Top Entry-Point Devices by Blast Radius](#query-29-top-entry-point-devices-by-blast-radius) | Triage | `ExposureGraphEdges` + `ExposureGraphNodes` |
 | 30 | [Choke Point Detection — Users in Most Attack Paths](#query-30-choke-point-detection--users-in-most-attack-paths) | Detection | `ExposureGraphEdges` + `ExposureGraphNodes` |
+| 33 | [Workload-Identity VM Control (identity side of attack-path exposure)](#query-33-workload-identity-vm-control-identity-side-of-attack-path-exposure) | Investigation | `ExposureGraphEdges` + `ExposureGraphNodes` |
 
 
 ## 🚀 Sentinel Graph MCP Tools — Recommended First Pass
@@ -290,6 +291,9 @@ When investigating a specific asset (e.g., a device under attack, a compromised 
 ### 12. Azure Resource Graph — Pre-Computed Attack Paths (Queries 31-32)
 - **Query 31**: All pre-computed attack paths from Azure Resource Graph
 - **Query 32**: Attack path summary by scenario with instance counts
+
+### 13. Identity Side of Attack Paths (Query 33)
+- **Query 33**: Workload identities (managed identities and service principals) with a control role on VMs, by scope; capped rollup plus top 15
 
 ---
 
@@ -1725,6 +1729,59 @@ az graph query -q "
 ```
 
 The `graphComponent` field contains the full attack chain: source entity → intermediate hops → target, with remediation recommendations for each step.
+
+---
+
+### Query 33: Workload-Identity VM Control (identity side of attack-path exposure)
+
+**Description**: Which managed identities and service principals hold a control role on VMs, how broad the scope is, and how many are by-design Azure Policy identities. Capped output (rollup plus top 15). VMs only.  
+**Use Case**: Q10a/Q10b/Q15 look outward from vulnerable *devices*; this looks from the *identity*. A workload identity with subscription-scope Contributor, Virtual Machine Contributor or RBAC Administrator turns one compromised runbook or pipeline into control of every VM. Also covers resource types that have no resource → identity edge in the graph (Automation accounts, Container Apps, Arc machines, Kusto, Data Factory, and others).  
+**Execution**: `RunAdvancedHuntingQuery` (Advanced Hunting only)
+
+<!-- cd-metadata
+cd_ready: false
+adaptation_notes: "Exposure Graph snapshot data (ExposureGraphEdges/Nodes) is point-in-time and not event-driven; this is a posture inventory, not a detection."
+-->
+```kql
+let controlRoles = dynamic(["Owner", "Contributor", "Virtual Machine Contributor", "User Access Administrator", "Role Based Access Control Administrator", "Azure Connected Machine Resource Administrator", "Virtual Machine Administrator Login"]);
+let vmIds = toscalar(ExposureGraphNodes | where NodeLabel == "microsoft.compute/virtualmachines" | summarize make_set(NodeId));
+let ctl = ExposureGraphEdges
+    | where EdgeLabel in ("has permissions to", "has role on")
+    | where SourceNodeLabel in ("managedidentity", "serviceprincipal", "user")
+    | where TargetNodeId in (vmIds)
+    | where tostring(EdgeProperties) has_any (controlRoles)
+    | mv-expand Role = parse_json(tostring(EdgeProperties.rawData.permissions.roles))
+    | extend RoleName = tostring(Role.name)
+    | where RoleName in (controlRoles)
+    | extend Scope = tostring(split(tostring(Role.roleAssignmentId), "/providers/Microsoft.Authorization")[0])
+    | extend ScopeRank = case(Scope matches regex @"^/subscriptions/[^/]+$" or Scope has "/managementGroups/", 3, Scope matches regex @"(?i)/resourceGroups/[^/]+$", 2, 1)
+    | summarize VMs = dcount(TargetNodeId), Roles = make_set(RoleName, 5), WidestScope = max(ScopeRank) by SourceNodeId, SourceNodeName, SourceNodeLabel;
+let ids = toscalar(ctl | where SourceNodeLabel != "user" | summarize make_set(SourceNodeId));
+let names = ExposureGraphNodes
+    | where NodeId in (ids)
+    | project NodeId, DisplayName = tostring(NodeProperties.rawData.accountDisplayName), AppId = tostring(NodeProperties.rawData.appId), ArmId = extract(@"(/subscriptions/[^""]+)", 1, tostring(NodeProperties.rawData.alternativeNames));
+let nonHuman = ctl
+    | where SourceNodeLabel != "user"
+    | join kind=leftouter names on $left.SourceNodeId == $right.NodeId
+    | extend ByDesign = SourceNodeLabel == "managedidentity" and ArmId has "/providers/Microsoft.Authorization/policyAssignments"
+    | extend BaseName = iff(isnotempty(DisplayName), DisplayName, iff(isnotempty(SourceNodeName), SourceNodeName, "unnamed"))
+    | extend Identity = iff(isnotempty(AppId), strcat(BaseName, " [", substring(AppId, 0, 8), "]"), BaseName)
+    | extend OwnerType = iff(SourceNodeLabel == "managedidentity", tostring(split(ArmId, "/")[7]), ""), ScopeText = case(WidestScope == 3, "subscription/MG", WidestScope == 2, "resource group", "resource");
+let rollup = nonHuman
+    | summarize Identities = count(), BroadScope = countif(WidestScope == 3) by Class = iff(ByDesign, "by design (Azure Policy)", "other")
+    | extend RowType = "rollup";
+let humans = ctl | where SourceNodeLabel == "user" | summarize Identities = count(), BroadScope = countif(WidestScope == 3) | extend RowType = "rollup", Class = "human users (see identity-posture)";
+let top = nonHuman
+    | where not(ByDesign)
+    | order by WidestScope desc, VMs desc
+    | take 15
+    | project RowType = "top", Identity, Kind = SourceNodeLabel, OwnerType, VMs, Roles, ScopeText;
+union rollup, humans, top
+```
+
+**Reading it**: `rollup` rows count identities (by design vs other, and how many hold subscription/management-group scope); the human-user row is a count only (use `identity-posture` for people). `top` rows list at most 15 non-by-design identities, broadest scope first. Role scope is derived from `roleAssignmentId` (the part before `/providers/Microsoft.Authorization/`); the permission edge has no scope property. `unnamed` is a service principal with no display name in the graph; resolve it through Entra.
+
+**Limits**: the graph is a snapshot that lags live Azure (a role narrowed or deleted recently can still show the old scope); targets are VMs only; Entra-side edges (no `roleAssignmentId`) are not VM control. Resolve node IDs first and filter with `in (...)`: a direct join of the full edge table against a computed node set hits the Advanced Hunting CPU limit.
 
 ---
 
