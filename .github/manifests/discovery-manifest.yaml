@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-13T16:25:55Z'
+generated: '2026-12-13T23:34:50Z'
 valid_domains:
 - admin
 - cloud
@@ -1423,6 +1423,28 @@ queries:
   - T1580
   - T1098.001
   - T1098.003
+- title: ASP.NET CVE-2026-142748 and IIS CVE-2026-105519 — Exploitation Threat Hunts
+  path: queries/threat-intelligence/2026-12/aspnet_iis_cve_2026_142748_105519_exploitation.md
+  domains:
+  - endpoint
+  - exposure
+  mitre:
+  - T1190
+  - T1595.002
+  - T1059.005
+  - T1059.003
+  - T1033
+  - T1082
+  - T1016
+  - T1057
+  - T1049
+  - T1087.001
+  - T1552.001
+  - T1552.004
+  - T1021.002
+  - T1505.003
+  - T1105
+  - T1068
 - title: CyberStrikeAI-Linked Operation Against Linux Application Servers — Threat Hunts
   path: queries/threat-intelligence/2026-12/cyberstrikeai_linux_application_server_intrusion.md
   domains:
