@@ -207,7 +207,9 @@ function renderBlocks(lines) {
             if (/^mermaid$/i.test(lang)) {
                 let svg = null;
                 try {
-                    svg = renderMermaid(buf.join("\n"));
+                    // Perception's exported reports carry no diagram styling, so those get a
+                    // per-node palette. Everything else renders exactly as authored.
+                    svg = renderMermaid(buf.join("\n"), { autoColor: /(^|\/)perception\//i.test(_base) });
                 } catch {
                     svg = null;
                 }

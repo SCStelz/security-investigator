@@ -549,6 +549,32 @@ const THEME = {
     sg: "#2c2f33",
 };
 
+// Dark fill + brighter outline pairs for diagrams that arrive with no styling of their
+// own (Perception's exported recon reports). Modelled on how Perception's portal draws
+// the same graph: each node gets its own hue. The hue carries no meaning, it only keeps
+// the steps easy to tell apart, so assignment is simply the order nodes first appear in.
+const AUTO_PALETTE = [
+    ["#0a1a5c", "#2f81f7"], // blue
+    ["#0b4f4f", "#2dd4bf"], // teal
+    ["#5c0b3c", "#e0529c"], // magenta
+    ["#2c4a0a", "#8fd14f"], // green
+    ["#5a1f66", "#d070f0"], // purple
+    ["#0a3a4d", "#38b6d8"], // cyan
+    ["#6b2c0c", "#f0883e"], // orange
+    ["#12167a", "#6e7bff"], // indigo
+];
+
+// Only touches a diagram that has no classDef, class, style or `:::` of any kind, so
+// anything a report author colored deliberately is left exactly as written.
+function applyAutoColors(g) {
+    const styled = g.classDefs.size > 0 || g.nodes.some((n) => n.classes.length || Object.keys(n.style).length);
+    if (styled) return;
+    g.nodes.forEach((n, i) => {
+        const [fill, stroke] = AUTO_PALETTE[i % AUTO_PALETTE.length];
+        n.style = { fill, stroke, "stroke-width": "2px", color: "#ffffff" };
+    });
+}
+
 function nodeStyle(n, classDefs) {
     const s = { fill: THEME.fill, stroke: THEME.stroke, color: THEME.text };
     // Mermaid's `classDef default` is the base style for every node.
@@ -737,7 +763,8 @@ const RENDERERS = [
     [/^\s*sequenceDiagram\b/im, renderSequence],
 ];
 
-export function renderMermaid(src) {
+// `opts.autoColor` gives a flowchart that has no styling of its own a per-node palette.
+export function renderMermaid(src, opts = {}) {
     for (const [test, fn] of RENDERERS) {
         if (!test.test(src)) continue;
         try {
@@ -757,6 +784,7 @@ export function renderMermaid(src) {
     }
     if (!g || !g.nodes.length) return null;
     try {
+        if (opts.autoColor) applyAutoColors(g);
         const geo = layout(g);
         if (!isFinite(geo.width) || !isFinite(geo.height) || geo.width <= 0 || geo.height <= 0) return null;
         return renderSvg(g, geo);
