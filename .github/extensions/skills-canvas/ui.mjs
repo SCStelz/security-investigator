@@ -623,6 +623,42 @@ export function renderPage(prefs = {}) {
     width: auto; max-width: none; }
   .lst-sel:hover { border-color: var(--accent, #388bfd); }
 
+  /* Collapsible skill group (Perception). Card view: a group card plus a full-width drawer that
+     animates open via grid-template-rows 0fr -> 1fr. List view: member rows animate the same way
+     through a wrapper inside each cell. Closed content is inert, so nothing invisible takes focus. */
+  .gcard { cursor: pointer; border-color: #5b4a8a; background: linear-gradient(180deg, rgba(139,92,246,.10), transparent 70%), var(--panel); transition: border-color .15s, box-shadow .15s; }
+  .gcard:hover { border-color: #8b5cf6; }
+  .gcard:focus-visible, tr.grp-row:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .gcard.open { border-color: #8b5cf6; box-shadow: 0 0 0 1px rgba(139,92,246,.35); }
+  .gcard.forced { cursor: default; }
+  .gcount { background: rgba(139,92,246,.18); border: 1px solid #5b4a8a; color: #d6c8ff; border-radius: 999px; padding: 0 7px; font-size: 10.5px; line-height: 17px; font-variant-numeric: tabular-nums; align-self: flex-start; }
+  .gchev { display: inline-block; font-size: 11px; color: var(--muted); transition: transform .22s ease; align-self: flex-start; margin-top: 3px; }
+  .open > .top .gchev, tr.grp-row.open .gchev { transform: rotate(90deg); }
+  .gcard .gnames { display: flex; flex-wrap: wrap; gap: 5px; }
+  .gcard .gnames .chip { text-transform: none; }
+  .gdrawer { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; margin-top: -12px; visibility: hidden;
+    transition: grid-template-rows .24s ease, margin-top .24s ease, visibility 0s linear .24s; }
+  .gdrawer.open { grid-template-rows: 1fr; margin-top: 0; visibility: visible; transition-delay: 0s; }
+  .gdin { overflow: hidden; min-height: 0; }
+  .gdrawer .gsub { border-left: 2px solid #5b4a8a; margin-left: 5px; padding: 2px 0 2px 12px; }
+  .gdrawer .gsub > .card { opacity: 0; transform: translateY(-6px); transition: opacity .18s ease, transform .18s ease; }
+  .gdrawer.open .gsub > .card { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 28ms); }
+  tr.grp-row { cursor: pointer; background: linear-gradient(90deg, rgba(139,92,246,.10), transparent 60%); }
+  tr.grp-row.forced { cursor: default; }
+  tr.grp-row td.nm { color: #d6c8ff; }
+  tr.grp-row .gcount { margin-left: 6px; }
+  tr.grp-child td { padding-top: 0; padding-bottom: 0; border-bottom-width: 0; border-left: 0;
+    transition: padding .22s ease, border-bottom-width .22s ease; }
+  tr.grp-child.open td { padding-top: 8px; padding-bottom: 8px; border-bottom-width: 1px; }
+  tr.grp-child td:first-child { box-shadow: inset 2px 0 0 #5b4a8a; }
+  tr.grp-child .cw { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .22s ease, opacity .18s ease; }
+  tr.grp-child.open .cw { grid-template-rows: 1fr; opacity: 1; transition-delay: 0s, calc(var(--i, 0) * 28ms); }
+  tr.grp-child .cx { overflow: hidden; min-height: 0; text-overflow: ellipsis; white-space: nowrap; }
+  tr.grp-child td.nm .cx { padding-left: 6px; }
+  @media (prefers-reduced-motion: reduce) {
+    .gdrawer, .gdrawer .gsub > .card, .gchev, tr.grp-child td, tr.grp-child .cw { transition: none !important; }
+  }
+
   /* Memory checkbox + confirm dialog */
   .memck { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--muted);
     font-size: 12px; cursor: pointer; user-select: none; }
@@ -1278,7 +1314,15 @@ function toast(msg) {
 }
 
 function skillIcon(s) { return ICONS[s.domains[0]] || "🧰"; }
-function skillDesc(s) { return (s.prompt || "Utility skill — click to launch.").replace(/\\{entity\\}/g, "<target>"); }
+// Cards and list rows show the Defender portal's own description for a skill that wraps a playbook, so
+// the two read the same; the skill's launch prompt stays available as the tooltip.
+function skillDesc(s) {
+  if (s.portal && s.portal.desc) return s.portal.desc;
+  return (s.prompt || "Utility skill — click to launch.").replace(/\\{entity\\}/g, "<target>");
+}
+function skillPromptTip(s) {
+  return s.portal && s.prompt ? "Skill prompt: " + s.prompt.replace(/\\{entity\\}/g, "<target>") : "";
+}
 
 // Lookback <option> markup from the single source of truth (DATA.lookbackOptions).
 function lookbackOptionsHTML() {
@@ -1363,25 +1407,69 @@ function visibleSkills() {
 
 // Perception bills separately (USD per agent outcome) from the Copilot AI credits
 // shown by .cavg, so it gets its own badge; data comes from manifest.mjs.
-function perceptionBadge(s) {
-  const p = s && s.perceptionCost;
-  if (!p) return '';
+function perceptionRange(p) {
   // Perception prices are USD; convert through the same AIC/currency path as the Copilot badges.
   const f = usd => {
     if (!(usd > 0)) { const cur = costCur(); return cur ? cur.symbol + "0" : "0"; }
     return fmtCostFine(usd / USD_PER_AIC);
   };
-  const range = p.high > p.low ? f(p.low) + "\u2013" + f(p.high) : f(p.low);
-  const text = "\uD83E\uDDE0 " + (p.approx ? "~" : "") + range + (costUnit === "aic" ? " AIC" : "") + " \u00b7 " + p.note;
-  return '<span class="cper" title="' + esc(p.tip) + '">' + esc(text) + '</span>';
+  return p.high > p.low ? f(p.low) + "\u2013" + f(p.high) : f(p.low);
+}
+function perceptionBadge(s, compact) {
+  const p = s && s.perceptionCost;
+  if (!p) return '';
+  const range = perceptionRange(p);
+  // Compact (list view): the range only, so it fits the cost column; the note moves into the tooltip.
+  const text = "\uD83E\uDDE0 " + (p.approx ? "~" : "") + range + (costUnit === "aic" ? " AIC" : "") + (compact ? "" : " \u00b7 " + p.note);
+  return '<span class="cper" title="' + esc((compact ? p.note[0].toUpperCase() + p.note.slice(1) + ". " : "") + p.tip) + '">' + esc(text) + '</span>';
 }
 
-function renderSkillCards() {
-  const grid = document.getElementById("grid");
-  grid.innerHTML = "";
-  const skills = visibleSkills().filter(s => s.name !== "threat-pulse");
-  const avgMap = skillCostAvg();
-  for (const s of skills) {
+// ── Collapsible skill groups ────────────────────────────────────────────────
+// Skills carry an optional "group" from the server. A group renders as ONE card / ONE row that
+// expands to its members. Open state is saved per group and shared by the card and list views;
+// toggling flips classes on the existing DOM (so the CSS transitions run) instead of re-rendering,
+// and a full re-render builds the final state directly (no animation replay on a poll).
+const SKILL_GROUPS = {
+  perception: {
+    icon: "\uD83E\uDDE0", title: "Perception skills",
+    blurb: "Microsoft Perception playbooks through the Perception MCP. Reusing a finished session is free; a new run is billed by Perception and always asks first.",
+    strip: "perception-",
+  },
+};
+let groupOpen = {};
+try { groupOpen = JSON.parse(localStorage.getItem("mc.groups") || "{}") || {}; } catch (e) { groupOpen = {}; }
+function saveGroupOpen() { try { localStorage.setItem("mc.groups", JSON.stringify(groupOpen)); } catch (e) {} }
+function skillGroupId(s) { return s && s.group && SKILL_GROUPS[s.group] ? s.group : null; }
+// While a search, domain filter or Favorites narrows the list, a group with matches is shown open
+// (without touching the saved state) so the matching members are visible, not hidden behind a header.
+function groupFiltering() { return !!(searchTerm || activeDomains.size || favOnly); }
+function groupIsOpen(id) { return groupFiltering() || !!groupOpen[id]; }
+function groupTotal(id) { return DATA.skills.filter(s => s.group === id).length; }
+function groupCountText(id, n) { const t = groupTotal(id); return n < t ? n + " of " + t : String(n); }
+function groupCostBadge(members, short) {
+  const ps = members.filter(s => s.perceptionCost);
+  if (!ps.length) return "";
+  const tip = ps.map(s => s.name.replace(/^perception-/, "") + ": " + (s.perceptionCost.high > 0 ? perceptionRange(s.perceptionCost) : "no Perception charge") + " \u00b7 " + s.perceptionCost.note).join("\\n");
+  return '<span class="cper" title="' + esc("Reusing a session is free; a new run is billed by Perception (separate from the Copilot AI credits) and needs an explicit yes.\\n" + tip) + '">\uD83E\uDDE0 ' + (short ? "reuse free" : "reuse free \u00b7 new runs opt-in") + '</span>';
+}
+function toggleGroup(id) {
+  if (groupFiltering()) return;
+  const open = !groupOpen[id];
+  groupOpen[id] = open; saveGroupOpen();
+  document.querySelectorAll('[data-group="' + id + '"]').forEach(el => {
+    el.classList.toggle("open", open);
+    if (el.hasAttribute("aria-expanded")) el.setAttribute("aria-expanded", open ? "true" : "false");
+    if (el.classList.contains("gdrawer") || el.classList.contains("grp-child")) el.inert = !open;
+    const lab = el.querySelector(".gtoggle");
+    if (lab) lab.textContent = open ? "Collapse" : "Expand";
+  });
+}
+function wireGroupHeader(el, id) {
+  el.addEventListener("click", () => toggleGroup(id));
+  el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleGroup(id); } });
+}
+
+function buildSkillCard(s, avgMap) {
     const card = document.createElement("div");
     card.className = "card";
     const chips = s.domains.map(d => '<span class="chip">' + (ICONS[d] || "") + ' ' + d + '</span>').join("");
@@ -1395,7 +1483,7 @@ function renderSkillCards() {
     card.innerHTML =
       '<div class="top"><span class="ic">' + skillIcon(s) + '</span><span class="nm"' + (s.portal ? ' title="' + esc("Defender portal playbook: " + s.portal.playbook + " \u2014 " + s.portal.desc) + '"' : '') + '>' + s.name + '</span>' + ((avgHtml || perceptionBadge(s)) ? '<span class="cellcost cardcost">' + avgHtml + perceptionBadge(s) + '</span>' : '') +
       '<button class="fav-btn' + (favSkills.has(s.name) ? " on" : "") + '" title="Toggle favorite">⭐</button></div>' +
-      '<div class="desc">' + skillDesc(s) + '</div>' +
+      '<div class="desc"' + (skillPromptTip(s) ? ' title="' + esc(skillPromptTip(s)) + '"' : '') + '>' + skillDesc(s) + '</div>' +
       '<div class="chips">' + chips + '</div>' +
       fleetHtml +
       '<input class="entity" placeholder="' + esc(s.entityHint || (s.hasEntity ? "entity (UPN / IP / device / #)…" : "optional target…")) + '" />' +
@@ -1431,7 +1519,51 @@ function renderSkillCards() {
       if (s.hasEntity && !fleet && !entity.value.trim()) { entity.classList.add("show"); entity.focus(); toast("Enter an entity, or check Fleet-wide"); return; }
       run(s.name, entity.value.trim(), "", lookback.value, fleet, output.value);
     };
-    grid.appendChild(card);
+    return card;
+}
+
+function renderSkillCards() {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  const skills = visibleSkills().filter(s => s.name !== "threat-pulse");
+  const avgMap = skillCostAvg();
+  for (const s of skills) if (!skillGroupId(s)) grid.appendChild(buildSkillCard(s, avgMap));
+  // Groups come last: a full-width drawer in the middle of an auto-fill grid would leave blank cells.
+  for (const gid of Object.keys(SKILL_GROUPS)) {
+    const members = skills.filter(s => skillGroupId(s) === gid);
+    if (!members.length) continue;
+    const g = SKILL_GROUPS[gid];
+    const open = groupIsOpen(gid), forced = groupFiltering();
+    const head = document.createElement("div");
+    head.className = "card gcard" + (open ? " open" : "") + (forced ? " forced" : "");
+    head.dataset.group = gid;
+    head.setAttribute("role", "button");
+    head.tabIndex = 0;
+    head.setAttribute("aria-expanded", open ? "true" : "false");
+    head.setAttribute("aria-controls", "gd-" + gid);
+    head.title = forced ? "Expanded while a search or filter is active" : "Show or hide the " + g.title.toLowerCase();
+    const names = members.map(s => '<span class="chip">' + esc(s.name.replace(g.strip || "", "")) + '</span>').join("");
+    const cost = groupCostBadge(members);
+    head.innerHTML =
+      '<div class="top"><span class="ic">' + g.icon + '</span><span class="nm">' + esc(g.title) + '</span>' +
+      '<span class="gcount">' + esc(groupCountText(gid, members.length)) + '</span><span class="gchev">\u25B8</span></div>' +
+      '<div class="desc">' + esc(g.blurb) + '</div>' +
+      '<div class="gnames">' + names + '</div>' + (cost ? '<div>' + cost + '</div>' : '');
+    wireGroupHeader(head, gid);
+    const drawer = document.createElement("div");
+    drawer.className = "gdrawer" + (open ? " open" : "");
+    drawer.id = "gd-" + gid;
+    drawer.dataset.group = gid;
+    drawer.inert = !open;
+    const inner = document.createElement("div");
+    inner.className = "gdin";
+    const sub = document.createElement("div");
+    sub.className = "grid gsub";
+    members.forEach((s, i) => { const c = buildSkillCard(s, avgMap); c.style.setProperty("--i", Math.min(i, 8)); sub.appendChild(c); });
+    inner.appendChild(sub);
+    drawer.appendChild(inner);
+    grid.appendChild(head);
+    grid.appendChild(drawer);
   }
   if (!skills.length) grid.innerHTML = '<div style="color:var(--muted)">No skills match the current filter.</div>';
 }
@@ -4106,22 +4238,27 @@ function buildTable(host, cfg) {
   thead.appendChild(htr); table.appendChild(thead);
 
   const tbody = document.createElement("tbody");
-  const rows = (cfg.rows || []).slice();
-  const sc = cfg.cols.find(c => c.key === cfg.sort.key);
-  if (sc && sc.sortVal) {
-    rows.sort((a, b) => {
-      const va = sc.sortVal(a), vb = sc.sortVal(b);
-      if (typeof va === "number" && typeof vb === "number") return (va - vb) * cfg.sort.dir;
-      return String(va).localeCompare(String(vb), undefined, { numeric: true }) * cfg.sort.dir;
-    });
-  }
-  if (!rows.length) {
+  const sortRows = (list) => {
+    const out = (list || []).slice();
+    const sc = cfg.cols.find(c => c.key === cfg.sort.key);
+    if (sc && sc.sortVal) {
+      out.sort((a, b) => {
+        const va = sc.sortVal(a), vb = sc.sortVal(b);
+        if (typeof va === "number" && typeof vb === "number") return (va - vb) * cfg.sort.dir;
+        return String(va).localeCompare(String(vb), undefined, { numeric: true }) * cfg.sort.dir;
+      });
+    }
+    return out;
+  };
+  const rows = sortRows(cfg.rows);
+  const groups = cfg.groups || [];
+  if (!rows.length && !groups.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td"); td.colSpan = cfg.cols.length;
     td.style.color = "var(--muted)"; td.style.padding = "18px"; td.textContent = cfg.empty || "Nothing to show.";
     tr.appendChild(td); tbody.appendChild(tr);
   }
-  rows.forEach(r => {
+  const makeRow = (r, child) => {
     const tr = document.createElement("tr");
     cfg.cols.forEach(c => {
       const td = document.createElement("td");
@@ -4130,9 +4267,43 @@ function buildTable(host, cfg) {
       if (c.title) td.title = c.title(r);
       if (c.build) c.build(td, r);
       else td.innerHTML = c.html ? c.html(r) : "";
+      if (child) {
+        // Group members animate open: their cell content sits in a 0fr -> 1fr grid wrapper.
+        const cx = document.createElement("div"); cx.className = "cx";
+        while (td.firstChild) cx.appendChild(td.firstChild);
+        const cw = document.createElement("div"); cw.className = "cw"; cw.appendChild(cx);
+        td.appendChild(cw);
+      }
       tr.appendChild(td);
     });
-    tbody.appendChild(tr);
+    return tr;
+  };
+  rows.forEach(r => tbody.appendChild(makeRow(r, false)));
+  // Collapsible groups come after the plain rows, whatever the sort; members sort inside the group.
+  groups.forEach(g => {
+    const htr = document.createElement("tr");
+    htr.className = "grp-row" + (g.open ? " open" : "") + (g.forced ? " forced" : "");
+    htr.dataset.group = g.id;
+    htr.tabIndex = 0;
+    htr.setAttribute("role", "button");
+    htr.setAttribute("aria-expanded", g.open ? "true" : "false");
+    cfg.cols.forEach(c => {
+      const td = document.createElement("td");
+      if (c.align) td.style.textAlign = c.align;
+      if (c.cls) td.className = c.cls;
+      g.build(td, c);
+      htr.appendChild(td);
+    });
+    g.wire(htr);
+    tbody.appendChild(htr);
+    sortRows(g.rows).forEach((r, i) => {
+      const tr = makeRow(r, true);
+      tr.className = "grp-child" + (g.open ? " open" : "");
+      tr.dataset.group = g.id;
+      tr.style.setProperty("--i", Math.min(i, 8));
+      tr.inert = !g.open;
+      tbody.appendChild(tr);
+    });
   });
   table.appendChild(tbody);
   host.appendChild(table);
@@ -4149,10 +4320,35 @@ function actionBtn(label, cls, on) {
 function renderSkillsTable() {
   const host = document.getElementById("skillsTable");
   if (!host) return;
-  const rows = visibleSkills().filter(s => s.name !== "threat-pulse");
+  const allRows = visibleSkills().filter(s => s.name !== "threat-pulse");
+  const rows = allRows.filter(s => !skillGroupId(s));
   const avgMap = skillCostAvg();
+  const groups = [];
+  for (const gid of Object.keys(SKILL_GROUPS)) {
+    const members = allRows.filter(s => skillGroupId(s) === gid);
+    if (!members.length) continue;
+    const g = SKILL_GROUPS[gid];
+    const open = groupIsOpen(gid), forced = groupFiltering();
+    groups.push({
+      id: gid, open, forced, rows: members,
+      wire: tr => { tr.title = forced ? "Expanded while a search or filter is active" : "Show or hide the " + g.title.toLowerCase(); wireGroupHeader(tr, gid); },
+      build: (td, c) => {
+        if (c.key === "icon") td.innerHTML = '<span style="font-size:16px">' + g.icon + "</span>";
+        else if (c.key === "fav") td.innerHTML = '<span class="gchev">\u25B8</span>';
+        else if (c.key === "name") td.innerHTML = esc(g.title) + '<span class="gcount">' + esc(groupCountText(gid, members.length)) + "</span>";
+        else if (c.key === "desc") { td.innerHTML = '<span style="color:var(--muted)">' + esc(g.blurb) + "</span>"; td.title = g.blurb; }
+        else if (c.key === "domains") td.innerHTML = chipCell([gid]);
+        else if (c.key === "cost") td.innerHTML = '<div class="cellcost">' + groupCostBadge(members, true) + "</div>";
+        else if (c.key === "actions") {
+          const b = actionBtn(open ? "Collapse" : "Expand", "ghost gtoggle", e => { e.stopPropagation(); toggleGroup(gid); });
+          if (forced) { b.textContent = "Expanded"; b.disabled = true; }
+          const wrap = document.createElement("div"); wrap.className = "lst-actions"; wrap.appendChild(b); td.appendChild(wrap);
+        }
+      },
+    });
+  }
   buildTable(host, {
-    storeKey: "skills", sort: skillSort, onsort: renderGrid, rows,
+    storeKey: "skills", sort: skillSort, onsort: renderGrid, rows, groups,
     empty: "No skills match the current filter.",
     cols: [
       { key: "icon", label: "", w: 34, cls: "ic-cell", html: s => '<span style="font-size:16px">' + skillIcon(s) + "</span>" },
@@ -4164,12 +4360,12 @@ function renderSkillsTable() {
           td.appendChild(b);
         } },
       { key: "name", label: "Skill", w: 210, sortable: true, cls: "nm", sortVal: s => (s.name || "").toLowerCase(), html: s => esc(s.name) },
-      { key: "desc", label: "Description", w: 460, sortable: true, sortVal: s => skillDesc(s).replace(/<[^>]*>/g, "").toLowerCase(), html: s => '<span style="color:var(--muted)">' + esc(skillDesc(s).replace(/<[^>]*>/g, "")) + "</span>", title: s => skillDesc(s).replace(/<[^>]*>/g, "") },
+      { key: "desc", label: "Description", w: 460, sortable: true, sortVal: s => skillDesc(s).replace(/<[^>]*>/g, "").toLowerCase(), html: s => '<span style="color:var(--muted)">' + esc(skillDesc(s).replace(/<[^>]*>/g, "")) + "</span>", title: s => skillDesc(s).replace(/<[^>]*>/g, "") + (skillPromptTip(s) ? "\\n" + skillPromptTip(s) : "") },
       { key: "domains", label: "Domains", w: 170, sortable: true, sortVal: s => (s.domains || []).join(","), html: s => chipCell(s.domains), title: s => (s.domains || []).join(", ") },
-      { key: "cost", label: "Cost/run", w: 108, align: "right", sortable: true,
+      { key: "cost", label: "Cost/run", w: 140, align: "right", sortable: true,
         sortVal: s => { const ca = avgMap.get(s.name); return ca ? ca.avg : -1; },
         title: s => { const ca = avgMap.get(s.name); return ca ? "Avg " + fmtCost(ca.avg) + " " + costUnitLabel() + " / run \u00b7 " + ca.n + " run" + (ca.n === 1 ? "" : "s") + " recorded" : "No costed runs recorded"; },
-        html: s => { const ca = avgMap.get(s.name); const avg = ca ? '<span class="cavg">\u26A1 <b>' + fmtCostFine(ca.avg) + '</b> ' + esc(costUnitLabel()) + '/run</span>' : '<span style="opacity:.4">\u2014</span>'; return '<div class="cellcost">' + avg + perceptionBadge(s) + '</div>'; } },
+        html: s => { const ca = avgMap.get(s.name); const avg = ca ? '<span class="cavg">\u26A1 <b>' + fmtCostFine(ca.avg) + '</b> ' + esc(costUnitLabel()) + '/run</span>' : '<span style="opacity:.4">\u2014</span>'; return '<div class="cellcost">' + avg + perceptionBadge(s, true) + '</div>'; } },
       { key: "actions", label: "", w: 290, build: (td, s) => {
           const wrap = document.createElement("div"); wrap.className = "lst-actions";
           const lb = document.createElement("select"); lb.className = "lst-sel"; lb.title = "Lookback window"; lb.innerHTML = lookbackOptionsHTML();

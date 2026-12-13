@@ -26,10 +26,12 @@ export const DOMAIN_ICONS = {
 // unusual entity needs one entry, not UI code.
 const SKILL_UI = {
     "perception-investigate-attack": { portal: { playbook: 'Investigate attack', desc: 'Prepare a detailed report about an attack. This playbook outlines the full attack story, providing timelines, attack techniques, indicators, and affected assets.' }, entityHint: "incident # (Defender XDR incident ID)…" },
-    "perception-triage-alert": { portal: { playbook: 'Triage alert', desc: 'Validate an alert for false positives, so real threats get further attention. This playbook returns a verdict with supporting evidence.' }, entityHint: "Defender alert ID or alert link…" },
+    "perception-triage-alert": { portal: { playbook: 'Triage alert', desc: "Determines whether an alert is a threat that requires further attention or a false alarm. This playbook returns a verdict with supporting evidence, updates the alert's classification, and automatically resolves false positives." }, entityHint: "Defender alert ID or alert link…" },
     "perception-protect-against-threat": { portal: { playbook: 'Protect against a threat', desc: 'Gather threat intelligence and map possible attack paths. This playbook provides prioritized posture fixes and new custom detections.' }, entityHint: "article ID + title, or article URL…" },
-    "perception-tune-detection": { portal: { playbook: 'Detection reports (no playbook)', desc: 'Tunes the custom detections proposed by an existing Protect against a threat or Detect emerging threats session; starts no session.' }, entityHint: "Perception session ID or article…" },
-    "perception-extract-threat-intel": { portal: { playbook: 'Extract threat intelligence', desc: 'Extract threats, indicators, and next steps from a Microsoft threat article.' }, entityHint: "threat topic, article title, article URL, or portal link (or tick recent articles)…" },
+    "perception-tune-detection": { portal: { playbook: 'Detection reports (no playbook)', desc: 'Tune the custom detections proposed by a finished Protect against a threat or Detect emerging threats session: replay them against your data, cut the noise, and re-encode a Detection Wizard link. Starts no Perception session and deploys nothing.' }, entityHint: "Perception session ID or article…" },
+    "perception-extract-threat-intel": { portal: { playbook: 'Extract threat intelligence', desc: 'Extract threats, indicators, and next steps from a Microsoft threat article or an external threat article.' }, entityHint: "threat topic, article title, article URL, or portal link (or tick recent articles)…" },
+    "perception-identify-attack-paths": { portal: { playbook: 'Identify attack paths', desc: 'Map your tenant and Azure setup to find possible attack paths. This playbook runs safely and will not modify or leave artifacts on your network.' }, entityHint: "Azure subscription ID…" },
+    "perception-assess-identity-risk": { portal: { playbook: 'Assess identity risks', desc: 'Find identity risks across users, apps, and other entities. This playbook provides prioritized fixes and next steps.' }, entityHint: "user-assigned managed identity (ARM ID or name)…" },
 };
 
 // Microsoft Perception bills per agent outcome (USD), separately from the
@@ -73,6 +75,14 @@ const PERCEPTION_COST_BADGES = {
         low: 0, high: 0, approx: false, note: "reuses runs",
         tip: "This skill never starts a Perception session: it reads a finished Protect against a threat or Detect emerging threats session, so there is no Perception charge. Its Copilot AI credits are still tracked (⚡).",
     },
+    "perception-identify-attack-paths": {
+        low: 0, high: PERCEPTION_UNIT_COSTS.recon.high, approx: false, note: "reuse free · new run opt-in",
+        tip: `Reusing an existing Identify attack paths (Recon Agent) session costs $0 on the Perception side. A NEW run (explicit confirmation only) is one reconnaissance report, estimated at ${usd(PERCEPTION_UNIT_COSTS.recon.low)}–${usd(PERCEPTION_UNIT_COSTS.recon.high)}. The run pauses for a selection that only the Defender portal can answer. Observed: a 7-start run was reported by its owner at about $170; cost scales with the number of starts, so scope tightly. Not a quote — actual cost may be higher. Snapshot ${PERCEPTION_PRICE_SNAPSHOT}. Separate from the ⚡ Copilot AI credits.`,
+    },
+    "perception-assess-identity-risk": {
+        low: 0, high: PERCEPTION_UNIT_COSTS.recon.high, approx: false, note: "reuse free · new run opt-in",
+        tip: `Reusing an existing Assess identity risks (Recon Agent) session costs $0 on the Perception side. A NEW run (explicit confirmation only) is one reconnaissance report, estimated at ${usd(PERCEPTION_UNIT_COSTS.recon.low)}–${usd(PERCEPTION_UNIT_COSTS.recon.high)}; a single-identity run may cost less, which Microsoft does not publish. Not a quote — actual cost may be higher. Snapshot ${PERCEPTION_PRICE_SNAPSHOT}. Separate from the ⚡ Copilot AI credits.`,
+    },
 };
 
 /** Skills that must always be a human click: never chased by autopilot. Perception
@@ -84,6 +94,8 @@ export const NO_AUTOPILOT = new Set([
     "perception-tune-detection",
     "perception-extract-threat-intel",
     "perception-triage-alert",
+    "perception-identify-attack-paths",
+    "perception-assess-identity-risk",
 ]);
 
 // Skills that have no canned prompt in the manifest but are still worth
@@ -513,6 +525,7 @@ export async function loadCanvasData(repoRoot) {
             entityHint: (SKILL_UI[s.name] && SKILL_UI[s.name].entityHint) || "",
             portal: (SKILL_UI[s.name] && SKILL_UI[s.name].portal) || null,
             perceptionCost: PERCEPTION_COST_BADGES[s.name] || null,
+            group: s.name.startsWith("perception-") ? "perception" : null,
             launchPrompt: composePrompt(s, ""),
             // Query count per domain overlap for a light "coverage" signal.
         }))

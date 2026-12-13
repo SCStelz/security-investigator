@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-11T17:14:09Z'
+generated: '2026-12-13T14:50:43Z'
 valid_domains:
 - admin
 - cloud
@@ -109,11 +109,22 @@ skills:
   domains:
   - incidents
   prompt: Run MITRE ATT&CK coverage report — tactic/technique coverage, gaps, SOC optimization
+- name: perception-assess-identity-risk
+  path: .github/skills/perception-assess-identity-risk/SKILL.md
+  domains:
+  - perception
+  prompt: Assess identity risks with Perception for the user-assigned managed identity {entity} (reuse an existing session
+    or start one after confirmation) and verify the result
 - name: perception-extract-threat-intel
   path: .github/skills/perception-extract-threat-intel/SKILL.md
   domains:
   - perception
   prompt: Search existing Perception threat intel or run the Extract threat intelligence playbook for {entity}
+- name: perception-identify-attack-paths
+  path: .github/skills/perception-identify-attack-paths/SKILL.md
+  domains:
+  - perception
+  prompt: Find or read the Perception Identify attack paths (Recon Agent) run for subscription {entity} and verify its findings
 - name: perception-investigate-attack
   path: .github/skills/perception-investigate-attack/SKILL.md
   domains:
@@ -345,6 +356,19 @@ queries:
   - TA0006
   - TA0009
   - TA0003
+- title: Perception Recon Agent — Pre-flight, Candidate and Verification Queries
+  path: queries/cloud/perception_recon_verification.md
+  domains:
+  - cloud
+  - exposure
+  - perception
+  mitre:
+  - T1078.004
+  - T1098.003
+  - T1552.005
+  - T1021
+  - TA0004
+  - TA0008
 - title: SAP Threat Hunting — Microsoft Sentinel Queries
   path: queries/cloud/sap_threat_detection.md
   domains:

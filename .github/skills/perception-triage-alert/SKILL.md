@@ -50,7 +50,7 @@ For each candidate (several runs per alert are normal; automatic runs by an admi
 Offer **reuse** of the newest conclusive run (free, instant) or a fresh run.
 
 ### Phase 3 — Start (only if no conclusive session, or the user wants a fresh run)
-Confirm first (REFERENCE §1.3): playbook *Triage alert*, the alert (title, id, severity), the **alert-type result** (add the NOT LISTED warning here), runtime (≈ 3–5 minutes; observed ≈ 4), **estimated Perception cost ≈ $0.33–$0.44 per alert** (portal estimate snapshot 2026-11-19, not a quote; billed separately from Copilot credits) and that it runs under the agent's identity. Start only after an explicit yes, then REFERENCE §2 (`list_playbooks` → GUID `playbookId`):
+Confirm first (REFERENCE §1.3): playbook *Triage alert*, the alert (title, id, severity), the **alert-type result** (add the NOT LISTED warning here), runtime (≈ 3–5 minutes; observed ≈ 4), **estimated Perception cost ≈ $0.33–$0.44 per alert** (portal estimate snapshot 2026-11-19, not a quote; billed separately from Copilot credits) and that it runs under the agent's identity. **Also say what the portal says the playbook does: it "updates the alert's classification, and automatically resolves false positives"** (the portal's own description; manual sessions did not change an alert in this tenant, but a fresh run may, so say it can change the alert's classification or status and that you will re-read the alert afterwards). Start only after an explicit yes, then REFERENCE §2 (`list_playbooks` → GUID `playbookId`):
 ```
 perception-mcp-start_session
   playbookId: <GUID of triage-security-copilot from list_playbooks>

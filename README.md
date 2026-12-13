@@ -1,6 +1,6 @@
 # 🔒 Security Investigation Automation System
 
-**Comprehensive, automated security investigations powered by Microsoft Sentinel, Defender XDR, Graph API, and threat intelligence — with 33 specialized Agent Skills**
+**Comprehensive, automated security investigations powered by Microsoft Sentinel, Defender XDR, Graph API, and threat intelligence — with 35 specialized Agent Skills**
 
 > 🌐 **Explore it interactively:** [scstelz.github.io/security-investigator](https://scstelz.github.io/security-investigator/) — browse the architecture, skills, KQL query library, MCP servers, MITRE coverage, Mission Control and guided use cases, plus a Copilot-guided setup prompt.
 
@@ -52,12 +52,12 @@ copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
 "Investigate user@domain.com for the last 7 days"    → user-investigation
 "Analyze incident 12345"                              → incident-investigation
 "Is this IP malicious? 203.0.113.42"                  → ioc-investigation
-"What skills do you have access to?"                  → lists all 33 skills
+"What skills do you have access to?"                  → lists all 35 skills
 ```
 
 **For detailed workflows and KQL queries:**
 → [.github/copilot-instructions.md](.github/copilot-instructions.md) (universal patterns, skill detection)
-→ [.github/skills/](.github/skills/) (33 specialized investigation workflows)
+→ [.github/skills/](.github/skills/) (35 specialized investigation workflows)
 → [queries/](queries/) (verified KQL query library)
 
 ---
@@ -72,7 +72,7 @@ copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
 │            (Skill detection, universal patterns, routing)          │
 ├────────────────────────────────────────────────────────────────────┤
 │                     .github/skills/*.md                            │
-│       (33 specialized workflows with KQL, risk assessment)         │
+│       (35 specialized workflows with KQL, risk assessment)         │
 ├────────────────────────────────────────────────────────────────────┤
 │                     MCP Servers (Platform)                         │
 │  ┌─────────────┐  ┌──────────────┐  ┌───────────────────────────┐  │
@@ -100,7 +100,7 @@ copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
 ```
 
 **Key Components:**
-- **33 Agent Skills** — Modular investigation workflows for incidents, users, devices, IoCs, authentication, scope drift (SPN/User/Device), MCP monitoring, exposure management, AI agent posture and runtime activity, app registration posture, identity posture, data security analysis, email threat posture, MITRE ATT&CK coverage, ingestion analysis, detection authoring, threat pulse scanning, threat-intel hunting campaigns, tenant-context memory review, SVG dashboards, optional Microsoft Perception skills (threat intel, protection, attack investigation, alert triage, detection tuning), and more
+- **35 Agent Skills** — Modular investigation workflows for incidents, users, devices, IoCs, authentication, scope drift (SPN/User/Device), MCP monitoring, exposure management, AI agent posture and runtime activity, app registration posture, identity posture, data security analysis, email threat posture, MITRE ATT&CK coverage, ingestion analysis, detection authoring, threat pulse scanning, threat-intel hunting campaigns, tenant-context memory review, SVG dashboards, optional Microsoft Perception skills (threat intel, protection, attack investigation, alert triage, detection tuning, attack paths, identity risk), and more
 - **7 MCP Server Integrations** — Sentinel Data Lake (incl. Exposure Graph tools), Graph API, Defender XDR Triage, KQL Search, Microsoft Learn, Azure MCP Server, and the optional Microsoft Perception MCP
 - **3 Local MCP Apps** — Interactive heatmaps, geographic attack maps, incident commenting
 - **Python Utilities** — HTML report generation with IP enrichment (geolocation, VPN detection, abuse scores, Shodan port/service/CVE intelligence)
@@ -111,7 +111,7 @@ copy .copilot\mcp-config.json.template $env:USERPROFILE\.copilot\mcp-config.json
 
 This system uses **[VS Code Agent Skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills)** to provide modular, domain-specific investigation workflows. Skills are automatically detected based on keywords in your prompts.
 
-### Available Skills (33)
+### Available Skills (35)
 
 | Category | Skill | Description | Trigger Keywords |
 |----------|-------|-------------|------------------|
@@ -148,6 +148,8 @@ This system uses **[VS Code Agent Skills](https://code.visualstudio.com/docs/cop
 | 🧠 Perception (optional) | **[perception-investigate-attack](/.github/skills/perception-investigate-attack/SKILL.md)** | Reuse or start Perception's *Investigate attack* playbook for a Defender incident: attack story, timeline, techniques, indicators, affected assets. Compares with this repo's own incident investigation and validates the run (a finished session is not necessarily a useful one) | "perception investigate incident", "ask perception about incident" |
 | 🧠 Perception (optional) | **[perception-triage-alert](/.github/skills/perception-triage-alert/SKILL.md)** | Triage a Defender alert with Perception's *Triage Alert* playbook: checks the alert type against Microsoft's documented (growing) supported list and warns instead of refusing, reuses an existing triage session (manual or automatic) or, only after an explicit yes with the cost shown, starts one. A `Not set` classification is treated as inconclusive, and the verdict is shown next to Defender's current classification with disagreements flagged for a human. Never changes the alert | "perception triage alert", "triage this alert with perception", "did perception triage this alert", "perception alert verdict" |
 | 🧠 Perception (optional) | **[perception-tune-detection](/.github/skills/perception-tune-detection/SKILL.md)** | Human-in-the-loop tuning of detections proposed by an existing Perception session (Protect against a threat or Detect emerging threats): replays the KQL against your tenant history, slices the noise, tunes with your approval, proves the result, and re-encodes a verified **Detection Wizard link**. Never deploys | "tune perception detection", "requires tuning", "perception detection noisy", "re-encode wizard link" |
+| 🧠 Perception (optional) | **[perception-identify-attack-paths](/.github/skills/perception-identify-attack-paths/SKILL.md)** | Perception's *Identify attack paths* (Recon Agent) for an Azure subscription: checks the Recon Agent can read the subscription and suggests starting points from the Exposure Graph (both free), reuses an existing run or — only after an explicit yes with the cost shown — starts one, handles the selection that only the portal can answer, validates the report (a `succeeded` run with denied access is a coverage failure, not an all-clear), verifies High and Medium paths, and compares with the exposure view | "perception attack paths", "identify attack paths", "perception recon", "recon agent" |
+| 🧠 Perception (optional) | **[perception-assess-identity-risk](/.github/skills/perception-assess-identity-risk/SKILL.md)** | Perception's *Assess identity risks* (Recon Agent) for one user-assigned managed identity: free picker and access pre-flight, reuse or (after confirmation) start, validation, and a cross-check of the identity's roles, scope and the resources that can use it against the Exposure Graph | "perception identity risk", "assess identity risks", "perception managed identity" |
 
 ### How Skills Work
 
@@ -192,6 +194,8 @@ You don't need to mention the skill name — keywords are detected automatically
 | "Ask Perception to investigate incident 12345" | perception-investigate-attack |
 | "Did Perception triage this alert, and is it a false positive?" | perception-triage-alert |
 | "Tune the detections from that Perception session" | perception-tune-detection |
+| "Which attack paths does Perception see in this subscription?" | perception-identify-attack-paths |
+| "Assess this managed identity with Perception" | perception-assess-identity-risk |
 
 ### Follow-ups and Chaining
 
@@ -237,7 +241,7 @@ Ad-hoc investigations naturally evolve into reusable assets. After completing an
 
 ### 🧠 Microsoft Perception skills (optional)
 
-[Microsoft Perception](https://techcommunity.microsoft.com/blog/perception-blog/whats-new-with-microsoft-perception-at-ignite-2026/4571834) is agentic security in the Defender portal: playbooks that extract threat intelligence, propose tenant-aware detections and posture fixes, and investigate attacks. Five skills sit on top of its [MCP server](#7-microsoft-perception-mcp-server-optional). **Perception proposes; this repo verifies, tunes and hands you the result.** They need the Perception MCP (Perception is in Limited Public Preview) and stop with setup guidance if it isn't configured.
+[Microsoft Perception](https://techcommunity.microsoft.com/blog/perception-blog/whats-new-with-microsoft-perception-at-ignite-2026/4571834) is agentic security in the Defender portal: playbooks that extract threat intelligence, propose tenant-aware detections and posture fixes, and investigate attacks. Seven skills sit on top of its [MCP server](#7-microsoft-perception-mcp-server-optional). **Perception proposes; this repo verifies, tunes and hands you the result.** They need the Perception MCP (Perception is in Limited Public Preview) and stop with setup guidance if it isn't configured.
 
 | Skill | Defender portal playbook | Typical use | New run (estimate) |
 |-------|--------------------------|-------------|--------------------|
@@ -245,19 +249,21 @@ Ad-hoc investigations naturally evolve into reusable assets. After completing an
 | `perception-protect-against-threat` | Protect against a threat | "Are we protected against X?": intel, detections, posture priorities | $0 to reuse; ≈ $209–$527 new |
 | `perception-investigate-attack` | Investigate attack | Attack story for a Defender incident | $0 to reuse; ≈ $2.69–$18.82 new |
 | `perception-triage-alert` | Triage alert | Verdict (true/false positive) for one Defender alert, checked against Defender's own classification | $0 to reuse; ≈ $0.33–$0.44 new |
+| `perception-identify-attack-paths` | Identify attack paths | Recon Agent attack paths for an Azure subscription; free agent-access pre-flight and starting-point shortlist; the run pauses for a portal-only selection | $0 to reuse; ≈ $87.50–$325.00 new |
+| `perception-assess-identity-risk` | Assess identity risks | Recon Agent assessment of one user-assigned managed identity, cross-checked against the Exposure Graph | $0 to reuse; ≈ $87.50–$325.00 new (a single identity may cost less) |
 | `perception-tune-detection` | *(none: works on a finished session's detection report)* | Tune a proposed detection against your data | $0 (never starts a session) |
 
 *Costs are a snapshot (2026-11-19) of the Defender portal's estimate page, not a quote; actual costs can be higher and billing is not visible through the MCP.*
 
 **How they behave**
 - **Reuse before spend.** Perception sessions are often already run (and paid for) by a colleague. The skills search existing sessions first (the MCP cannot search, so a small local cache in `temp/` is built with `.github/skills/perception-shared/session_cache.py`). A new run needs an explicit yes after the cost, runtime and agent identity are shown — never from a bare keyword.
-- **Read-only playbooks only.** Active-testing playbooks (`red-web-pentest`, `find-fix-web-app-security-risks`) are refused outright; they must be launched by a human in the portal.
+- **Read-only playbooks only.** Active-testing playbooks (`red-web-pentest`, `find-fix-web-app-security-risks`) are refused outright; they must be launched by a human in the portal. The Conditional Access playbooks that deploy policy are never started.
 - **Perception's work is checked, not just repeated.** Tenant observations (from Perception's first-party signal) are labelled *Perception-reported* and spot-checked against your own data; its rankings and conclusions are labelled *Perception's assessment*; only claims we could not re-check stay `[asserted]`, and re-confirmed ones become `[verified]`. Detections are proposals. Hunting queries and indicator sweeps are re-run through this repo's KQL pre-flight against your tenant, and findings stay informational unless real tenant activity is found.
 - **Validated, not trusted.** A `succeeded` session can contain only an audit log, and a `failed/stopped` one can still hold a good report, so every candidate is checked with `list_outputs`.
 - **Nothing is deployed.** Detections leave as a prefilled **Detection Wizard link** that a person opens, reviews and saves.
 - **Traceable.** Every report opens with a clickable link to the Perception session it came from; `session_cache.py check-links <report.md>` enforces it.
 
-**Outputs** (gitignored, one subfolder per skill): `reports/perception/investigate-attack/`, `triage-alert/`, `protect-against-threat/`, `extract-threat-intel/`, `tune-detection/`. In [Mission Control](#️-mission-control-canvas-extension) the Perception cards show a 🧠 estimated-cost chip, reports open in the markdown preview (including Perception's verbatim detection reports) and tuned `.kql` files open in a built-in code viewer.
+**Outputs** (gitignored, one subfolder per skill): `reports/perception/investigate-attack/`, `triage-alert/`, `protect-against-threat/`, `extract-threat-intel/`, `tune-detection/`, `recon/`, `identity-risk/`. In [Mission Control](#️-mission-control-canvas-extension) the Perception skills collapse into one expandable "Perception skills" card (or row in list view), each member shows a 🧠 estimated-cost chip, reports open in the markdown preview (including Perception's verbatim detection reports) and tuned `.kql` files open in a built-in code viewer.
 
 Shared rules, input shapes and the session lookup/validation protocol live in [`.github/skills/perception-shared/REFERENCE.md`](.github/skills/perception-shared/REFERENCE.md).
 
@@ -282,7 +288,7 @@ security-investigator/
 │   ├── manifests/               # Auto-generated discovery indexes
 │   │   ├── discovery-manifest.yaml  # Query file + skill index (domains, MITRE, prompts)
 │   │   └── build_manifest.py        # Manifest generator script
-│   └── skills/                  # 33 Agent Skills (modular investigation workflows)
+│   └── skills/                  # 35 Agent Skills (modular investigation workflows)
 │       ├── ai-agent-activity/
 │       ├── ai-agent-posture/
 │       ├── app-registration-posture/
@@ -304,6 +310,8 @@ security-investigator/
 │       ├── mcp-usage-monitoring/
 │       ├── mitre-coverage-report/
 │       ├── perception-extract-threat-intel/   # Optional: Microsoft Perception skills
+│       ├── perception-assess-identity-risk/
+│       ├── perception-identify-attack-paths/
 │       ├── perception-investigate-attack/
 │       ├── perception-protect-against-threat/
 │       ├── perception-shared/                 # Shared reference + session_cache.py (not a skill)
