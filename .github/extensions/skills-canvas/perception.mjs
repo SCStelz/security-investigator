@@ -27,6 +27,7 @@ export const PREF_INITIATOR = "mc.perception.initiator"; // overrides the guesse
 const TI_PLAYBOOKS = new Set(["analyze-article", "proactive-protection", "detect-emerging-threats"]);
 const QUALITY_RANK = { complete: 2, partial: 1, failed: 0 };
 const OTHER_PER_PLAYBOOK = 8;
+const PLAYBOOK_REFRESH_LIMIT = 50; // per-playbook Refresh validates more than the global batch of 25
 
 // Lane -> playbook order follows the Operations Guide ("From first alert to verified outcome").
 // agents: static, used for chips and for ranking equally good sessions.
@@ -508,6 +509,13 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
                 agents: meta.agents,
                 startable: meta.startable,
                 newRun: newRunFor(meta),
+                refreshAction: {
+                    skill: "perception-session-cache",
+                    entity: "",
+                    label: "Refresh " + meta.portal,
+                    reason: `Refresh the cache and validate up to ${PLAYBOOK_REFRESH_LIMIT} of the newest unvalidated ${meta.portal} sessions (read-only, no Perception charge)`,
+                    prompt: `Refresh the Perception session cache for the ${meta.portal} playbook (mode: refresh, playbook: ${pb}): ingest new sessions with list_sessions (the session list cannot be filtered by playbook, so this is the normal incremental refresh), then validate up to ${PLAYBOOK_REFRESH_LIMIT} of the newest unvalidated ${pb} candidates, one per input: session_cache.py need-validate --playbook ${pb} --limit ${PLAYBOOK_REFRESH_LIMIT}. Read-only: do not start, stop or re-run any Perception session. Finish with the one-line result.`,
+                },
                 awaiting: awaiting.get(pb) || 0,
                 items,
             };

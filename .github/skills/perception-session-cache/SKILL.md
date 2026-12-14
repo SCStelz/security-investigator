@@ -15,7 +15,7 @@ The Defender portal's Perception sessions board fills up with duplicates (severa
 
 **Read first:** [`.github/skills/perception-shared/REFERENCE.md`](../perception-shared/REFERENCE.md) (§3.7 cache, §5 validation, §11.5 Recon size tiers). Helper: [`session_cache.py`](../perception-shared/session_cache.py).
 
-**Entity:** none. Optional words choose the mode: *refresh* (default), *validate*, or *status*. A playbook name (for example "only investigate-incident") narrows the validation batch with `--playbook`.
+**Entity:** none. Optional words choose the mode: *refresh* (default), *validate*, or *status*. A playbook (`uniqueName`, for example `triage-security-copilot`) narrows the validation batch with `--playbook`; the Perception tab's per-playbook **Refresh** button sends `playbook: <uniqueName>` and a limit of **50** instead of the default 25 (the session list itself cannot be filtered by playbook, so the list refresh is the same incremental one).
 
 ---
 

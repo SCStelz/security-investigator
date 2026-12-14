@@ -535,8 +535,8 @@ export function renderPage(prefs = {}) {
   .pbook-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; user-select: none; margin-bottom: 8px; }
   .pbook-h .pb-t { font-weight: 620; font-size: 13px; }
   .pbook-h .pb-n { color: var(--muted); font-size: 11.5px; }
-  .pbook-h .pb-new { margin-left: auto; }
-  .pbook-h .pb-portal { margin-left: auto; font-size: 11px; color: var(--soft); cursor: help; }
+  .pbook-h .pb-acts { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+  .pbook-h .pb-portal { font-size: 11px; color: var(--soft); cursor: help; }
   .pagent { font-size: 10.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; background: var(--chip); }
   .pagent.done { color: #9be6ac; border-color: #2ea04366; background: #17251c; }
   .pcard { position: relative; background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent2);
@@ -4807,8 +4807,11 @@ function buildPercPlaybook(pb) {
   h.innerHTML = '<span class="pb-t">' + (folded ? "\u25B8 " : "\u25BE ") + esc(pb.portalName) + "</span>" +
     (pb.agents || []).map(function (a) { return '<span class="pagent" title="Agent in this playbook">' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("") +
     '<span class="pb-n">' + items.length + (items.length !== (pb.items || []).length ? " of " + pb.items.length : "") + "</span>" +
+    '<span class="pb-acts">' +
+    (pb.refreshAction ? '<button class="btn ghost pb-refresh" title="' + esc(pb.refreshAction.reason + (pb.awaiting ? " (" + pb.awaiting + " awaiting validation)" : "") + "\\n\\n" + pb.refreshAction.prompt) + '">\u27F3 Refresh' + (pb.awaiting ? " (" + Math.min(50, pb.awaiting) + ")" : "") + "</button>" : "") +
     (pb.newRun ? '<button class="btn ghost pb-new" title="' + esc(pb.newRun.reason + "\\n\\n" + pb.newRun.prompt) + '">\uFF0B New run</button>'
-      : '<span class="pb-portal" title="This playbook cannot be started over the Perception MCP; start it from the Defender portal (Threat Analytics).">portal-only</span>');
+      : '<span class="pb-portal" title="This playbook cannot be started over the Perception MCP; start it from the Defender portal (Threat Analytics).">portal-only</span>') +
+    "</span>";
   h.onclick = function () {
     if (percCollapsed.has("pb:" + pb.id)) percCollapsed.delete("pb:" + pb.id); else percCollapsed.add("pb:" + pb.id);
     savePercCollapsed();
@@ -4816,6 +4819,8 @@ function buildPercPlaybook(pb) {
   };
   const nb = h.querySelector(".pb-new");
   if (nb) nb.onclick = function (e) { e.stopPropagation(); percRun(pb.newRun); };
+  const rb = h.querySelector(".pb-refresh");
+  if (rb) rb.onclick = function (e) { e.stopPropagation(); percRun(pb.refreshAction); };
   wrap.appendChild(h);
   if (folded) return wrap;
   if (!items.length) {
