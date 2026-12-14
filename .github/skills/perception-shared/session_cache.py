@@ -16,6 +16,10 @@ Usage:
     python session_cache.py need-summary [--ti-only] [--limit 30] [--all-sessions]
     python session_cache.py set <session-id-or-prefix> [--summary-file F | --summary-text T | --no-summary] [--ti-report yes|no]
     python session_cache.py set-many <summaries.json>        (one call instead of one `set` per session)
+    python session_cache.py need-validate [--limit 25] [--playbook a,b]   (newest unvalidated succeeded session per input)
+    python session_cache.py validate <session> <list_outputs.json> [--agent-runs F] [--summary-file F] [--report-file F]
+    python session_cache.py validate-many <batch.json>     (one file for a whole batch: inline MCP results; see cmd_validate_many)
+    python session_cache.py best [--playbook a,b] [--partial]              (the deduped, validated "best session per input" list the canvas shows)
     python session_cache.py coverage
     python session_cache.py show <session-id-or-prefix>
     python session_cache.py check-links <report.md> [--fix]   (every Perception session in a report must be a clickable link)
@@ -39,6 +43,48 @@ from pathlib import Path
 
 TI_PLAYBOOKS = {"analyze-article", "proactive-protection", "detect-emerging-threats"}
 SUMMARY_CAP = 2500
+
+# Per-session validation fields that must survive a re-ingest (the MCP page never carries them).
+KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote")
+
+# Active-testing / policy-deploying playbooks: never validated, never shown with run buttons (REFERENCE §1.4).
+BLOCKED_PLAYBOOKS = {"red-web-pentest", "find-fix-web-app-security-risks", "threat-informed-posture-hardening"}
+
+# Output-file stems a finished session must hold (REFERENCE §5, §11, §12). `required` = analysis exists at all;
+# `expected` = the full set (complete). Matching is on the file stem, case-insensitive, prefix for report families.
+REPORT_FILES = {
+    "investigate-incident": {"required": ["report"], "expected": ["report"]},
+    "triage-security-copilot": {"required": ["triage_report"], "expected": ["triage_report"]},
+    "analyze-article": {"required": ["threat_intelligence_report"], "expected": ["threat_intelligence_report"]},
+    "proactive-protection": {"required": ["threat_intelligence_report", "reconnaissance_report", "detection_report", "prioritization_response"],
+                             "expected": ["threat_intelligence_report", "reconnaissance_report", "detection_report", "prioritization_response"], "any": True},
+    "detect-emerging-threats": {"required": ["threat_intelligence_report", "detection_report"],
+                                "expected": ["threat_intelligence_report", "detection_report"], "any": True},
+    "run-reconnaissance": {"required": ["reconnaissance_report"], "expected": ["reconnaissance_report"]},
+    "assess-identity-risk": {"required": ["reconnaissance_report"], "expected": ["reconnaissance_report"]},
+    "prioritize-posture": {"required": ["prioritization_response"], "expected": ["prioritization_response"]},
+}
+# Agents expected to complete per playbook (the Main Agent is ignored): used only to rank equally good sessions.
+PLAYBOOK_AGENTS = {
+    "investigate-incident": ["Attack Investigation Agent"],
+    "triage-security-copilot": ["Triage Agent"],
+    "analyze-article": ["Threat Intelligence Agent"],
+    "proactive-protection": ["Threat Intelligence Agent", "Recon Agent", "Detection Authoring Agent", "Posture Prioritization Agent"],
+    "detect-emerging-threats": ["Threat Intelligence Agent", "Detection Authoring Agent"],
+    "run-reconnaissance": ["Recon Agent"],
+    "assess-identity-risk": ["Recon Agent"],
+    "prioritize-posture": ["Posture Prioritization Agent"],
+}
+QUALITY_RANK = {"complete": 2, "partial": 1, "failed": 0}
+# Phrases about the agent run itself. Bare "failed" / "not available" are left out on purpose: an attack summary
+# legitimately talks about failed sign-ins.
+FAILURE_LANGUAGE = re.compile(
+    r"could not access|unable to access|couldn't access|throttl|rate limit|did not generate|incomplete|BrokenResourceError|"
+    r"could not be validated|estimated \(not measured\)|failed to (?:retrieve|access|generate|complete|read|collect)", re.I)
+RECON_MARKERS = re.compile(
+    r"authorization_denied|AuthorizationFailed|subscription (?:was )?not found|0 collected records|could not be established|"
+    r"coverage limitation", re.I)
+MIN_REPORT_BYTES = 200
 
 
 def _repo_root() -> Path:
@@ -90,6 +136,7 @@ def normalize(s: dict) -> dict:
     return {
         "id": s["id"], "playbook": playbook, "status": s.get("status"), "statusDetail": s.get("statusDetail"),
         "createdAt": s.get("createdAt"), "updatedAt": s.get("updatedAt"), "title": s.get("displayName"),
+        "webUrl": s.get("webUrl"),
         "method": method, "initiator": ((s.get("initiatedBy") or {}).get("user") or {}).get("id"),
         "inputs": inputs,
         "articleId": ti["value"] if ti and not external else None,
@@ -122,9 +169,11 @@ def cmd_ingest(args) -> int:
             if prev:
                 known += 1
                 upd += 1
-                for k in ("summary", "summaryChecked", "tiReport"):
+                for k in KEPT_FIELDS:
                     if k in prev:
                         rec[k] = prev[k]
+                if not rec.get("webUrl") and prev.get("webUrl"):
+                    rec["webUrl"] = prev["webUrl"]
             else:
                 new += 1
             cache["sessions"][rec["id"]] = rec
@@ -339,11 +388,270 @@ def cmd_set_many(args) -> int:
             s["summaryChecked"] = True
         if "tiReport" in it and it["tiReport"] is not None:
             s["tiReport"] = bool(it["tiReport"])
+        if it.get("quality") in QUALITY_RANK:
+            s["quality"] = it["quality"]
+            s["validatedAt"] = it.get("validatedAt") or iso(datetime.now(timezone.utc))
+        for k in ("qualityNote", "outputs", "agents"):
+            if k in it and it[k] is not None:
+                s[k] = it[k]
         ok += 1
     save_cache(cache)
     have, total = _summary_coverage(cache)
     print(f"stored {ok}, skipped {bad}; summaries cached for {have} of {total} articles")
     return 0 if not bad else 1
+
+
+# ---- validation + "best session per input" (what the Mission Control Perception tab shows) -------------------------
+
+INDEX_PATH = _repo_root() / "temp" / "perception_sessions.json"
+
+
+def _index_entries() -> dict[str, dict]:
+    """Sessions the perception-* skills already used and saved a report for (local index, REFERENCE §3.1)."""
+    try:
+        data = json.loads(INDEX_PATH.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    return {e["sessionId"]: e for e in data if isinstance(e, dict) and e.get("sessionId")}
+
+
+def group_key(s: dict) -> str:
+    """One key per (playbook, input): the sessions that are re-runs of the same thing."""
+    pb = s.get("playbook") or "?"
+    ins = {i.get("type"): i.get("value") for i in s.get("inputs") or [] if i.get("type")}
+    if pb == "prioritize-posture":
+        return pb
+    if pb in TI_PLAYBOOKS:
+        return f"{pb}|{str(_art_key(s)).lower()}"
+    for t, tag in (("defenderIncidentId", "incident"), ("defenderAlertId", "alert"), ("defenderTriageAlertId", "alert")):
+        if ins.get(t):
+            return f"{pb}|{tag}:{str(ins[t]).lower()}"
+    if ins.get("azureSubscriptionId"):
+        sub = str(ins["azureSubscriptionId"]).lower()
+        ident = ins.get("azureIdentityId")
+        return f"{pb}|sub:{sub}" + (f"|id:{str(ident).lower()}" if ident else "")
+    return f"{pb}|{s.get('title') or s['id']}"
+
+
+def effective_quality(s: dict, idx: dict[str, dict]) -> tuple[str | None, str | None]:
+    """(quality, source). A validated session wins; otherwise a session a skill already saved a report for counts as
+    complete (or partial when its index entry says so), and a validated TI report counts for Extract threat intelligence."""
+    if s.get("quality") in QUALITY_RANK:
+        return s["quality"], "validated"
+    if s.get("status") == "succeeded":
+        e = idx.get(s["id"])
+        if e:
+            return ("partial" if str(e.get("coverage") or "").lower().startswith("partial") else "complete"), "index"
+        if s.get("playbook") == "analyze-article" and s.get("tiReport") is True:
+            return "complete", "ti-report"
+    return None, None
+
+
+def _agent_ratio(s: dict) -> float:
+    exp = PLAYBOOK_AGENTS.get(s.get("playbook") or "") or []
+    return min(1.0, len(s.get("agents") or []) / len(exp)) if exp else 1.0
+
+
+def rank_key(s: dict, idx: dict[str, dict]) -> tuple:
+    q, _ = effective_quality(s, idx)
+    return (QUALITY_RANK.get(q, -1), _agent_ratio(s), s.get("createdAt") or "")
+
+
+def best_sessions(cache: dict, idx: dict[str, dict], playbooks: set[str] | None = None, include_partial: bool = False) -> list[dict]:
+    """The best succeeded, validated session per input, newest first."""
+    groups: dict[str, list[dict]] = {}
+    for s in cache["sessions"].values():
+        pb = s.get("playbook")
+        if pb in BLOCKED_PLAYBOOKS or pb not in REPORT_FILES or (playbooks and pb not in playbooks):
+            continue
+        groups.setdefault(group_key(s), []).append(s)
+    out = []
+    for members in groups.values():
+        ok = [m for m in members if m.get("status") == "succeeded"
+              and effective_quality(m, idx)[0] in (("complete", "partial") if include_partial else ("complete",))]
+        if ok:
+            out.append(max(ok, key=lambda m: rank_key(m, idx)))
+    out.sort(key=lambda m: m.get("createdAt") or "", reverse=True)
+    return out
+
+
+def cmd_need_validate(args) -> int:
+    """Newest succeeded, unvalidated session per input (skipping inputs that already have a complete one)."""
+    cache = load_cache()
+    idx = _index_entries()
+    pbs = set(args.playbook.split(",")) if args.playbook else set(REPORT_FILES)
+    groups: dict[str, list[dict]] = {}
+    for s in cache["sessions"].values():
+        if s.get("playbook") in pbs and s.get("playbook") in REPORT_FILES:
+            groups.setdefault(group_key(s), []).append(s)
+    todo = []
+    for members in groups.values():
+        if any(effective_quality(m, idx)[0] == "complete" and m.get("status") == "succeeded" for m in members):
+            continue
+        fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("validatedAt") and m["id"] not in idx]
+        if fresh:
+            todo.append(max(fresh, key=lambda m: m.get("createdAt") or ""))
+    todo.sort(key=lambda m: m.get("createdAt") or "", reverse=True)
+    print(f"{len(todo)} input(s) have no validated session yet (showing {min(len(todo), args.limit)}, newest first)")
+    for s in todo[: args.limit]:
+        print(f"{s['id']} {s.get('playbook')}")
+    return 0
+
+
+def _rows(raw) -> list[dict]:
+    """A saved MCP result as a list: the tool returns {"value": [...]} but a bare list is accepted too."""
+    if isinstance(raw, dict):
+        for k in ("value", "outputs", "items", "agentRuns"):
+            if isinstance(raw.get(k), list):
+                return raw[k]
+        return []
+    return raw if isinstance(raw, list) else []
+
+
+def _stem(path: str | None) -> str:
+    name = re.split(r"[\\/]", str(path or ""))[-1]
+    return re.sub(r"\.[^.]+$", "", name).lower()
+
+
+def parse_outputs(raw) -> list[dict]:
+    out = []
+    for o in _rows(raw):
+        if not isinstance(o, dict):
+            continue
+        path = o.get("path") or o.get("name") or o.get("fileName") or ""
+        out.append({"name": re.split(r"[\\/]", str(path))[-1], "size": o.get("size"),
+                    "readableAsText": o.get("readableAsText")})
+    return out
+
+
+def parse_agent_runs(raw) -> list[dict]:
+    out = []
+    for r in _rows(raw):
+        if not isinstance(r, dict):
+            continue
+        a = r.get("agent") or {}
+        name = a.get("displayName") or a.get("agentDefinitionName") or r.get("agentName") or r.get("name") or ""
+        out.append({"name": name, "status": r.get("status"), "failure": (r.get("failureInfo") or {}).get("message")})
+    return out
+
+
+def classify(playbook: str, outputs: list[dict], summary: str = "", runs: list[dict] | None = None,
+             report_text: str = "") -> tuple[str, str]:
+    """Deterministic complete / partial / failed from REFERENCE §5, §11 and §12. Returns (quality, one-line note)."""
+    spec = REPORT_FILES.get(playbook)
+    if not spec:
+        return "failed", f"{playbook} is not validated by this helper"
+
+    def match(stem: str) -> list[dict]:
+        return [o for o in outputs if _stem(o["name"]).startswith(stem) and "audit_log" not in _stem(o["name"])]
+
+    req = [p for p in spec["required"] if match(p)]
+    ok = bool(req) if spec.get("any") else len(req) == len(spec["required"])
+    if not ok:
+        names = ", ".join(sorted(o["name"] for o in outputs)) or "no outputs"
+        return "failed", f"no report file (found: {names})"
+    notes: list[str] = []
+    missing = [p for p in spec["expected"] if not match(p)]
+    if missing:
+        notes.append("missing " + ", ".join(m + ".md" for m in missing))
+    for p in req:
+        for o in match(p):
+            if isinstance(o.get("size"), int) and o["size"] < MIN_REPORT_BYTES:
+                notes.append(f"{o['name']} is only {o['size']} bytes")
+    hit = FAILURE_LANGUAGE.search(summary or "")
+    if hit:
+        notes.append(f"summary says \"{hit.group(0).lower()}\"")
+    if playbook in ("run-reconnaissance", "assess-identity-risk", "proactive-protection"):
+        hit = RECON_MARKERS.search(report_text or "") or (RECON_MARKERS.search(summary or "") if summary else None)
+        if hit:
+            notes.append(f"coverage failure (\"{hit.group(0)}\")")
+    for r in runs or []:
+        if r.get("status") == "failed" and "main" not in (r.get("name") or "").lower():
+            notes.append(f"{r.get('name') or 'an agent'} run failed" + (f" ({r['failure'][:80]})" if r.get("failure") else ""))
+    return ("partial" if notes else "complete"), "; ".join(notes)
+
+
+def cmd_validate(args) -> int:
+    cache = load_cache()
+    s = _find(cache, args.session)
+    outputs = parse_outputs(json.loads(Path(args.outputs).read_text(encoding="utf-8-sig")))
+    runs = parse_agent_runs(json.loads(Path(args.agent_runs).read_text(encoding="utf-8-sig"))) if args.agent_runs else []
+
+    def text(f: str | None) -> str:
+        if not f:
+            return ""
+        raw = Path(f).read_text(encoding="utf-8-sig", errors="replace")
+        try:
+            w = json.loads(raw)
+            if isinstance(w, dict) and isinstance(w.get("text"), str):
+                return w["text"]
+        except json.JSONDecodeError:
+            pass
+        return raw
+
+    summary = text(args.summary_file)
+    report = "\n".join(text(f) for f in args.report_file or [])
+    line = _apply_validation(s, outputs, runs, summary, report)
+    save_cache(cache)
+    print(line)
+    return 0
+
+
+def _apply_validation(s: dict, outputs: list[dict], runs: list[dict], summary: str, report: str) -> str:
+    quality, note = classify(s.get("playbook") or "", outputs, summary, runs, report)
+    s.update({"quality": quality, "qualityNote": note, "outputs": outputs, "validatedAt": iso(datetime.now(timezone.utc)),
+              "agents": sorted({r["name"] for r in runs if r.get("status") == "succeeded" and r.get("name")
+                                and "main" not in r["name"].lower()})})
+    if summary and not s.get("summary") and s.get("playbook") in TI_PLAYBOOKS:
+        s["summary"] = re.sub(r"\s+", " ", summary).strip()[:SUMMARY_CAP]
+        s["summaryChecked"] = True
+    if s.get("playbook") in TI_PLAYBOOKS and any(_stem(o["name"]).startswith("threat_intelligence_report") for o in outputs):
+        s["tiReport"] = True
+    return f"validated {s['id'][:8]} ({s.get('playbook')}): {quality}" + (f" - {note}" if note else "")
+
+
+def cmd_validate_many(args) -> int:
+    """Validate many sessions from ONE file (MCP results often come back inline rather than as saved files). A JSON
+    array of {"session": id-or-prefix, "outputs": <list_outputs result or its value array>, "agentRuns":
+    <list_agent_runs result, its value array, or [{"name","status","failure"}]>, "summary": <text or {"text":...}>,
+    "reportText": <optional text scanned for Recon coverage markers>}."""
+    cache = load_cache()
+    items = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
+    if not isinstance(items, list):
+        raise SystemExit("expected a JSON array")
+    counts = {"complete": 0, "partial": 0, "failed": 0}
+    bad = 0
+    for it in items:
+        hits = [s for sid, s in cache["sessions"].items() if sid.startswith(str(it.get("session", "")))]
+        if len(hits) != 1 or not it.get("session") or "outputs" not in it:
+            print(f"skip {it.get('session')!r}: {len(hits)} match(es) or no outputs")
+            bad += 1
+            continue
+        summary = it.get("summary") or ""
+        if isinstance(summary, dict):
+            summary = summary.get("text") or ""
+        line = _apply_validation(hits[0], parse_outputs(it["outputs"]), parse_agent_runs(it.get("agentRuns") or []),
+                                 str(summary), str(it.get("reportText") or ""))
+        counts[hits[0]["quality"]] += 1
+        print(line)
+    save_cache(cache)
+    print(f"validated {sum(counts.values())}: {counts['complete']} complete, {counts['partial']} partial, "
+          f"{counts['failed']} failed; skipped {bad}")
+    return 0 if not bad else 1
+
+
+def cmd_best(args) -> int:
+    cache = load_cache()
+    idx = _index_entries()
+    pbs = set(args.playbook.split(",")) if args.playbook else None
+    rows = best_sessions(cache, idx, pbs, args.partial)
+    print(_header(cache))
+    print(f"{len(rows)} best session(s), one per input")
+    for s in rows:
+        q, src = effective_quality(s, idx)
+        print(f"{(s.get('createdAt') or '')[:16]} | {s.get('playbook'):<24} | {q:<8} ({src}) | {s['id'][:8]} | "
+              f"{str(s.get('title') or '')[:70]}")
+    return 0
 
 
 def cmd_coverage(_: argparse.Namespace) -> int:
@@ -433,11 +741,12 @@ def cmd_check_links(args) -> int:
 
 def cmd_selftest(_: argparse.Namespace) -> int:
     import tempfile
-    global CACHE_PATH
-    saved = CACHE_PATH
+    global CACHE_PATH, INDEX_PATH
+    saved, saved_idx = CACHE_PATH, INDEX_PATH
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         CACHE_PATH = d / "cache.json"
+        INDEX_PATH = d / "no_index.json"
 
         def sess(i, minutes_ago, playbook="analyze-article", title="Activity Profile: Test Article", status="succeeded"):
             ts = (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%S.1234567+00:00")
@@ -516,7 +825,71 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         assert load_cache()["sessions"]["00000003-0000-0000-0000-000000000000"]["summary"].startswith("npm")
         have, total = _summary_coverage(load_cache())
         assert total >= 1 and have >= 1
+
+        # validation: group keys, need-validate, deterministic classification, best-per-input, quality survives re-ingest
+        c = load_cache()
+        k = lambda i: group_key(c["sessions"][f"{i:08x}-0000-0000-0000-000000000000"])  # noqa: E731
+        assert k(1) == k(3) and k(1) != k(10) and k(10).startswith("proactive-protection|"), (k(1), k(3), k(10))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cmd_need_validate(argparse.Namespace(limit=25, playbook=None))
+        nv = buf.getvalue()
+        # the article's analyze-article group already has a validated TI report (tiReport yes), so it is skipped
+        assert "3 input(s)" in nv and "0000000a" in nv and "00000002" in nv and "dead0000-0" in nv and "00000003" not in nv, nv
+        outs = d / "outs.json"
+        outs.write_text(json.dumps({"value": [{"id": "a", "type": "summary", "path": "shared/outputs/summary.md", "size": 30, "readableAsText": True},
+                                              {"id": "b", "type": "artifact", "path": "shared/outputs/investigation_audit_logs.md", "size": 900, "readableAsText": True}]}), encoding="utf-8")
+        cmd_validate(argparse.Namespace(session="dead0000-0", outputs=str(outs), agent_runs=None, summary_file=None, report_file=None))
+        assert load_cache()["sessions"]["dead0000-0"]["quality"] == "failed"
+        outs.write_text(json.dumps({"value": [{"path": "shared/outputs/threat_intelligence_report.md", "size": 6000},
+                                              {"path": "shared/outputs/detection_report.md", "size": 9000}]}), encoding="utf-8")
+        cmd_validate(argparse.Namespace(session="0000000a", outputs=str(outs), agent_runs=None, summary_file=None, report_file=None))
+        s10 = load_cache()["sessions"]["0000000a-0000-0000-0000-000000000000"]
+        assert s10["quality"] == "partial" and "reconnaissance_report.md" in s10["qualityNote"], s10
+        assert not best_sessions(load_cache(), {}, {"proactive-protection"})
+        assert best_sessions(load_cache(), {}, {"proactive-protection"}, include_partial=True)
+        outs.write_text(json.dumps({"value": [{"path": f"shared/outputs/{n}.md", "size": 5000} for n in
+                                              ("threat_intelligence_report", "detection_report", "reconnaissance_report", "prioritization_response")]}), encoding="utf-8")
+        runs = d / "runs.json"
+        runs.write_text(json.dumps({"value": [{"agent": {"displayName": "Main Agent"}, "status": "succeeded"},
+                                              {"agent": {"displayName": "Recon Agent"}, "status": "succeeded"}]}), encoding="utf-8")
+        cmd_validate(argparse.Namespace(session="0000000a", outputs=str(outs), agent_runs=str(runs), summary_file=None, report_file=None))
+        cmd_ingest(ns(files=[str(p3)]))  # a refresh must not drop validation
+        s10 = load_cache()["sessions"]["0000000a-0000-0000-0000-000000000000"]
+        assert s10["quality"] == "complete" and s10["agents"] == ["Recon Agent"], s10
+        assert [x["id"][:8] for x in best_sessions(load_cache(), {}, {"proactive-protection"})] == ["0000000a"]
+        assert 0 < _agent_ratio(s10) < 1
+        rep = lambda n, size=5000: [{"name": n, "size": size}]  # noqa: E731
+        assert classify("investigate-incident", rep("report.md"))[0] == "complete"
+        assert classify("investigate-incident", rep("report.md", 100))[0] == "partial"
+        assert classify("investigate-incident", rep("report.md"), summary="Attack with many failed sign-ins")[0] == "complete"
+        assert classify("investigate-incident", rep("report.md"), summary="The agent could not access the incident")[0] == "partial"
+        assert classify("run-reconnaissance", rep("reconnaissance_report.md"), report_text="collectors returned authorization_denied")[0] == "partial"
+        assert classify("analyze-article", rep("threat_intelligence_report_2.md"))[0] == "complete"
+        assert classify("analyze-article", rep("threat_intelligence_report_audit_logs.md"))[0] == "failed"
+        assert classify("prioritize-posture", rep("prioritization_response.md"), runs=[{"name": "Posture Prioritization Agent", "status": "failed", "failure": "x"}])[0] == "partial"
+        # a session a skill already saved a report for counts as complete via the local index
+        assert effective_quality({"id": "x", "status": "succeeded"}, {"x": {"coverage": "complete-with-stated-limits"}}) == ("complete", "index")
+        assert effective_quality({"id": "x", "status": "succeeded"}, {"x": {"coverage": "partial"}})[0] == "partial"
+        assert effective_quality({"id": "x", "status": "failed"}, {"x": {}})[0] is None
+        # validate-many takes raw MCP shapes (inline results) for a whole batch in one file
+        batch = d / "batch.json"
+        batch.write_text(json.dumps([
+            {"session": "00000002", "outputs": {"value": [{"id": "i", "type": "artifact", "path": "shared/outputs/threat_intelligence_report.md", "size": 4000, "readableAsText": True}]},
+             "agentRuns": {"value": [{"agent": {"displayName": "Threat Intelligence Agent"}, "status": "succeeded"},
+                                     {"agent": {"displayName": "Recon Agent"}, "status": "failed", "failureInfo": {"message": "denied"}}]},
+             "summary": {"text": "The article could not be retrieved; the agent could not access it."}},
+            {"session": "dead0000-0", "outputs": [{"path": "shared/outputs/report.md", "size": 9000}], "summary": "Brute force with many failed sign-ins."},
+            {"session": "ffffffff", "outputs": []}]), encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cmd_validate_many(argparse.Namespace(file=str(batch)))
+        vm = load_cache()["sessions"]
+        assert rc == 1 and "skipped 1" in buf.getvalue() and "1 complete, 1 partial, 0 failed" in buf.getvalue(), buf.getvalue()
+        assert vm["00000002-0000-0000-0000-000000000000"]["quality"] == "partial" and vm["dead0000-0"]["quality"] == "complete"
+        assert vm["00000002-0000-0000-0000-000000000000"]["agents"] == ["Threat Intelligence Agent"]
         CACHE_PATH = saved
+        INDEX_PATH = saved_idx
     sid = "abcdef12-0000-4000-8000-000000000000"
     fake = {"sessions": {sid: {"id": sid}}}
     bad = "# R\n\nSession `abcdef12` and [`abcdef12`](https://security.microsoft.com/perception/session/" + sid + ")\n"
@@ -570,6 +943,24 @@ def main() -> int:
     sm.set_defaults(fn=cmd_set_many)
     cv = sub.add_parser("coverage", help="how many articles have a cached summary")
     cv.set_defaults(fn=cmd_coverage)
+    nv = sub.add_parser("need-validate", help="newest unvalidated succeeded session per input")
+    nv.add_argument("--limit", type=int, default=25)
+    nv.add_argument("--playbook")
+    nv.set_defaults(fn=cmd_need_validate)
+    va = sub.add_parser("validate", help="classify a session complete/partial/failed from its saved list_outputs result")
+    va.add_argument("session")
+    va.add_argument("outputs", help="saved list_outputs result (JSON)")
+    va.add_argument("--agent-runs", help="saved list_agent_runs result (JSON)")
+    va.add_argument("--summary-file", help="saved get_session_summary result")
+    va.add_argument("--report-file", action="append", help="saved read_output result of a report (scanned for Recon coverage failures); repeatable")
+    va.set_defaults(fn=cmd_validate)
+    vm = sub.add_parser("validate-many", help="validate many sessions from one JSON file (inline MCP results)")
+    vm.add_argument("file")
+    vm.set_defaults(fn=cmd_validate_many)
+    be = sub.add_parser("best", help="the deduped, validated best session per input")
+    be.add_argument("--playbook")
+    be.add_argument("--partial", action="store_true", help="include partial sessions")
+    be.set_defaults(fn=cmd_best)
     sh = sub.add_parser("show")
     sh.add_argument("session")
     sh.set_defaults(fn=cmd_show)

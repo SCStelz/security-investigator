@@ -151,6 +151,7 @@ This system uses **[VS Code Agent Skills](https://code.visualstudio.com/docs/cop
 | 🧠 Perception (optional) | **[perception-identify-attack-paths](/.github/skills/perception-identify-attack-paths/SKILL.md)** | Perception's *Identify attack paths* (Recon Agent) for an Azure subscription: checks the Recon Agent can read the subscription and suggests starting points from the Exposure Graph (both free), reuses an existing run or — only after an explicit yes with the cost shown — starts one, handles the selection that only the portal can answer, validates the report (a `succeeded` run with denied access is a coverage failure, not an all-clear), verifies High and Medium paths, and compares with the exposure view | "perception attack paths", "identify attack paths", "perception recon", "recon agent" |
 | 🧠 Perception (optional) | **[perception-assess-identity-risk](/.github/skills/perception-assess-identity-risk/SKILL.md)** | Perception's *Assess identity risks* (Recon Agent) for one user-assigned managed identity: free picker and access pre-flight, reuse or (after confirmation) start, validation, and a cross-check of the identity's roles, scope and the resources that can use it against the Exposure Graph | "perception identity risk", "assess identity risks", "perception managed identity" |
 | 🧠 Perception (optional) | **[perception-plan-posture-remediation](/.github/skills/perception-plan-posture-remediation/SKILL.md)** | Perception's *Plan for posture remediation* (Posture Prioritization Agent, no input): reuse a recent run or (after confirmation) start one, validate the 10 ranked risks, keep a local history for a trend view across runs, and re-test each theme against your own Exposure Graph and Advanced Hunting data | "perception posture", "plan for posture remediation", "perception posture trend" |
+| 🧠 Perception (optional) | **[perception-session-cache](/.github/skills/perception-session-cache/SKILL.md)** | Read-only, free feeder for the Mission Control **Perception** tab: refreshes the local Perception session cache through the MCP and validates the newest finished session per input (incident, alert, article, subscription, identity) by checking its output files. Starts no Perception session | "refresh perception cache", "validate perception sessions", "perception cache status" |
 
 ### How Skills Work
 
@@ -255,6 +256,7 @@ Ad-hoc investigations naturally evolve into reusable assets. After completing an
 | `perception-assess-identity-risk` | Assess identity risks | Recon Agent assessment of one user-assigned managed identity, cross-checked against the Exposure Graph | $0 to reuse; ≈ $87.50–$325.00 new (a single identity may cost less) |
 | `perception-plan-posture-remediation` | Plan for posture remediation | Posture Prioritization Agent top-10 remediation plan (no input); reuse-first, local history ledger and trend across runs, themes re-tested against your own data | $0 to reuse; ≈ $55.00–$99.64 new |
 | `perception-tune-detection` | *(none: works on a finished session's detection report)* | Tune a proposed detection against your data | $0 (never starts a session) |
+| `perception-session-cache` | *(none: reads the session list)* | Refresh and validate the local session cache that feeds the Mission Control Perception tab | $0 (read-only, never starts a session) |
 
 *Costs are a snapshot (2026-11-19) of the Defender portal's estimate page, not a quote; actual costs can be higher and billing is not visible through the MCP.*
 
@@ -269,6 +271,8 @@ Ad-hoc investigations naturally evolve into reusable assets. After completing an
 **Outputs** (gitignored, one subfolder per skill): `reports/perception/investigate-attack/`, `triage-alert/`, `protect-against-threat/`, `extract-threat-intel/`, `tune-detection/`, `recon/`, `identity-risk/`, `posture/`. In [Mission Control](#️-mission-control-canvas-extension) the Perception skills collapse into one expandable "Perception skills" card (or row in list view), each member shows a 🧠 estimated-cost chip, reports open in the markdown preview (including Perception's verbatim detection reports) and tuned `.kql` files open in a built-in code viewer.
 
 Shared rules, input shapes and the session lookup/validation protocol live in [`.github/skills/perception-shared/REFERENCE.md`](.github/skills/perception-shared/REFERENCE.md).
+
+**Browsing sessions in Mission Control.** The **🧠 Perception** tab turns the local session cache into one card per input (the best, newest, fully completed session) grouped by Operations Guide lane (SOC, Threat-led, Exposure) and playbook. Duplicates, failed, stopped and in-progress runs from every initiator are hidden (hover "+N other runs hidden" for the counts); active-testing playbooks appear read-only under *Other*. Cards link the saved reports and offer drill-downs that run exactly like Findings follow-ups (memory prefix, `record_finding` postfix, queueing). **Refresh** and **Validate** launch [`perception-session-cache`](.github/skills/perception-session-cache/SKILL.md), because only the agent can reach the Perception MCP.
 
 ---
 
@@ -318,6 +322,7 @@ security-investigator/
 │       ├── perception-identify-attack-paths/
 │       ├── perception-investigate-attack/
 │       ├── perception-protect-against-threat/
+│       ├── perception-session-cache/          # Refresh + validate the cache behind the Mission Control Perception tab
 │       ├── perception-shared/                 # Shared reference + session_cache.py (not a skill)
 │       ├── perception-triage-alert/
 │       ├── perception-tune-detection/
@@ -565,11 +570,12 @@ It works in **VS Code** (Chat view and Agents window) and in the **[GitHub Copil
 
 > **MCP servers:** Copilot harness sessions read MCP servers from user scope (`~/.copilot/mcp-config.json`) or a workspace-root `.mcp.json`, not the deprecated `.vscode/mcp.json`. See [MCP config for the app](#mcp-config-for-the-app) — the same files and templates apply to Copilot CLI sessions in VS Code.
 
-The panel opens with three tabs:
+The panel opens with these tabs:
 
 - **🗂️ Skills** — every investigation skill as a launchable card. Filter by domain, search, and one-click launch — with optional fleet-wide scope and inline/markdown report toggles. Perception cards show a 🧠 estimated-cost chip so a billable run is never a surprise.
 - **📋 Queries** — all KQL query files, domain-filtered. Open any to read the markdown or hand it to the agent as context for a targeted hunt.
 - **📊 Findings** — when the agent finishes an investigation it records the result back into the canvas (severity, entities, evidence, and tailored one-click follow-ups). Click a severity pill to filter.
+- **🧠 Perception** — a cleaned-up view of Microsoft Perception sessions: one card per input (incident, alert, article, subscription, identity), showing only the **best, newest, fully completed** session, grouped by the Operations Guide lanes (SOC, Threat-led, Exposure) and playbook, with agent chips and the saved markdown reports. Each card has the same kind of one-click drill-downs as a Findings follow-up (📥 pull the full session, ▶ pivot to tuning, investigation, exposure or detection skills, 🎯 free-form), all reusing the cached session. **Refresh** and **Validate** run the read-only [`perception-session-cache`](/.github/skills/perception-session-cache/SKILL.md) skill (the Perception MCP is only reachable by the agent): it refreshes the local session cache and checks each candidate's output files, at no Perception charge. A **Mine** toggle limits the list to sessions you started, **Partial** reveals finished-but-incomplete sessions, and the header always states how far back the cache reaches. Active-testing playbooks are listed read-only and never started from here; **＋ New run** is confirm-first and shows the Perception cost.
 
 **Working with several tenants:**
 

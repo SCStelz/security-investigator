@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-14T04:45:56Z'
+generated: '2026-12-14T23:05:16Z'
 valid_domains:
 - admin
 - cloud
@@ -141,6 +141,11 @@ skills:
   domains:
   - perception
   prompt: Search existing Perception protect runs or run the Protect against a threat playbook for {entity}
+- name: perception-session-cache
+  path: .github/skills/perception-session-cache/SKILL.md
+  domains:
+  - perception
+  prompt: Refresh the Perception session cache and validate the newest finished session per input
 - name: perception-triage-alert
   path: .github/skills/perception-triage-alert/SKILL.md
   domains:
