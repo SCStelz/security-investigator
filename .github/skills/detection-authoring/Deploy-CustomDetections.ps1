@@ -57,7 +57,9 @@ $ErrorActionPreference = 'Stop'
 
 function Connect-GraphIfNeeded {
     . (Join-Path $PSScriptRoot 'Connect-TenantGraph.ps1')
-    Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All' -TenantId $TenantId -UseDeviceCode:$UseDeviceCode | Out-Null
+    # Least privilege: a dry run only lists rules, so it asks for the read-only scope.
+    $scope = if ($DryRun) { 'CustomDetection.Read.All' } else { 'CustomDetection.ReadWrite.All' }
+    Connect-TenantGraph -Scopes $scope -TenantId $TenantId -UseDeviceCode:$UseDeviceCode | Out-Null
 }
 
 function Get-ExistingRules {
@@ -341,7 +343,7 @@ foreach ($rule in $manifest) {
         if (-not $Force) {
             $existingId = ($existingRules | Where-Object { $_.displayName -eq $rule.displayName }).id
             Write-Host "   ⏭️  Already exists (ID: $existingId) — skipping (use -Force to override)" -ForegroundColor Yellow
-            $results += @{ Name = $rule.displayName; Status = "Skipped"; Id = $existingId }
+            $results += [pscustomobject]@{ Name = $rule.displayName; Status = "Skipped"; Id = $existingId }
             continue
         }
         Write-Host "   ⚠️  Exists but -Force specified — attempting POST anyway" -ForegroundColor Yellow
@@ -353,11 +355,11 @@ foreach ($rule in $manifest) {
         try {
             $null = Build-RuleBody -Rule $rule
             Write-Host "   📝 $status — schedule: $($rule.schedule), severity: $($rule.severity)" -ForegroundColor Gray
-            $results += @{ Name = $rule.displayName; Status = "Validated"; Id = $null }
+            $results += [pscustomobject]@{ Name = $rule.displayName; Status = "Validated"; Id = $null }
         }
         catch {
             Write-Host "   ❌ Validation failed: $($_.Exception.Message)" -ForegroundColor Red
-            $results += @{ Name = $rule.displayName; Status = "Failed"; Id = $null }
+            $results += [pscustomobject]@{ Name = $rule.displayName; Status = "Failed"; Id = $null }
         }
         continue
     }
@@ -371,11 +373,11 @@ foreach ($rule in $manifest) {
         if ($deployResult.Error) {
             Write-Host "   ⚠️  Note: $($deployResult.Error)" -ForegroundColor Yellow
         }
-        $results += @{ Name = $rule.displayName; Status = "Created"; Id = $deployResult.Id }
+        $results += [pscustomobject]@{ Name = $rule.displayName; Status = "Created"; Id = $deployResult.Id }
     }
     else {
         Write-Host "   ❌ Failed: $($deployResult.Error)" -ForegroundColor Red
-        $results += @{ Name = $rule.displayName; Status = "Failed"; Id = $null }
+        $results += [pscustomobject]@{ Name = $rule.displayName; Status = "Failed"; Id = $null }
     }
 }
 
