@@ -76,7 +76,7 @@ function Get-DeviceCodeAccessToken {
     # Public client of "Microsoft Graph Command Line Tools" (the Graph PowerShell SDK app).
     $clientId = '14d82eec-204b-4c2f-b7e8-296a70dab67e'
     $authority = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0"
-    $scopeText = (($Scopes | ForEach-Object { "https://graph.microsoft.com/$_" }) + 'offline_access') -join ' '
+    $scopeText = (@($Scopes | ForEach-Object { "https://graph.microsoft.com/$_" }) + @('offline_access')) -join ' '
     $dc = Invoke-RestMethod -Method Post -Uri "$authority/devicecode" -ContentType 'application/x-www-form-urlencoded' `
         -Body @{ client_id = $clientId; scope = $scopeText }
 
