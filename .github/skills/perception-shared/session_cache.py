@@ -45,7 +45,7 @@ TI_PLAYBOOKS = {"analyze-article", "proactive-protection", "detect-emerging-thre
 SUMMARY_CAP = 2500
 
 # Per-session validation fields that must survive a re-ingest (the MCP page never carries them).
-KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict")
+KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict", "verdictChecked")
 
 # Active-testing / policy-deploying playbooks: never validated, never shown with run buttons (REFERENCE §1.4).
 BLOCKED_PLAYBOOKS = {"red-web-pentest", "find-fix-web-app-security-risks", "threat-informed-posture-hardening"}
@@ -489,7 +489,7 @@ def cmd_need_validate(args) -> int:
         # A triage card needs Perception's verdict, which only validation reads: index-backed sessions still qualify.
         triage = members[0].get("playbook") == "triage-security-copilot"
         if triage:
-            if any(m.get("validatedAt") for m in members):
+            if any(m.get("verdict") or m.get("verdictChecked") for m in members):
                 continue
             fresh = [m for m in members if m.get("status") == "succeeded"]
         else:
@@ -638,6 +638,14 @@ def _apply_validation(s: dict, outputs: list[dict], runs: list[dict], summary: s
             note = (note + "; " if note else "") + f"verdict: {v['classification'] or 'none'}"
         elif report:
             note = (note + "; " if note else "") + "triage_report.md had no classification"
+        # verdictChecked stops the re-queue: set once the report was read (even if unparseable) or when there is no
+        # triage_report.md to read. A report that exists but was not passed in stays queued.
+        has_file = any(_stem(o["name"]).startswith("triage_report") for o in outputs)
+        if v or report.strip() or not has_file:
+            s["verdictChecked"] = True
+        else:
+            s.pop("verdictChecked", None)
+            note = (note + "; " if note else "") + "triage_report.md not read (pass its text as reportText)"
         s["qualityNote"] = note
     if summary and not s.get("summary") and s.get("playbook") in TI_PLAYBOOKS:
         s["summary"] = re.sub(r"\s+", " ", summary).strip()[:SUMMARY_CAP]
@@ -961,6 +969,57 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         with contextlib.redirect_stdout(buf):
             cmd_need_validate(argparse.Namespace(limit=25, playbook="triage-security-copilot"))
         assert tid not in buf.getvalue(), buf.getvalue()
+
+        # re-queue rules: validated before the verdict feature (no verdict) is re-queued; an unparseable report, a missing
+        # triage_report.md and a verdict already read are not re-queued; a report that exists but was not read stays queued
+        def triage_sess(n):
+            t = sess(0x30 + n, 5 + n, "triage-security-copilot", f"Alert {n} - alert-{n}")
+            t["inputs"] = [{"type": "defenderTriageAlertId", "value": f"alert-{n}", "displayName": f"Alert {n}"}]
+            t["isTi"] = False
+            t["articleId"] = t["articleTitle"] = None
+            return t
+        tris = [triage_sess(n) for n in range(1, 5)]
+        tp2 = d / "pt2.json"
+        tp2.write_text(json.dumps({"value": tris}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(tp2)]))
+        c = load_cache()
+        old = c["sessions"][tris[0]["id"]]
+        old.update({"quality": "complete", "validatedAt": "2026-12-01T00:00:00Z", "outputs": []})  # pre-feature: no verdict
+        save_cache(c)
+
+        def queued() -> str:
+            b = io.StringIO()
+            with contextlib.redirect_stdout(b):
+                cmd_need_validate(argparse.Namespace(limit=25, playbook="triage-security-copilot"))
+            return b.getvalue()
+
+        def validate_triage(t, outputs, report_text=None):
+            item = {"session": t["id"], "outputs": outputs}
+            if report_text is not None:
+                item["reportText"] = report_text
+            batch.write_text(json.dumps([item]), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_validate_many(argparse.Namespace(file=str(batch)))
+        rep = [{"path": "shared/outputs/triage_report.md", "size": 900}]
+        q = queued()
+        assert all(t["id"] in q for t in tris), q  # all four need a verdict (the first was validated without one)
+        validate_triage(tris[0], rep, "## Alert classification\n\nTrue Positive\n\n## Reasoning\n\nAccount takeover.\n")
+        validate_triage(tris[1], rep, "this is not a triage report")                       # unparseable
+        validate_triage(tris[2], [{"path": "shared/outputs/summary.md", "size": 300}])    # no triage_report.md at all
+        validate_triage(tris[3], rep)                                                     # report exists, text not passed
+        c = load_cache()["sessions"]
+        assert c[tris[0]["id"]]["verdict"]["kind"] == "TP" and c[tris[0]["id"]].get("verdictChecked")
+        assert c[tris[1]["id"]].get("verdictChecked") and "verdict" not in c[tris[1]["id"]]
+        assert c[tris[2]["id"]].get("verdictChecked") and c[tris[2]["id"]]["quality"] == "failed"
+        assert not c[tris[3]["id"]].get("verdictChecked") and "not read" in c[tris[3]["id"]]["qualityNote"]
+        q = queued()
+        assert tris[3]["id"] in q and not any(t["id"] in q for t in tris[:3]), q
+        validate_triage(tris[3], rep, "## Alert classification\n\nFalse Positive\n\n## Reasoning\n\nBenign.\n")
+        assert not any(t["id"] in queued() for t in tris)
+        # the verdict and the check marker survive a refresh
+        cmd_ingest(ns(files=[str(tp2)]))
+        c = load_cache()["sessions"]
+        assert c[tris[0]["id"]]["verdict"]["kind"] == "TP" and c[tris[1]["id"]]["verdictChecked"]
         CACHE_PATH = saved
         INDEX_PATH = saved_idx
     sid = "abcdef12-0000-4000-8000-000000000000"

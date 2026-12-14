@@ -486,7 +486,7 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
         const hasComplete = members.some((m) => m.status === "succeeded" && effectiveQuality(m, idx).quality === "complete");
         // A triage card also needs Perception's verdict, which only validation reads (index-backed sessions included).
         const needs = pb === "triage-security-copilot"
-            ? !members.some((m) => m.validatedAt) && members.some((m) => m.status === "succeeded")
+            ? !members.some((m) => m.verdict || m.verdictChecked) && members.some((m) => m.status === "succeeded")
             : !hasComplete && members.some((m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id));
         if (needs) {
             needValidate++;
