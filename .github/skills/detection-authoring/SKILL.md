@@ -59,19 +59,27 @@ Install-Module Microsoft.Graph.Authentication -Scope CurrentUser
 
 ### Authentication
 
-```powershell
-# Read-only
-Connect-MgGraph -Scopes "CustomDetection.Read.All" -NoWelcome
+**🔴 Always sign in through [Connect-TenantGraph.ps1](Connect-TenantGraph.ps1), never a bare `Connect-MgGraph`.** The Graph PowerShell SDK keeps one user-wide token cache (`~/.graph`), so a plain `Connect-MgGraph` (or reusing an existing context) can silently target whichever tenant you used last, which matters when several tenant windows share one machine. The helper takes the target tenant from `config.json` (`tenant_id`) or `-TenantId`, drops any session for another tenant, signs in with `-TenantId ... -ContextScope Process` (token held in memory for this PowerShell session only, so it is never written to the shared cache), then reads `/v1.0/organization` and **throws if the tenant Graph reports is not the target**, before any rule is created, changed or deleted. Cost: one interactive sign-in per PowerShell session.
 
-# Full CRUD
-Connect-MgGraph -Scopes "CustomDetection.ReadWrite.All" -NoWelcome
+```powershell
+. .\.github\skills\detection-authoring\Connect-TenantGraph.ps1
+
+# Read-only
+Connect-TenantGraph -Scopes 'CustomDetection.Read.All'
+
+# Full CRUD (add -TenantId <guid> to override config.json)
+Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All'
 ```
+
+State the confirmed tenant name and ID back to the user before deploying. If the helper reports a wrong-tenant error, stop: do not retry with a bare `Connect-MgGraph`.
 
 > **Why `Invoke-MgGraphRequest`?** The Graph MCP server and `az rest` both return 403 for custom detection endpoints — they lack the `CustomDetection.*` scopes. `Invoke-MgGraphRequest` uses interactive delegated auth with consent, which works.
 
 ### Companion Script
 
-[Deploy-CustomDetections.ps1](Deploy-CustomDetections.ps1) — PowerShell script for manifest-driven batch deployment. See [Batch Deployment](#batch-deployment).
+[Connect-TenantGraph.ps1](Connect-TenantGraph.ps1) — tenant-safe Graph sign-in (dot-source it; used by every snippet and by the deploy script). See [Authentication](#authentication).
+
+[Deploy-CustomDetections.ps1](Deploy-CustomDetections.ps1) — PowerShell script for manifest-driven batch deployment (`-TenantId` optional, defaults to `config.json`). See [Batch Deployment](#batch-deployment).
 
 [wizard_link.py](wizard_link.py) — Python helper (stdlib only, no Graph scopes) that validates a manifest rule and builds a prefilled **Detection Wizard link**. See [Deployment Paths](#deployment-paths--graph-api-vs-detection-wizard-link).
 
@@ -528,7 +536,8 @@ Verify results contain expected columns and realistic data.
 **Step 2: Check for duplicates, then build and POST the rule**
 
 ```powershell
-Connect-MgGraph -Scopes "CustomDetection.ReadWrite.All" -NoWelcome
+. .\.github\skills\detection-authoring\Connect-TenantGraph.ps1
+Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All' | Out-Null
 
 # Pre-flight: check if rule name already exists
 $ruleName = "Rule Name"
@@ -810,11 +819,8 @@ Get-Content temp/analytic_rule_queries.json | Select-String -Pattern 'EventID\s*
 
 ```powershell
 Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
-
-$ctx = Get-MgContext
-if (-not $ctx -or $ctx.Scopes -notcontains 'CustomDetection.Read.All') {
-    Connect-MgGraph -Scopes 'CustomDetection.Read.All' -NoWelcome
-}
+. .\.github\skills\detection-authoring\Connect-TenantGraph.ps1
+Connect-TenantGraph -Scopes 'CustomDetection.Read.All' | Out-Null
 
 $response = Invoke-MgGraphRequest -Method GET `
     -Uri '/beta/security/rules/detectionRules?$select=id,displayName,isEnabled,queryCondition,schedule,lastRunDetails,createdDateTime,lastModifiedDateTime' `

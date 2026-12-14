@@ -22,6 +22,11 @@
     Deploy rules even if a rule with the same displayName already exists.
     Without -Force, existing rules are skipped automatically to prevent 409 errors.
 
+.PARAMETER TenantId
+    Target tenant GUID. Defaults to tenant_id in config.json. The script signs in with
+    Connect-TenantGraph.ps1 (in-memory token, tenant verified against Graph) and aborts before any
+    change if the signed-in tenant is not this one.
+
 .EXAMPLE
     .\Deploy-CustomDetections.ps1 -ManifestPath .\temp\4799_4702.json -DryRun
     .\Deploy-CustomDetections.ps1 -ManifestPath .\temp\4799_4702.json
@@ -36,7 +41,10 @@ param(
 
     [switch]$DryRun,
 
-    [switch]$Force
+    [switch]$Force,
+
+    # Target tenant GUID. Defaults to tenant_id in config.json; deployment aborts if Graph signs in to a different tenant.
+    [string]$TenantId
 )
 
 Set-StrictMode -Version Latest
@@ -45,17 +53,8 @@ $ErrorActionPreference = 'Stop'
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 function Connect-GraphIfNeeded {
-    try {
-        $ctx = Get-MgContext
-        if (-not $ctx) { throw "Not connected" }
-        Write-Host "✅ Connected to Graph as $($ctx.Account)" -ForegroundColor Green
-    }
-    catch {
-        Write-Host "🔐 Connecting to Microsoft Graph..." -ForegroundColor Cyan
-        Connect-MgGraph -Scopes "CustomDetection.ReadWrite.All" -NoWelcome
-        $ctx = Get-MgContext
-        Write-Host "✅ Connected as $($ctx.Account)" -ForegroundColor Green
-    }
+    . (Join-Path $PSScriptRoot 'Connect-TenantGraph.ps1')
+    Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All' -TenantId $TenantId | Out-Null
 }
 
 function Get-ExistingRules {
