@@ -10,14 +10,23 @@
       1. Expected tenant = -TenantId, otherwise tenant_id from the repo's config.json.
       2. An existing Graph context for a different tenant (or missing scopes) is disconnected.
       3. Connect-MgGraph -TenantId <expected> -ContextScope Process: the token lives in memory for this
-         PowerShell session only, so it is never written to the shared cache and cannot leak into
-         another tenant's window. Cost: one interactive sign-in per PowerShell session.
+         PowerShell process only, so it is never written to the shared cache and cannot leak into
+         another tenant's window. Cost: one sign-in per PowerShell process (run list and deploy in the
+         SAME pwsh session or script, not in separate pwsh calls).
       4. The signed-in tenant is read back from Graph (/v1.0/organization) and must equal the
-         expected tenant, otherwise the helper throws before any rule is created or changed.
+         expected tenant, otherwise the helper throws before any rule is created or changed. The tenant
+         name, ID and default domain are printed so two similarly named tenants cannot be confused.
+      5. The session scopes are compared with the requested ones; extra privileged scopes are reported.
+
+    Headless hosts (agent terminals, SSH, no browser window): interactive sign-in fails with
+    "A window handle must be configured". Use -UseDeviceCode, or let the helper fall back to the device
+    code automatically. A device code expires after about 2 minutes ("timed out after 120 seconds"); a new
+    code is then issued and the sign-in output MUST stay visible. Never pipe the sign-in to Out-Null.
 
     Dot-source it, then call Connect-TenantGraph:
         . "$PSScriptRoot\Connect-TenantGraph.ps1"
-        Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All'
+        Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All'              # browser, falls back to device code
+        Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All' -UseDeviceCode
 #>
 
 function Get-ExpectedTenantId {
@@ -41,9 +50,11 @@ function Connect-TenantGraph {
     param(
         [string[]]$Scopes = @('CustomDetection.ReadWrite.All'),
         [string]$TenantId,
-        # Process = token kept in memory only (tenant-safe). User = shared ~/.graph cache (not recommended with several tenants).
+        # Process = token kept in memory only (tenant-safe). CurrentUser = shared ~/.graph cache (not recommended with several tenants).
         [ValidateSet('Process', 'CurrentUser')]
-        [string]$ContextScope = 'Process'
+        [string]$ContextScope = 'Process',
+        # Skip the browser and sign in with a device code (headless hosts). Also used automatically if the browser sign-in is unavailable.
+        [switch]$UseDeviceCode
     )
 
     $expected = Get-ExpectedTenantId -TenantId $TenantId
@@ -65,16 +76,40 @@ function Connect-TenantGraph {
 
     if (-not $ctx) {
         Write-Host "Signing in to Microsoft Graph for tenant $expected (token kept in memory only)..." -ForegroundColor Cyan
-        Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -NoWelcome | Out-Null
+        if ($UseDeviceCode) {
+            Write-Host "Device code sign-in: open the page shown below and enter the code. Each code expires after about 2 minutes; a new one is printed if it lapses." -ForegroundColor Cyan
+            Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -UseDeviceCode -NoWelcome | Out-Host
+        }
+        else {
+            try {
+                Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -NoWelcome | Out-Host
+            }
+            catch {
+                if ($_.Exception.Message -match 'window handle|InteractiveBrowser|browser') {
+                    Write-Host "Browser sign-in is not available in this host. Falling back to a device code (expires after about 2 minutes; a new one is printed if it lapses)." -ForegroundColor Yellow
+                    Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -UseDeviceCode -NoWelcome | Out-Host
+                }
+                else { throw }
+            }
+        }
         $ctx = Get-MgContext
     }
 
     # Trust the tenant Graph reports, not the one we asked for.
-    $org = (Invoke-MgGraphRequest -Method GET -Uri '/v1.0/organization?$select=id,displayName' -OutputType PSObject).value[0]
+    $org = (Invoke-MgGraphRequest -Method GET -Uri '/v1.0/organization?$select=id,displayName,verifiedDomains' -OutputType PSObject).value[0]
+    $domain = ($org.verifiedDomains | Where-Object { $_.isDefault } | Select-Object -First 1).name
+    if (-not $domain) { $domain = ($org.verifiedDomains | Select-Object -First 1).name }
     if ($org.id -ne $expected) {
-        throw "Wrong tenant: signed in to '$($org.displayName)' ($($org.id)) but the target is $expected. Nothing was changed. Disconnect-MgGraph and sign in with an account for the target tenant."
+        throw "Wrong tenant: signed in to '$($org.displayName)' ($($org.id), $domain) but the target is $expected. Nothing was changed. Disconnect-MgGraph and sign in with an account for the target tenant."
     }
 
-    Write-Host "Graph tenant confirmed: $($org.displayName) ($($org.id)) as $($ctx.Account)" -ForegroundColor Green
+    Write-Host "Graph tenant confirmed: $($org.displayName) | $domain | $($org.id) | as $($ctx.Account)" -ForegroundColor Green
+
+    # Least privilege: a Process-scope session should carry only what was requested (plus OIDC basics).
+    $extra = @($ctx.Scopes | Where-Object { $Scopes -notcontains $_ -and $_ -notin @('openid', 'profile', 'offline_access', 'email') })
+    if ($extra.Count -gt 0) {
+        Write-Host "Note: this session carries $($extra.Count) scope(s) beyond the requested ones (for example $((($extra | Select-Object -First 3) -join ', '))). That is typical of a shared-cache session; start a new PowerShell process and use -ContextScope Process for a least-privilege session." -ForegroundColor Yellow
+    }
+
     return $ctx
 }

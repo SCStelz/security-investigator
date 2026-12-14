@@ -44,7 +44,10 @@ param(
     [switch]$Force,
 
     # Target tenant GUID. Defaults to tenant_id in config.json; deployment aborts if Graph signs in to a different tenant.
-    [string]$TenantId
+    [string]$TenantId,
+
+    # Sign in with a device code instead of the browser (headless hosts). Falls back automatically if no browser window is available.
+    [switch]$UseDeviceCode
 )
 
 Set-StrictMode -Version Latest
@@ -54,7 +57,7 @@ $ErrorActionPreference = 'Stop'
 
 function Connect-GraphIfNeeded {
     . (Join-Path $PSScriptRoot 'Connect-TenantGraph.ps1')
-    Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All' -TenantId $TenantId | Out-Null
+    Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All' -TenantId $TenantId -UseDeviceCode:$UseDeviceCode | Out-Null
 }
 
 function Get-ExistingRules {

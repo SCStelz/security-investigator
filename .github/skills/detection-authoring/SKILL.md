@@ -67,11 +67,17 @@ Install-Module Microsoft.Graph.Authentication -Scope CurrentUser
 # Read-only
 Connect-TenantGraph -Scopes 'CustomDetection.Read.All'
 
-# Full CRUD (add -TenantId <guid> to override config.json)
+# Full CRUD (add -TenantId <guid> to override config.json; add -UseDeviceCode on a headless host)
 Connect-TenantGraph -Scopes 'CustomDetection.ReadWrite.All'
 ```
 
-State the confirmed tenant name and ID back to the user before deploying. If the helper reports a wrong-tenant error, stop: do not retry with a bare `Connect-MgGraph`.
+State the confirmed tenant name, default domain and ID back to the user before deploying (two tenants can have near-identical display names, so the domain and GUID matter). If the helper reports a wrong-tenant error, stop: do not retry with a bare `Connect-MgGraph`.
+
+**Operational rules**
+- **One PowerShell process per tenant session.** A Process-scope token lives only in that process, so list, validate and deploy in the **same** `pwsh` session or script. Separate `pwsh -Command` calls each prompt for sign-in again.
+- **Headless hosts (agent terminals, no browser window):** browser sign-in fails with `A window handle must be configured`. Pass `-UseDeviceCode` (the helper also falls back to it automatically). Never pipe the sign-in call to `Out-Null`: the "open the page and enter this code" text goes to the output stream and would be swallowed, which looks like a silent hang. Show the code and URL to the user as soon as they appear.
+- **Device codes expire after about 2 minutes** (`Authentication timed out after 120 seconds`); a new code is then printed. If you run the sign-in in the background, poll its output so a fresh code is not missed.
+- **Least privilege:** a fresh Process-scope session should carry only the requested scope. The helper warns when a session carries extra scopes (typical of a reused shared-cache session); start a new PowerShell process in that case.
 
 > **Why `Invoke-MgGraphRequest`?** The Graph MCP server and `az rest` both return 403 for custom detection endpoints — they lack the `CustomDetection.*` scopes. `Invoke-MgGraphRequest` uses interactive delegated auth with consent, which works.
 
