@@ -111,6 +111,7 @@ Custom detection queries have strict requirements that differ from Sentinel anal
 | **🔴 Naming convention for `displayName`** | Follow the standardized naming convention documented in [Naming Convention](#naming-convention) below. No schedule prefixes, no MITRE IDs, no tactic labels — the portal columns already display these. Use clean, descriptive title-case names with colon (`:`) as the only sub-separator. |
 | **150 alerts per run** | Each rule generates a maximum of 150 alerts per execution. Tune the query to avoid alerting on normal day-to-day activity. |
 | **🔴 No response actions** | All rules deployed by this skill MUST use `"responseActions": []`. Automated response actions (isolate device, disable user, block file, etc.) are **PROHIBITED** — they must only be configured manually by a human operator in the Defender portal after the rule is validated. Never populate `responseActions` in manifests or API calls. |
+| **🔴 "Tested" means executed and reviewed, not schema-checked** | Before any (bulk) deploy, run each rule's query in Advanced Hunting over 30 days, read the rows, and present a per-rule table (rows, entities, alerts per day, verdict) for the user to approve. A `getschema` or compile check only proves the query parses: report it as "schema-checked", never as "tested". See [Test before you deploy](#test-before-you-deploy-required-for-any-bulk-deploy). |
 | **First run = 30-day backfill** | When a new rule is saved, it immediately runs against the past 30 days of data. Expect a burst of initial alerts if the query has broad coverage. |
 
 **Required event-unique columns by table type** ([MS Learn source](https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#required-columns-in-the-query-results)):
@@ -647,7 +648,21 @@ The script reads a JSON file containing an array of rule definitions:
 .\.github\skills\detection-authoring\Deploy-CustomDetections.ps1 -QueryFile .\queries\<domain>\<file>.md -OnlyIndex 1,3
 ```
 
-The converted KQL is **not executed** by the script. If the queries have not been run recently, test them first in Advanced Hunting (`query_file_wizard_links.py <file> --dry-run --refresh --emit-json temp/q.json`, then `RunAdvancedHuntingQuery`), and re-run after fixing or `--exclude-file`-ing failures. Tell the user what was skipped and why. The manual pieces (`--manifest-out`, `wizard_link.py validate`) remain available for custom flows, and the sign-in hand-off rule above still applies (async run, relay the device code at once).
+The script runs **no query** and compiles nothing; testing is your job and is **required before a real deploy** (next section). Tell the user what was skipped and why. The manual pieces (`--manifest-out`, `wizard_link.py validate`) remain available for custom flows, and the sign-in hand-off rule above still applies (async run, `ask_user` for the device code).
+
+### Test before you deploy (required for any bulk deploy)
+
+**"Tested" means the query was executed and its rows were reviewed. A `| getschema`, compile or column check is NOT a test** (it only proves the query parses and outputs the columns the rule needs; the wizard-link column check uses it, which is a different purpose). Never tell the user the queries were tested after a schema-only check; say "schema-checked" instead.
+
+For every rule in the manifest (`-QueryFile` writes `temp/<file>_tests.json`, one entry per rule in manifest order, each with `test_kql`: the detection-form query widened to the 30 days Advanced Hunting keeps; NRT rules are unchanged):
+
+1. **Run `test_kql` for real** with `RunAdvancedHuntingQuery` (parameter `kqlQuery`): get the **row count**, and the **daily volume** (`| summarize Rows = count(), Entities = dcount(<impacted entity column>) by bin(Timestamp, 1d)`) to estimate alerts per day against the 150-alerts-per-run cap.
+2. **Read the actual rows** (`| take 10` plus the top entities by count) and judge them: what is the benign explanation, which process, user, device or file dominates, is it plausibly noise?
+3. **Interpret by rule type:** 0 rows is the expected result for IOC and indicator sweeps and for rare-behavior detections, but it proves only "no hits in 30 days", not that the logic works; say so. Hits on a behavior rule must be explained before deploying. A rule that would exceed the alert cap, or that is dominated by one benign entity, needs tuning first (suggest the exclusion, do not silently add it).
+4. **Present one table** before asking to deploy: rule, schedule, rows in 30 days, distinct entities, alerts per day estimate, one-line verdict (**deploy**, **tune first**, **hold**), and any sample evidence. Deploy only the rules the user approves from that table (`-OnlyIndex`).
+5. A query that fails to run, or lacks a required column, gets **fixed or excluded** (`--exclude-file`), never deployed.
+
+Record what was run: the number of queries executed, and which returned rows. If time or the query-rate limit (45 calls per minute) prevents running everything, say which rules were **not** tested and do not deploy those without the user's explicit approval.
 
 ### Usage
 

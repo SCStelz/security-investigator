@@ -344,7 +344,8 @@ function New-ManifestFromQueryFile {
     $qfile = (Resolve-Path $Path).Path
 
     Write-Host "🧩 Building manifest from $([IO.Path]::GetFileName($qfile)) (cd_ready queries only; the file is not modified)..." -ForegroundColor White
-    & $python.Source (Join-Path $PSScriptRoot 'query_file_wizard_links.py') $qfile --dry-run --refresh --manifest-out $manifestFile 2>&1 | ForEach-Object { Write-Host "   $_" -ForegroundColor Gray }
+    $testsFile = Join-Path $tempDir "${stem}_tests.json"
+    & $python.Source (Join-Path $PSScriptRoot 'query_file_wizard_links.py') $qfile --dry-run --refresh --manifest-out $manifestFile --emit-json $testsFile 2>&1 | ForEach-Object { Write-Host "   $_" -ForegroundColor Gray }
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $manifestFile)) { throw "Could not build a manifest from $qfile (see output above)." }
 
     $rules = @(Get-Content $manifestFile -Raw | ConvertFrom-Json)
@@ -365,7 +366,7 @@ function New-ManifestFromQueryFile {
     $validate | ForEach-Object { Write-Host "   $_" -ForegroundColor Gray }
     if ($LASTEXITCODE -ne 0) { throw "Pre-flight validation failed; nothing was signed in or changed." }
 
-    Write-Host "   ℹ️  The converted KQL is not executed here. Test it in Advanced Hunting first if it has not been run recently.`n" -ForegroundColor DarkGray
+    Write-Host "   ⚠️  Not tested yet: this script compiles nothing and runs no query. Execute each rule's test_kql from $testsFile in Advanced Hunting (30-day window), review the rows, and only then deploy. A getschema or compile check is NOT a test.`n" -ForegroundColor Yellow
     return $manifestFile
 }
 

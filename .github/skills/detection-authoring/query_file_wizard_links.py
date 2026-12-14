@@ -18,7 +18,8 @@ Anything that cannot be converted safely is SKIPPED and listed (never guessed). 
 are left alone unless --refresh is given. Tokens are generated here, never typed by a model. Nothing is deployed.
 
 IDs look like `identity/aitm_threat_detection.md#3` (file relative to queries/, 0-based cd-metadata block index).
---emit-json writes every converted query (id, schedule, final KQL) so it can be executed in Advanced Hunting before the
+--emit-json writes every converted query (id, schedule, final KQL, and test_kql = the same query widened to ago(30d) for a
+real execution test) so it can be executed in Advanced Hunting before the
 links are applied; --exclude-file takes a text file of IDs (one per line) to leave out.
 --check verifies instead of writing: every cd_ready query must carry a link that decodes.
 """
@@ -856,7 +857,10 @@ def main() -> int:
         Path(args.report).write_text(json.dumps(slim, indent=1), encoding="utf-8")
     if args.emit_json:
         Path(args.emit_json).parent.mkdir(parents=True, exist_ok=True)
-        emit = [{"id": r["id"], "title": r.get("title"), "schedule": r["schedule"], "kql": r["kql"],
+        # test_kql: the detection-form query widened to the 30 days Advanced Hunting keeps, for a real execution test.
+        # NRT rules carry no time filter (Advanced Hunting already looks back 30 days), so they are unchanged.
+        widen = lambda kql: re.sub(r"ingestion_time\(\)\s*>\s*ago\(\s*\w+\s*\)", "ingestion_time() > ago(30d)", kql)
+        emit = [{"id": r["id"], "title": r.get("title"), "schedule": r["schedule"], "kql": r["kql"], "test_kql": widen(r["kql"]),
                  "columns": [a.get("column") or a["identifier"][:1].upper() + a["identifier"][1:] for a in r["rule"]["impactedAssets"]]}
                 for r in all_results if r["status"] == "ok"]
         Path(args.emit_json).write_text(json.dumps(emit), encoding="utf-8")
