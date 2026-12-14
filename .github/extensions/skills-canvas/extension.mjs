@@ -916,11 +916,15 @@ async function handle(req, res) {
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/findings/archives") {
-            json(res, 200, { archives: await listArchives(await ledger()) });
+            // With tenant separation on, archives from before the split sit in the original ledger. Offer them as a
+            // separate list so they can be browsed one file at a time instead of only as one big Legacy view.
+            const legacyArchives = (await tenantMode()) ? await listArchives(REPO_ROOT) : [];
+            json(res, 200, { archives: await listArchives(await ledger()), legacyArchives });
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/findings/archive") {
-            const a = await readArchive(await ledger(), url.searchParams.get("file") || "");
+            const wantLegacy = url.searchParams.get("scope") === "legacy" && (await tenantMode());
+            const a = await readArchive(wantLegacy ? REPO_ROOT : await ledger(), url.searchParams.get("file") || "");
             if (!a) {
                 json(res, 404, { ok: false, error: "archive not found" });
                 return;
@@ -929,6 +933,7 @@ async function handle(req, res) {
             json(res, 200, {
                 ok: true,
                 file: a.file,
+                legacy: wantLegacy,
                 archivedAt: a.archivedAt,
                 stamp: a.stamp,
                 count: a.count,

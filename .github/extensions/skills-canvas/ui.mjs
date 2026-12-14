@@ -2489,6 +2489,7 @@ let tenFilter = new Set(); // findings tenant filter (multi-select): tenant GUID
 let findSearch = ""; // findings tab free-text filter (lowercased)
 let archiveView = null; // when set, the Findings tab shows a read-only archive snapshot instead of the live ledger
 let ARCHIVES = []; // metadata for the archive-browser dropdown
+let LEGACY_ARCHIVES = []; // archives from before tenant separation (browsable one at a time while separation is on)
 let searchArchives = false; // when on + a search term is active, findings search spans live + all archives
 try { searchArchives = localStorage.getItem("mc.searchArchives") === "1"; } catch (e) {}
 let ALLFINDINGS = null; // cache of the live+archive aggregate for cross-archive search (null = needs fetch)
@@ -3181,7 +3182,7 @@ function renderFindings() {
         ? '<div class="arc-banner"><span class="ab-t">' + (archiveView.file === "__legacy__" ? "📦 Legacy (unassigned)" : "🌐 All tenants") + '</span>' +
           '<span class="ab-meta">read-only · ' + (archiveView.count != null ? archiveView.count : (archiveView.findings || []).length) + ' findings incl. archives</span>' +
           '<button class="btn ghost ab-back" id="arcBack">↩ Back to live</button></div>'
-        : '<div class="arc-banner"><span class="ab-t">🗄️ Archived snapshot</span>' +
+        : '<div class="arc-banner"><span class="ab-t">' + (archiveView.legacy ? '📦 Legacy archived snapshot' : '🗄️ Archived snapshot') + '</span>' +
         '<span class="ab-meta">' + esc(archiveView.stamp || archiveView.file || "") +
         ' · ' + (archiveView.count != null ? archiveView.count : (archiveView.findings || []).length) + ' findings</span>' +
         '<button class="btn ghost ab-back" id="arcBack">↩ Back to live</button></div>')
@@ -3377,11 +3378,20 @@ function renderArchiveSel() {
     const label = (a.stamp || a.file) + (a.count != null ? " · " + a.count : "");
     opts.push('<option value="' + esc(a.file) + '">🗄️ ' + esc(label) + '</option>');
   }
+  // Archives from before tenant separation: browsable one file at a time (read-only), not only as the combined Legacy view.
+  if (LEGACY_ARCHIVES.length) {
+    opts.push('<optgroup label="📦 Legacy (before tenant separation) · ' + LEGACY_ARCHIVES.length + '">');
+    for (const a of LEGACY_ARCHIVES) {
+      const label = (a.stamp || a.file) + (a.count != null ? " · " + a.count : "");
+      opts.push('<option value="legacy:' + esc(a.file) + '">🗄️ ' + esc(label) + '</option>');
+    }
+    opts.push('</optgroup>');
+  }
   sel.innerHTML = opts.join("");
-  sel.value = isScopeView() ? "" : (archiveView ? archiveView.file : "");
+  sel.value = isScopeView() ? "" : (archiveView ? (archiveView.legacy ? "legacy:" : "") + archiveView.file : "");
   sel.classList.toggle("active", !!archiveView && !isScopeView());
   // No snapshots yet → dim the control but keep it visible for discoverability.
-  sel.disabled = ARCHIVES.length === 0 && !archiveView;
+  sel.disabled = ARCHIVES.length === 0 && LEGACY_ARCHIVES.length === 0 && !archiveView;
 }
 
 let _lastArchivesRaw = null;
@@ -3391,7 +3401,7 @@ async function loadArchives() {
     const res = await fetch("/api/findings/archives");
     raw = await res.text();
   } catch (e) {
-    if (ARCHIVES.length) { ARCHIVES = []; renderArchiveSel(); }
+    if (ARCHIVES.length || LEGACY_ARCHIVES.length) { ARCHIVES = []; LEGACY_ARCHIVES = []; renderArchiveSel(); }
     return;
   }
   // Rebuilding the archive <select> on every 5s poll also closes it mid-click.
@@ -3400,15 +3410,19 @@ async function loadArchives() {
   try {
     const j = JSON.parse(raw);
     ARCHIVES = (j && j.archives) || [];
-  } catch (e) { ARCHIVES = []; }
+    LEGACY_ARCHIVES = (j && j.legacyArchives) || [];
+  } catch (e) { ARCHIVES = []; LEGACY_ARCHIVES = []; }
   renderArchiveSel();
 }
 
 // Fetch and display a read-only archive snapshot. Live ledger stays intact.
-async function viewArchive(file) {
-  if (!file) { exitArchive(); return; }
+// A value of "legacy:<file>" opens a snapshot from the pre-separation ledger.
+async function viewArchive(value) {
+  if (!value) { exitArchive(); return; }
+  const legacy = String(value).indexOf("legacy:") === 0;
+  const file = legacy ? String(value).slice(7) : value;
   try {
-    const res = await fetch("/api/findings/archive?file=" + encodeURIComponent(file));
+    const res = await fetch("/api/findings/archive?file=" + encodeURIComponent(file) + (legacy ? "&scope=legacy" : ""));
     if (!res.ok) throw new Error("not found");
     archiveView = await res.json();
   } catch (e) {
