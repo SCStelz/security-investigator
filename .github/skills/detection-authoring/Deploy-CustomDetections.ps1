@@ -68,7 +68,10 @@ param(
     [string]$TenantId,
 
     # Sign in with a device code instead of the browser (headless hosts). Falls back automatically if no browser window is available.
-    [switch]$UseDeviceCode
+    [switch]$UseDeviceCode,
+
+    # With a device code: do not copy it to the clipboard or open the sign-in page in the default browser.
+    [switch]$NoLaunch
 )
 
 Set-StrictMode -Version Latest
@@ -80,7 +83,7 @@ function Connect-GraphIfNeeded {
     . (Join-Path $PSScriptRoot 'Connect-TenantGraph.ps1')
     # Least privilege: a dry run only lists rules, so it asks for the read-only scope.
     $scope = if ($DryRun) { 'CustomDetection.Read.All' } else { 'CustomDetection.ReadWrite.All' }
-    Connect-TenantGraph -Scopes $scope -TenantId $TenantId -UseDeviceCode:$UseDeviceCode | Out-Null
+    Connect-TenantGraph -Scopes $scope -TenantId $TenantId -UseDeviceCode:$UseDeviceCode -NoLaunch:$NoLaunch | Out-Null
 }
 
 function Get-ExistingRules {

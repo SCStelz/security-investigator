@@ -9,23 +9,25 @@
 
       1. Expected tenant = -TenantId, otherwise tenant_id from the repo's config.json.
       2. An existing Graph context for a different tenant (or missing scopes) is disconnected.
-      3. Connect-MgGraph -TenantId <expected> -ContextScope Process: the token lives in memory for this
-         PowerShell process only, so it is never written to the shared cache and cannot leak into
-         another tenant's window. Cost: one sign-in per PowerShell process (run list and deploy in the
-         SAME pwsh session or script, not in separate pwsh calls).
+      3. Sign-in keeps the token in memory for this PowerShell process only (never the shared cache), so it
+         cannot leak into another tenant's window. Run list and deploy in the SAME pwsh session or script.
       4. The signed-in tenant is read back from Graph (/v1.0/organization) and must equal the
          expected tenant, otherwise the helper throws before any rule is created or changed. The tenant
          name, ID and default domain are printed so two similarly named tenants cannot be confused.
       5. The token's scopes are compared with the requested ones and extras are reported. They come from
          consent already granted to the Microsoft Graph Command Line Tools app in the tenant (Entra returns
-         every consented scope), not from the shared cache; -ContextScope does not remove them.
+         every consented scope), not from the shared cache.
 
-    Headless hosts (agent terminals, SSH, no browser window): interactive sign-in fails with
-    "A window handle must be configured". Use -UseDeviceCode, or let the helper fall back to the device
-    code automatically. A device code expires after about 2 minutes: the SDK then throws "Authentication
-    timed out after 120 seconds" and does NOT issue a new code by itself. The helper therefore catches that
-    timeout and requests a fresh code, up to -MaxDeviceCodeAttempts (default 3), printing each one. The
-    sign-in output MUST stay visible: never pipe it to Out-Null.
+    Sign-in methods
+      - Browser (default): Connect-MgGraph interactive, token in memory (-ContextScope Process).
+      - Device code (-UseDeviceCode, and the automatic fallback in hosts with no browser window, which fail
+        with "A window handle must be configured"): the helper runs the OAuth device-code flow itself
+        instead of the SDK's, because the SDK gives up after 120 seconds while Microsoft's code is valid for
+        15 minutes. It prints the code and URL FIRST, copies the code to the clipboard and opens the sign-in
+        page in the default browser (skip both with -NoLaunch), then polls until the code is used or expires
+        (a fresh code is requested up to -MaxDeviceCodeAttempts times), and passes the token to
+        Connect-MgGraph -AccessToken. The token is not refreshed: re-run the sign-in for a session longer
+        than about an hour.
 
     Dot-source it, then call Connect-TenantGraph:
         . "$PSScriptRoot\Connect-TenantGraph.ps1"
@@ -49,17 +51,86 @@ function Get-ExpectedTenantId {
     throw "No tenant to connect to: pass -TenantId <guid> or set tenant_id in config.json (repo root)."
 }
 
+function Get-OAuthErrorCode {
+    param($ErrorRecord)
+    try {
+        $body = $ErrorRecord.ErrorDetails.Message
+        if (-not $body) {
+            $stream = $ErrorRecord.Exception.Response.GetResponseStream()
+            $body = (New-Object IO.StreamReader($stream)).ReadToEnd()
+        }
+        return [string](($body | ConvertFrom-Json).error)
+    }
+    catch { return '' }
+}
+
+# Runs the OAuth device-code flow and returns an access token. Prints the code before anything else.
+function Get-DeviceCodeAccessToken {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$TenantId,
+        [Parameter(Mandatory)][string[]]$Scopes,
+        [switch]$NoLaunch
+    )
+
+    # Public client of "Microsoft Graph Command Line Tools" (the Graph PowerShell SDK app).
+    $clientId = '14d82eec-204b-4c2f-b7e8-296a70dab67e'
+    $authority = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0"
+    $scopeText = (($Scopes | ForEach-Object { "https://graph.microsoft.com/$_" }) + 'offline_access') -join ' '
+    $dc = Invoke-RestMethod -Method Post -Uri "$authority/devicecode" -ContentType 'application/x-www-form-urlencoded' `
+        -Body @{ client_id = $clientId; scope = $scopeText }
+
+    $minutes = [math]::Max(1, [int]($dc.expires_in / 60))
+    Write-Host ""
+    Write-Host "================ ACTION REQUIRED: SIGN IN TO MICROSOFT GRAPH ================" -ForegroundColor Cyan
+    Write-Host "  Tenant : $TenantId" -ForegroundColor Cyan
+    Write-Host "  Open   : $($dc.verification_uri)" -ForegroundColor Cyan
+    Write-Host "  Code   : $($dc.user_code)" -ForegroundColor Yellow
+    Write-Host "  Valid  : about $minutes minutes. Use an account that belongs to this tenant." -ForegroundColor Cyan
+    if (-not $NoLaunch) {
+        $done = @()
+        try { Set-Clipboard -Value $dc.user_code; $done += 'code copied to the clipboard' } catch { }
+        try { Start-Process $dc.verification_uri; $done += 'sign-in page opened in your default browser' } catch { }
+        if ($done) { Write-Host "  Also   : $($done -join '; ') (use -NoLaunch to skip)." -ForegroundColor DarkGray }
+    }
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host ""
+
+    $deadline = (Get-Date).AddSeconds([int]$dc.expires_in)
+    $interval = [int]$dc.interval
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds $interval
+        try {
+            $tok = Invoke-RestMethod -Method Post -Uri "$authority/token" -ContentType 'application/x-www-form-urlencoded' `
+                -Body @{ grant_type = 'urn:ietf:params:oauth:grant-type:device_code'; client_id = $clientId; device_code = $dc.device_code }
+            return $tok.access_token
+        }
+        catch {
+            switch (Get-OAuthErrorCode $_) {
+                'authorization_pending' { }
+                'slow_down' { $interval += 5 }
+                'expired_token' { throw 'DEVICE_CODE_EXPIRED' }
+                'authorization_declined' { throw 'Sign-in was declined. Nothing was changed.' }
+                default { throw }
+            }
+        }
+    }
+    throw 'DEVICE_CODE_EXPIRED'
+}
+
 function Connect-TenantGraph {
     [CmdletBinding()]
     param(
         [string[]]$Scopes = @('CustomDetection.ReadWrite.All'),
         [string]$TenantId,
-        # Process = token kept in memory only (tenant-safe). CurrentUser = shared ~/.graph cache (not recommended with several tenants).
+        # Process = token kept in memory only (tenant-safe). CurrentUser = shared ~/.graph cache (not recommended with several tenants). Browser sign-in only.
         [ValidateSet('Process', 'CurrentUser')]
         [string]$ContextScope = 'Process',
         # Skip the browser and sign in with a device code (headless hosts). Also used automatically if the browser sign-in is unavailable.
         [switch]$UseDeviceCode,
-        # A device code lapses after about 2 minutes and the SDK does not issue a new one; retry this many times in total.
+        # Do not copy the device code to the clipboard or open the sign-in page in the default browser.
+        [switch]$NoLaunch,
+        # A device code is valid for about 15 minutes; if it lapses, request a new one up to this many times in total.
         [ValidateRange(1, 5)]
         [int]$MaxDeviceCodeAttempts = 3
     )
@@ -68,19 +139,19 @@ function Connect-TenantGraph {
 
     $deviceSignIn = {
         for ($attempt = 1; $attempt -le $MaxDeviceCodeAttempts; $attempt++) {
-            Write-Host "ACTION REQUIRED - device code sign-in (attempt $attempt of $MaxDeviceCodeAttempts) for tenant ${expected}: open the page shown below and enter the code within about 2 minutes." -ForegroundColor Cyan
             try {
-                Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -UseDeviceCode -NoWelcome | Out-Host
+                $token = Get-DeviceCodeAccessToken -TenantId $expected -Scopes $Scopes -NoLaunch:$NoLaunch
+                Connect-MgGraph -AccessToken (ConvertTo-SecureString $token -AsPlainText -Force) -NoWelcome | Out-Null
                 return
             }
             catch {
-                if ($_.Exception.Message -match 'timed out|inactivity' -and $attempt -lt $MaxDeviceCodeAttempts) {
-                    Write-Host "The device code expired before sign-in. Requesting a new code..." -ForegroundColor Yellow
+                if ($_.Exception.Message -ne 'DEVICE_CODE_EXPIRED') { throw }
+                if ($attempt -lt $MaxDeviceCodeAttempts) {
+                    Write-Host "The device code expired before sign-in. Requesting a new code (attempt $($attempt + 1) of $MaxDeviceCodeAttempts)..." -ForegroundColor Yellow
                 }
-                elseif ($_.Exception.Message -match 'timed out|inactivity') {
-                    throw "Device code sign-in timed out $MaxDeviceCodeAttempts times. Nothing was changed. Re-run when someone is ready to enter the code."
+                else {
+                    throw "Device code sign-in expired $MaxDeviceCodeAttempts times. Nothing was changed. Re-run when someone is ready to sign in."
                 }
-                else { throw }
             }
         }
     }
