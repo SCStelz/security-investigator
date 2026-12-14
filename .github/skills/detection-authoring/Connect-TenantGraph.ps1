@@ -68,7 +68,7 @@ function Connect-TenantGraph {
 
     $deviceSignIn = {
         for ($attempt = 1; $attempt -le $MaxDeviceCodeAttempts; $attempt++) {
-            Write-Host "Device code sign-in (attempt $attempt of $MaxDeviceCodeAttempts): open the page shown below and enter the code within about 2 minutes." -ForegroundColor Cyan
+            Write-Host "ACTION REQUIRED - device code sign-in (attempt $attempt of $MaxDeviceCodeAttempts) for tenant ${expected}: open the page shown below and enter the code within about 2 minutes." -ForegroundColor Cyan
             try {
                 Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -UseDeviceCode -NoWelcome | Out-Host
                 return
