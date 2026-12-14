@@ -543,6 +543,10 @@ export function renderPage(prefs = {}) {
     border-radius: 12px; padding: 11px 14px; margin-bottom: 10px; }
   .pcard.q-complete { border-left-color: #3fb950; }
   .pcard.q-partial { border-left-color: #d29922; }
+  .pcard.pv-tp { border-left-color: #f85149; }
+  .pcard.pv-fp { border-left-color: #3fb950; }
+  .pcard.pv-benign { border-left-color: #388bfd; }
+  .pcard.pv-inc { border-left-color: #d29922; }
   .pcard.mine { box-shadow: inset 0 0 0 1px #388bfd44; }
   .pc-h { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
   .pc-title { font-weight: 640; font-size: 13.5px; word-break: break-word; }
@@ -4704,6 +4708,11 @@ function renderPercHead() {
     : "Only sessions you started (no initiator could be guessed on this machine yet)";
 }
 
+function percVerdictClass(it) {
+  if (!it.verdict) return "";
+  return " pv-" + ({ TP: "tp", FP: "fp", BENIGN: "benign" }[it.verdict.kind] || "inc");
+}
+
 function percVerdictBadge(it) {
   const v = it.verdict;
   if (!v) return "";
@@ -4755,7 +4764,7 @@ function percInvestigate(it) {
 
 function buildPercCard(it) {
   const card = document.createElement("div");
-  card.className = "pcard q-" + it.quality + (it.mine ? " mine" : "");
+  card.className = "pcard q-" + it.quality + (it.mine ? " mine" : "") + percVerdictClass(it);
   const acts = [];
   const addAct = function (a, cls, text) {
     acts.push(a);
