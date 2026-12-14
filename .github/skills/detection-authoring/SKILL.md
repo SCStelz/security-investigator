@@ -474,6 +474,7 @@ python .github/skills/detection-authoring/query_file_wizard_links.py queries/<do
 #   --cols-file cols.json      {id: {cols:[...]}} from run_ah_columns.py -> computes required columns per table family, maps device entities to deviceId on Defender tables
 #   --only-ids ids.json        process only these query IDs and leave every other link untouched
 #   --exclude-file ids.txt     skip queries that failed execution testing
+#   --manifest-out m.json      write the converted rules as a Deploy-CustomDetections manifest (only status "ok" rules; add --refresh when links already exist, and --dry-run to leave the .md untouched)
 # Execute the converted queries and get their output columns (Device* tables via your `az login`; see the script docstring for other tables):
 python .github/skills/detection-authoring/query_file_wizard_links.py queries --dry-run --refresh --emit-json temp/all_q.json --quiet
 python .github/skills/detection-authoring/run_ah_columns.py temp/all_q.json temp/cols.json --only-device
@@ -633,6 +634,22 @@ The script reads a JSON file containing an array of rule definitions:
     }
 ]
 ```
+
+### Bulk-deploy the `cd_ready` queries of a query file
+
+**Never hand-decode wizard links or hand-write a manifest from a `queries/` file.** The helper builds the manifest from the file's `cd-metadata` blocks (the same conversion the links use: NRT/scheduled adaptation, entity mappings, `DeviceId` upgrade), and the manifest feeds `Deploy-CustomDetections.ps1` directly:
+
+```powershell
+# 1. Build the manifest (no change to the .md; --refresh so already-linked queries are rebuilt, not skipped)
+python .github/skills/detection-authoring/query_file_wizard_links.py queries/<domain>/<file>.md --dry-run --refresh --manifest-out temp/<name>_manifest.json
+# 2. Pre-flight the rules (exit 0 / PASS per rule)
+python .github/skills/detection-authoring/wizard_link.py validate temp/<name>_manifest.json
+# 3. Test the converted detection-form KQL in Advanced Hunting first (--emit-json, then run_ah_columns.py or RunAdvancedHuntingQuery), and drop failing queries with --exclude-file
+# 4. Dry run, then the real deploy (only on explicit deploy wording): see Usage below
+.\.github\skills\detection-authoring\Deploy-CustomDetections.ps1 -ManifestPath .\temp\<name>_manifest.json -DryRun
+```
+
+Queries with `cd_ready: false`, or that the helper cannot convert safely, are skipped and listed; deploy only what the manifest contains and tell the user what was skipped and why.
 
 ### Usage
 
@@ -1227,7 +1244,7 @@ This explicitly documents the assessment so the detection skill doesn't re-evalu
 ### How the detection skill consumes cd-metadata
 
 1. **User says "deploy query 8 as a custom detection"** → Skill reads the query file, finds the cd-metadata block for Query 8
-2. **Pre-populates manifest entry** from cd-metadata fields (schedule, category, severity, title, impactedAssets)
+2. **Pre-populates manifest entry** from cd-metadata fields (schedule, category, severity, title, impactedAssets). For one or many queries of a file, run `query_file_wizard_links.py <file> --dry-run --refresh --manifest-out temp/<name>.json` (see [Bulk-deploy](#bulk-deploy-the-cd_ready-queries-of-a-query-file)) instead of building entries by hand
 3. **Applies [Query Adaptation Checklist](#query-adaptation-checklist)** to the Sentinel KQL query in that section
 4. **Writes manifest JSON** to `temp/` for review. Only deploys via Graph API if the user explicitly requested deployment (see [Deployment Gate](#deployment-workflow))
 
