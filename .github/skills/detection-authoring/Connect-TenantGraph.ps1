@@ -22,8 +22,10 @@
 
     Headless hosts (agent terminals, SSH, no browser window): interactive sign-in fails with
     "A window handle must be configured". Use -UseDeviceCode, or let the helper fall back to the device
-    code automatically. A device code expires after about 2 minutes ("timed out after 120 seconds"); a new
-    code is then issued and the sign-in output MUST stay visible. Never pipe the sign-in to Out-Null.
+    code automatically. A device code expires after about 2 minutes: the SDK then throws "Authentication
+    timed out after 120 seconds" and does NOT issue a new code by itself. The helper therefore catches that
+    timeout and requests a fresh code, up to -MaxDeviceCodeAttempts (default 3), printing each one. The
+    sign-in output MUST stay visible: never pipe it to Out-Null.
 
     Dot-source it, then call Connect-TenantGraph:
         . "$PSScriptRoot\Connect-TenantGraph.ps1"
@@ -56,10 +58,32 @@ function Connect-TenantGraph {
         [ValidateSet('Process', 'CurrentUser')]
         [string]$ContextScope = 'Process',
         # Skip the browser and sign in with a device code (headless hosts). Also used automatically if the browser sign-in is unavailable.
-        [switch]$UseDeviceCode
+        [switch]$UseDeviceCode,
+        # A device code lapses after about 2 minutes and the SDK does not issue a new one; retry this many times in total.
+        [ValidateRange(1, 5)]
+        [int]$MaxDeviceCodeAttempts = 3
     )
 
     $expected = Get-ExpectedTenantId -TenantId $TenantId
+
+    $deviceSignIn = {
+        for ($attempt = 1; $attempt -le $MaxDeviceCodeAttempts; $attempt++) {
+            Write-Host "Device code sign-in (attempt $attempt of $MaxDeviceCodeAttempts): open the page shown below and enter the code within about 2 minutes." -ForegroundColor Cyan
+            try {
+                Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -UseDeviceCode -NoWelcome | Out-Host
+                return
+            }
+            catch {
+                if ($_.Exception.Message -match 'timed out|inactivity' -and $attempt -lt $MaxDeviceCodeAttempts) {
+                    Write-Host "The device code expired before sign-in. Requesting a new code..." -ForegroundColor Yellow
+                }
+                elseif ($_.Exception.Message -match 'timed out|inactivity') {
+                    throw "Device code sign-in timed out $MaxDeviceCodeAttempts times. Nothing was changed. Re-run when someone is ready to enter the code."
+                }
+                else { throw }
+            }
+        }
+    }
 
     $ctx = Get-MgContext
     if ($ctx) {
@@ -79,8 +103,7 @@ function Connect-TenantGraph {
     if (-not $ctx) {
         Write-Host "Signing in to Microsoft Graph for tenant $expected (token kept in memory only)..." -ForegroundColor Cyan
         if ($UseDeviceCode) {
-            Write-Host "Device code sign-in: open the page shown below and enter the code. Each code expires after about 2 minutes; a new one is printed if it lapses." -ForegroundColor Cyan
-            Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -UseDeviceCode -NoWelcome | Out-Host
+            & $deviceSignIn
         }
         else {
             try {
@@ -88,8 +111,8 @@ function Connect-TenantGraph {
             }
             catch {
                 if ($_.Exception.Message -match 'window handle|InteractiveBrowser|browser') {
-                    Write-Host "Browser sign-in is not available in this host. Falling back to a device code (expires after about 2 minutes; a new one is printed if it lapses)." -ForegroundColor Yellow
-                    Connect-MgGraph -TenantId $expected -Scopes $Scopes -ContextScope $ContextScope -UseDeviceCode -NoWelcome | Out-Host
+                    Write-Host "Browser sign-in is not available in this host. Falling back to a device code." -ForegroundColor Yellow
+                    & $deviceSignIn
                 }
                 else { throw }
             }
