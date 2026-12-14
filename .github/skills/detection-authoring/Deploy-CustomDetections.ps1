@@ -27,6 +27,11 @@
 .PARAMETER OnlyIndex
     With -QueryFile: deploy only these rules, numbered 1..N in the order the script prints them.
 
+.PARAMETER VerifyOnly
+    Read-only check of rules that were already deployed: finds each manifest rule in the tenant by displayName and
+    compares the saved rule with what the manifest or query file generates (display name, schedule, enabled, query
+    text, severity, impactedAssets, entity mappings when returned). Creates nothing; uses the read-only scope.
+
 .PARAMETER DryRun
     List rules to deploy without creating them. Shows status (New/Exists), schedule, and severity for each rule.
 
@@ -62,6 +67,10 @@ param(
 
     [switch]$DryRun,
 
+    # Read-only: do not create anything; read back the rules that already exist in the tenant (matched by displayName)
+    # and compare them with what this manifest or query file would generate. Uses the read-only scope.
+    [switch]$VerifyOnly,
+
     [switch]$Force,
 
     # Target tenant GUID. Defaults to tenant_id in config.json; deployment aborts if Graph signs in to a different tenant.
@@ -81,8 +90,8 @@ $ErrorActionPreference = 'Stop'
 
 function Connect-GraphIfNeeded {
     . (Join-Path $PSScriptRoot 'Connect-TenantGraph.ps1')
-    # Least privilege: a dry run only lists rules, so it asks for the read-only scope.
-    $scope = if ($DryRun) { 'CustomDetection.Read.All' } else { 'CustomDetection.ReadWrite.All' }
+    # Least privilege: a dry run or verify-only run only reads rules, so it asks for the read-only scope.
+    $scope = if ($DryRun -or $VerifyOnly) { 'CustomDetection.Read.All' } else { 'CustomDetection.ReadWrite.All' }
     Connect-TenantGraph -Scopes $scope -TenantId $TenantId -UseDeviceCode:$UseDeviceCode -NoLaunch:$NoLaunch | Out-Null
 }
 
@@ -441,6 +450,25 @@ Write-Host "📊 Found $($existingRules.Count) existing rule(s) in tenant`n" -Fo
 # Process each rule
 $results = @()
 $index = 0
+
+if ($VerifyOnly) {
+    Write-Host "🔎 VERIFY ONLY: reading back existing rules and comparing them with this manifest (nothing is created or changed)`n" -ForegroundColor Yellow
+    foreach ($rule in $manifest) {
+        $index++
+        $match = @($existingRules | Where-Object { $_.displayName -ieq $rule.displayName }) | Select-Object -First 1
+        if (-not $match) {
+            Write-Host "[$index/$($manifest.Count)] $($rule.displayName)`n   ❓ Not found in the tenant" -ForegroundColor Yellow
+            $results += [pscustomobject]@{ Name = $rule.displayName; Status = 'NotFound'; Id = $null; Verified = '' }
+            continue
+        }
+        $verified = Test-CreatedRule -Id $match.id -Body (Build-RuleBody -Rule $rule)
+        Write-Host "[$index/$($manifest.Count)] $($rule.displayName)`n   🔎 Rule $($match.id): $verified" -ForegroundColor $(if ($verified -eq 'OK') { 'Green' } else { 'Yellow' })
+        $results += [pscustomobject]@{ Name = $rule.displayName; Status = 'Existing'; Id = $match.id; Verified = $verified }
+    }
+    $ok = @($results | Where-Object { $_.Verified -eq 'OK' }).Count
+    Write-Host "`n   Read back OK: $ok of $($manifest.Count)`n" -ForegroundColor $(if ($ok -eq $manifest.Count) { 'Green' } else { 'Yellow' })
+    return $results
+}
 
 foreach ($rule in $manifest) {
     $index++
