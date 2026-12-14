@@ -16,7 +16,9 @@
       4. The signed-in tenant is read back from Graph (/v1.0/organization) and must equal the
          expected tenant, otherwise the helper throws before any rule is created or changed. The tenant
          name, ID and default domain are printed so two similarly named tenants cannot be confused.
-      5. The session scopes are compared with the requested ones; extra privileged scopes are reported.
+      5. The token's scopes are compared with the requested ones and extras are reported. They come from
+         consent already granted to the Microsoft Graph Command Line Tools app in the tenant (Entra returns
+         every consented scope), not from the shared cache; -ContextScope does not remove them.
 
     Headless hosts (agent terminals, SSH, no browser window): interactive sign-in fails with
     "A window handle must be configured". Use -UseDeviceCode, or let the helper fall back to the device
@@ -105,10 +107,10 @@ function Connect-TenantGraph {
 
     Write-Host "Graph tenant confirmed: $($org.displayName) | $domain | $($org.id) | as $($ctx.Account)" -ForegroundColor Green
 
-    # Least privilege: a Process-scope session should carry only what was requested (plus OIDC basics).
+    # Informational: Entra returns every scope already consented for this app and user, not only the requested ones.
     $extra = @($ctx.Scopes | Where-Object { $Scopes -notcontains $_ -and $_ -notin @('openid', 'profile', 'offline_access', 'email') })
     if ($extra.Count -gt 0) {
-        Write-Host "Note: this session carries $($extra.Count) scope(s) beyond the requested ones (for example $((($extra | Select-Object -First 3) -join ', '))). That is typical of a shared-cache session; start a new PowerShell process and use -ContextScope Process for a least-privilege session." -ForegroundColor Yellow
+        Write-Host "Note: the token carries $($extra.Count) scope(s) beyond the $($Scopes.Count) requested (for example $((($extra | Select-Object -First 3) -join ', '))). A new process or -ContextScope Process does not remove them: Entra includes every scope already consented to the Microsoft Graph Command Line Tools app for this user or tenant. To review or revoke them: Entra admin center > Enterprise applications > Microsoft Graph Command Line Tools > Permissions. For a least-privilege workflow, consider a dedicated app registration (Connect-MgGraph -ClientId)." -ForegroundColor Yellow
     }
 
     return $ctx
