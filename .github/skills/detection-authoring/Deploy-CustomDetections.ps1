@@ -297,6 +297,46 @@ function Build-RuleBody {
     return $body | ConvertTo-Json -Depth 10
 }
 
+function Test-CreatedRule {
+    # Read the saved rule back in the same session (no second sign-in) and compare it with what was sent.
+    param([string]$Id, [string]$Body)
+
+    try {
+        $sent = $Body | ConvertFrom-Json
+        $saved = Invoke-MgGraphRequest -Method GET -Uri "/beta/security/rules/detectionRules/$Id" -OutputType PSObject
+        $problems = @()
+        $norm = { param($q) (([string]$q) -replace "`r`n", "`n").Trim() }
+
+        if ($saved.displayName -ne $sent.displayName) { $problems += 'displayName differs' }
+        if (-not $saved.isEnabled) { $problems += 'rule is not enabled' }
+        if ([string]$saved.schedule.period -ne [string]$sent.schedule.period) { $problems += "schedule $($saved.schedule.period) (sent $($sent.schedule.period))" }
+        if ((& $norm $saved.queryCondition.queryText) -ne (& $norm $sent.queryCondition.queryText)) { $problems += 'query text differs' }
+
+        $tpl = $saved.detectionAction.alertTemplate
+        if ($tpl.severity -ne $sent.detectionAction.alertTemplate.severity) { $problems += 'severity differs' }
+        if (@($tpl.impactedAssets).Count -lt @($sent.detectionAction.alertTemplate.impactedAssets).Count) { $problems += 'impactedAssets were dropped' }
+
+        # entityMappings: when the API returns them, every entity type sent with columns must come back with columns.
+        # (If the field is not returned at all, the impactedAssets check above is the signal; see Pitfall 19.)
+        if ($tpl.PSObject.Properties['entityMappings']) {
+            foreach ($p in $sent.detectionAction.alertTemplate.entityMappings.PSObject.Properties) {
+                if (@($p.Value).Count -eq 0) { continue }
+                $back = $null
+                $em = $tpl.entityMappings
+                if ($em -is [System.Collections.IDictionary]) { if ($em.Contains($p.Name)) { $back = $em[$p.Name] } }
+                elseif ($em) { $prop = $em.PSObject.Properties[$p.Name]; if ($prop) { $back = $prop.Value } }
+                $backCount = if ($null -eq $back) { 0 } else { @($back).Count }
+                if ($backCount -lt @($p.Value).Count) { $problems += "entityMappings.$($p.Name) incomplete" }
+            }
+        }
+        if (@($saved.detectionAction.responseActions).Count -gt 0) { $problems += 'responseActions are not empty' }
+
+        if ($problems.Count) { return "MISMATCH: $($problems -join '; ')" }
+        return 'OK'
+    }
+    catch { return "VERIFY ERROR: $($_.Exception.Message)" }
+}
+
 function Deploy-SingleRule {
     param(
         [string]$Body,
@@ -443,7 +483,9 @@ foreach ($rule in $manifest) {
         if ($deployResult.Error) {
             Write-Host "   ⚠️  Note: $($deployResult.Error)" -ForegroundColor Yellow
         }
-        $results += [pscustomobject]@{ Name = $rule.displayName; Status = "Created"; Id = $deployResult.Id }
+        $verified = Test-CreatedRule -Id $deployResult.Id -Body $body
+        Write-Host "   🔎 Read back: $verified" -ForegroundColor $(if ($verified -eq 'OK') { 'Green' } else { 'Yellow' })
+        $results += [pscustomobject]@{ Name = $rule.displayName; Status = "Created"; Id = $deployResult.Id; Verified = $verified }
     }
     else {
         Write-Host "   ❌ Failed: $($deployResult.Error)" -ForegroundColor Red
@@ -468,6 +510,8 @@ else {
     Write-Host "   Created:  $created" -ForegroundColor Green
     Write-Host "   Skipped:  $skipped" -ForegroundColor Yellow
     Write-Host "   Failed:   $failed" -ForegroundColor Red
+    $notOk = @($results | Where-Object { $_.Status -eq 'Created' -and $_.Verified -ne 'OK' })
+    Write-Host "   Read back OK: $($created - $notOk.Count) of $created" -ForegroundColor $(if ($notOk.Count) { 'Yellow' } else { 'Green' })
 }
 
 Write-Host ""

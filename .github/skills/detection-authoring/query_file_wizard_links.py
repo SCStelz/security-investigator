@@ -113,6 +113,14 @@ def clean_title(heading: str) -> str:
     return plain(h)
 
 
+def display_name(title: str) -> str:
+    """Rule displayName per the naming convention: a colon is the only sub-separator (no em/en dash)."""
+    parts = re.split(r"\s*[\u2013\u2014]\s*", title.strip(), maxsplit=1)
+    if len(parts) == 2 and parts[0] and parts[1]:
+        return f"{parts[0]}: {re.sub(r'\s*[\u2013\u2014]\s*', ', ', parts[1])}"
+    return title
+
+
 def query_number(heading: str) -> str | None:
     m = re.match(r"^(?:Query|Hunt|Detection)\s*(\d+[A-Za-z]?)\b", heading, flags=re.I)
     return m.group(1) if m else None
@@ -683,6 +691,12 @@ def process_file(path: Path, args, exclude: set[str], annotate: dict[str, dict])
                 raise Skip("no impacted entity could be determined")
             info = annotate.get(entry["id"]) or {}
             need = list(info.get("miss") or [])
+            if not info.get("cols") and MDE_TABLE_RE.search(strip_comments(cd_kql)) and re.search(r"\|\s*project\b[^\n]*\bDeviceId\b", cd_kql):
+                # no executed column list, but the final projection itself names DeviceId: bind device entities by ID
+                for a in assets:
+                    if a["type"] == "device" and a["identifier"] != "deviceId":
+                        a["identifier"], a["column"] = "deviceId", "DeviceId"
+                        notes.append("device entity set to deviceId (MDE table; projection includes DeviceId)")
             if info.get("cols"):
                 if info.get("auto"):
                     need = required_missing(cd_kql, info["cols"])
@@ -702,7 +716,7 @@ def process_file(path: Path, args, exclude: set[str], annotate: dict[str, dict])
                         need.append(c)
             alert_title = trim_placeholders(str(meta.get("title") or title))
             rule = {
-                "displayName": title,
+                "displayName": display_name(title),
                 "title": alert_title,
                 "queryText": cd_kql,
                 "schedule": sched,
