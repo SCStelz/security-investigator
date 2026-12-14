@@ -332,24 +332,32 @@ function Test-CreatedRule {
 
         $tpl = $saved.detectionAction.alertTemplate
         if ($tpl.severity -ne $sent.detectionAction.alertTemplate.severity) { $problems += 'severity differs' }
-        if (@($tpl.impactedAssets).Count -lt @($sent.detectionAction.alertTemplate.impactedAssets).Count) { $problems += 'impactedAssets were dropped' }
-
-        # entityMappings: when the API returns them, every entity type sent with columns must come back with columns.
-        # (If the field is not returned at all, the impactedAssets check above is the signal; see Pitfall 19.)
-        if ($tpl.PSObject.Properties['entityMappings']) {
-            foreach ($p in $sent.detectionAction.alertTemplate.entityMappings.PSObject.Properties) {
+        # Entity binding. entityMappings is the real binding (Pitfall 19) and the API may legitimately return impactedAssets
+        # empty for some identifiers (for example servicePrincipalId), so when entityMappings come back they decide;
+        # only when they are not returned does an empty impactedAssets count as a dropped binding.
+        $sentTpl = $sent.detectionAction.alertTemplate
+        $assetsBack = @($tpl.impactedAssets).Count
+        $observed = "impactedAssets=$assetsBack"
+        if ($tpl.PSObject.Properties['entityMappings'] -and $tpl.entityMappings) {
+            $em = $tpl.entityMappings
+            $parts = @()
+            foreach ($p in $sentTpl.entityMappings.PSObject.Properties) {
                 if (@($p.Value).Count -eq 0) { continue }
                 $back = $null
-                $em = $tpl.entityMappings
                 if ($em -is [System.Collections.IDictionary]) { if ($em.Contains($p.Name)) { $back = $em[$p.Name] } }
-                elseif ($em) { $prop = $em.PSObject.Properties[$p.Name]; if ($prop) { $back = $prop.Value } }
+                else { $prop = $em.PSObject.Properties[$p.Name]; if ($prop) { $back = $prop.Value } }
                 $backCount = if ($null -eq $back) { 0 } else { @($back).Count }
+                $parts += "$($p.Name)=$backCount"
                 if ($backCount -lt @($p.Value).Count) { $problems += "entityMappings.$($p.Name) incomplete" }
             }
+            if ($parts) { $observed += "; entityMappings: $($parts -join ', ')" }
+        }
+        elseif ($assetsBack -lt @($sentTpl.impactedAssets).Count) {
+            $problems += 'impactedAssets were dropped and entityMappings were not returned to confirm the binding'
         }
         if (@($saved.detectionAction.responseActions).Count -gt 0) { $problems += 'responseActions are not empty' }
 
-        if ($problems.Count) { return "MISMATCH: $($problems -join '; ')" }
+        if ($problems.Count) { return "MISMATCH: $($problems -join '; ') [observed: $observed]" }
         return 'OK'
     }
     catch { return "VERIFY ERROR: $($_.Exception.Message)" }
