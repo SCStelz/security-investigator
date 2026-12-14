@@ -550,6 +550,11 @@ export function renderPage(prefs = {}) {
   .pc-q { font-size: 10.5px; border-radius: 6px; padding: 1px 7px; border: 1px solid var(--border); cursor: help; }
   .pc-q.q-complete { color: #9be6ac; background: #16321f; border-color: #3fb950; }
   .pc-q.q-partial { color: #f2d98a; background: #2a2713; border-color: #6b5a1e; }
+  .pc-v { font-size: 10.5px; border-radius: 6px; padding: 1px 7px; border: 1px solid var(--border); cursor: help; }
+  .pc-v.v-tp { color: #ff9aa6; background: #3a1a1e; border-color: #f85149; }
+  .pc-v.v-fp { color: #9be6ac; background: #16321f; border-color: #3fb950; }
+  .pc-v.v-benign { color: #79c0ff; background: #14243a; border-color: #388bfd; }
+  .pc-v.v-inc { color: #f2d98a; background: #2a2713; border-color: #6b5a1e; }
   .pc-meta { color: var(--muted); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
   .pc-meta .me { color: #79c0ff; }
   .pc-meta a.psid { color: var(--hl); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; }
@@ -4647,7 +4652,7 @@ function percVisible(it) {
   if (it.quality === "partial" && !percPartial) return false;
   if (percMine && !it.mine) return false;
   if (percSearch) {
-    const hay = [it.title, it.subtitle, it.inputValue, it.playbookName, it.initiator, it.sessionId, it.summary].join(" ").toLowerCase();
+    const hay = [it.title, it.subtitle, it.inputValue, it.playbookName, it.initiator, it.sessionId, it.summary, it.verdict && it.verdict.classification].join(" ").toLowerCase();
     if (hay.indexOf(percSearch) < 0) return false;
   }
   return true;
@@ -4697,6 +4702,18 @@ function renderPercHead() {
   document.getElementById("pMine").title = P.mineId
     ? "Only sessions started by " + P.mineId + " (guessed from the sessions your skills indexed here; override with the mc.perception.initiator preference)"
     : "Only sessions you started (no initiator could be guessed on this machine yet)";
+}
+
+function percVerdictBadge(it) {
+  const v = it.verdict;
+  if (!v) return "";
+  const map = { TP: ["v-tp", "\uD83D\uDD34 True positive"], FP: ["v-fp", "\uD83D\uDFE2 False positive"], BENIGN: ["v-benign", "\uD83D\uDD35 Benign"] };
+  const m = map[v.kind] || ["v-inc", "\uD83D\uDFE1 Inconclusive"];
+  const label = v.kind === "OTHER" && v.classification ? "\uD83D\uDFE1 " + v.classification : m[1];
+  const tip = "Perception's verdict for this alert: " + (v.classification || "no classification") +
+    ". This is Perception's assessment [asserted]; it is not Defender's classification" +
+    (m[0] === "v-inc" ? " and is not a verdict, so do not treat it as clean or malicious." : ".");
+  return '<span class="pc-v ' + m[0] + '" title="' + esc(tip) + '">' + esc(label) + "</span>";
 }
 
 function percQualityBadge(it) {
@@ -4758,7 +4775,7 @@ function buildPercCard(it) {
   const agents = (it.agents || []).map(function (a) { return '<span class="pagent done" title="Agent run completed">\u2714 ' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("");
   const by = it.mine ? '<span class="me">you</span>' : esc(it.initiator || "?");
   card.innerHTML =
-    '<div class="pc-h"><span class="pc-title">' + esc(it.title) + "</span>" + percQualityBadge(it) +
+    '<div class="pc-h"><span class="pc-title">' + esc(it.title) + "</span>" + percQualityBadge(it) + percVerdictBadge(it) +
     '<span class="pc-meta" title="' + esc(it.createdAt || "") + '">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + by + " \u00B7 " + percSessionLink(it) + "</span></div>" +
     (it.subtitle ? '<div class="pc-sub">' + esc(it.subtitle) + "</div>" : "") +
     (it.summary ? '<div class="pc-sum" title="' + esc(it.summary) + '">' + esc(it.summary) + "</div>" : "") +

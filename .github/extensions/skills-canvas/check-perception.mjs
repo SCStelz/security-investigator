@@ -59,7 +59,7 @@ try {
     const pen = (n) => sess("red-web-pentest", [{ type: "target", value: "app.example.invalid", displayName: "app.example.invalid" }], { createdAt: daysAgo(n) });
     add(pen(3)); add(pen(2)); add(pen(1));
     // A session a skill already used and saved a report for (local index) counts as complete and links its report.
-    const idx = add(sess("triage-security-copilot", [{ type: "defenderTriageAlertId", value: "alert-1", displayName: "Suspicious thing - alert-1" }], { initiator: "init-me-00000000" }));
+    const idx = add(sess("triage-security-copilot", [{ type: "defenderTriageAlertId", value: "alert-1", displayName: "Suspicious thing - alert-1" }], { initiator: "init-me-00000000", verdict: { classification: "False Positive", kind: "FP", reasoning: "A legitimate system notification." } }));
 
     await mkdir(path.join(root, "temp"), { recursive: true });
     await mkdir(path.join(root, "reports", "perception", "triage-alert"), { recursive: true });
@@ -100,6 +100,7 @@ try {
     ok(tri[0].reports.some((r) => r.path === "reports/perception/triage-alert/alert_1.md"), "saved report linked");
     ok(tri[0].mine === true && P.mineId === "init-me-", "mine guessed from indexed sessions: " + P.mineId);
     ok(tri[0].portalUrl.endsWith("?tid=11111111-2222-3333-4444-555555555555"), "portal url carries tid");
+    ok(tri[0].verdict && tri[0].verdict.kind === "FP" && tri[0].summary.includes("legitimate"), "triage verdict and reasoning surfaced");
 
     ok(P.shown === 6, "shown = complete cards only (partial excluded): " + P.shown);
     const blockedLane = P.lanes.flatMap((l) => l.playbooks).some((p) => p.id === "red-web-pentest");

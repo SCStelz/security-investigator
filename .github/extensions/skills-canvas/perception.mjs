@@ -453,7 +453,8 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
             qualityNote: best.qualityNote || "",
             agents: best.agents || [],
             outputs: (best.outputs || []).map((o) => ({ name: o.name, size: o.size })),
-            summary: best.summary || artSummary.get(lc(artKey(best))) || "",
+            summary: best.summary || (best.verdict && best.verdict.reasoning) || artSummary.get(lc(artKey(best))) || "",
+            verdict: best.verdict ? { classification: best.verdict.classification || "", kind: best.verdict.kind || "OTHER" } : null,
             reports: (reportsBy.get(guid) || []).slice(0, 6),
             portalUrl: portalUrl(best.id),
             otherRuns: counts(members, best),
@@ -482,7 +483,11 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
             if (item.quality === "partial") partialHidden++;
         }
         const hasComplete = members.some((m) => m.status === "succeeded" && effectiveQuality(m, idx).quality === "complete");
-        if (!hasComplete && members.some((m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id))) {
+        // A triage card also needs Perception's verdict, which only validation reads (index-backed sessions included).
+        const needs = pb === "triage-security-copilot"
+            ? !members.some((m) => m.validatedAt) && members.some((m) => m.status === "succeeded")
+            : !hasComplete && members.some((m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id));
+        if (needs) {
             needValidate++;
             awaiting.set(pb, (awaiting.get(pb) || 0) + 1);
         }

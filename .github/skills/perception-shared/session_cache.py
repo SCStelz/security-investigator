@@ -45,7 +45,7 @@ TI_PLAYBOOKS = {"analyze-article", "proactive-protection", "detect-emerging-thre
 SUMMARY_CAP = 2500
 
 # Per-session validation fields that must survive a re-ingest (the MCP page never carries them).
-KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote")
+KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict")
 
 # Active-testing / policy-deploying playbooks: never validated, never shown with run buttons (REFERENCE §1.4).
 BLOCKED_PLAYBOOKS = {"red-web-pentest", "find-fix-web-app-security-risks", "threat-informed-posture-hardening"}
@@ -486,9 +486,16 @@ def cmd_need_validate(args) -> int:
             groups.setdefault(group_key(s), []).append(s)
     todo = []
     for members in groups.values():
-        if any(effective_quality(m, idx)[0] == "complete" and m.get("status") == "succeeded" for m in members):
-            continue
-        fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("validatedAt") and m["id"] not in idx]
+        # A triage card needs Perception's verdict, which only validation reads: index-backed sessions still qualify.
+        triage = members[0].get("playbook") == "triage-security-copilot"
+        if triage:
+            if any(m.get("validatedAt") for m in members):
+                continue
+            fresh = [m for m in members if m.get("status") == "succeeded"]
+        else:
+            if any(effective_quality(m, idx)[0] == "complete" and m.get("status") == "succeeded" for m in members):
+                continue
+            fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("validatedAt") and m["id"] not in idx]
         if fresh:
             todo.append(max(fresh, key=lambda m: m.get("createdAt") or ""))
     todo.sort(key=lambda m: m.get("createdAt") or "", reverse=True)
@@ -597,11 +604,41 @@ def cmd_validate(args) -> int:
     return 0
 
 
+def _triage_verdict(report_text: str) -> dict | None:
+    """Perception's verdict from a triage_report.md, using the triage skill's own parser (one source of truth)."""
+    if not report_text or not report_text.strip():
+        return None
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "perception-triage-alert" / "triage_helper.py"
+    try:
+        spec = importlib.util.spec_from_file_location("triage_helper", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception:
+        return None
+    pr = mod.parse_report(report_text)
+    if not pr.get("hasReport"):
+        return None
+    return {"classification": pr["classification"], "kind": mod.verdict_kind(pr["classification"]),
+            "reasoning": re.sub(r"\s+", " ", pr["reasoning"]).strip()[:600]}
+
+
 def _apply_validation(s: dict, outputs: list[dict], runs: list[dict], summary: str, report: str) -> str:
     quality, note = classify(s.get("playbook") or "", outputs, summary, runs, report)
     s.update({"quality": quality, "qualityNote": note, "outputs": outputs, "validatedAt": iso(datetime.now(timezone.utc)),
               "agents": sorted({r["name"] for r in runs if r.get("status") == "succeeded" and r.get("name")
                                 and "main" not in r["name"].lower()})})
+    if s.get("playbook") == "triage-security-copilot":
+        v = _triage_verdict(report)
+        if v:
+            s["verdict"] = v
+            if v["kind"] == "NONE" and re.search(r"triage failed", v["reasoning"], re.I):
+                s["quality"], quality = "failed", "failed"
+                note = (note + "; " if note else "") + "triage_report.md says the triage failed"
+            note = (note + "; " if note else "") + f"verdict: {v['classification'] or 'none'}"
+        elif report:
+            note = (note + "; " if note else "") + "triage_report.md had no classification"
+        s["qualityNote"] = note
     if summary and not s.get("summary") and s.get("playbook") in TI_PLAYBOOKS:
         s["summary"] = re.sub(r"\s+", " ", summary).strip()[:SUMMARY_CAP]
         s["summaryChecked"] = True
@@ -888,6 +925,42 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         assert rc == 1 and "skipped 1" in buf.getvalue() and "1 complete, 1 partial, 0 failed" in buf.getvalue(), buf.getvalue()
         assert vm["00000002-0000-0000-0000-000000000000"]["quality"] == "partial" and vm["dead0000-0"]["quality"] == "complete"
         assert vm["00000002-0000-0000-0000-000000000000"]["agents"] == ["Threat Intelligence Agent"]
+        # triage: the verdict is parsed from triage_report.md and survives re-ingest; unvalidated triage sessions need it
+        tri = sess(0x20, 5, "triage-security-copilot", "Alert title - alert-x")
+        tri["inputs"] = [{"type": "defenderTriageAlertId", "value": "alert-x", "displayName": "Alert title - alert-x"}]
+        tri["isTi"] = False
+        tri["articleId"] = tri["articleTitle"] = None
+        tp = d / "pt.json"
+        tp.write_text(json.dumps({"value": [tri]}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(tp)]))
+        tid = tri["id"]
+        INDEX_PATH.write_text(json.dumps([{"sessionId": tid, "coverage": "complete"}]), encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cmd_need_validate(argparse.Namespace(limit=25, playbook="triage-security-copilot"))
+        assert tid in buf.getvalue(), buf.getvalue()  # index-backed, but still needs its verdict
+        batch.write_text(json.dumps([{"session": tid[:8], "outputs": [{"path": "shared/outputs/triage_report.md", "size": 900}],
+                                      "reportText": "# T\n\n## Alert classification\n\n**False Positive**\n\n## Reasoning\n\nA legitimate system notification.\n"}]), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_validate_many(argparse.Namespace(file=str(batch)))
+        assert load_cache()["sessions"][tid]["qualityNote"].endswith("verdict: False Positive")
+        # "Triage failed." in a succeeded session is a failed validation, not a card
+        batch.write_text(json.dumps([{"session": tid[:8], "outputs": [{"path": "shared/outputs/triage_report.md", "size": 140}],
+                                      "reportText": "## Alert classification\n\nNot set\n\n## Reasoning\n\nTriage failed.\n"}]), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_validate_many(argparse.Namespace(file=str(batch)))
+        assert load_cache()["sessions"][tid]["quality"] == "failed"
+        batch.write_text(json.dumps([{"session": tid[:8], "outputs": [{"path": "shared/outputs/triage_report.md", "size": 900}],
+                                      "reportText": "## Alert classification\n\n**False Positive**\n\n## Reasoning\n\nA legitimate system notification.\n"}]), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_validate_many(argparse.Namespace(file=str(batch)))
+        cmd_ingest(ns(files=[str(tp)]))
+        v = load_cache()["sessions"][tid]["verdict"]
+        assert v["kind"] == "FP" and v["classification"] == "False Positive" and "legitimate" in v["reasoning"], v
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cmd_need_validate(argparse.Namespace(limit=25, playbook="triage-security-copilot"))
+        assert tid not in buf.getvalue(), buf.getvalue()
         CACHE_PATH = saved
         INDEX_PATH = saved_idx
     sid = "abcdef12-0000-4000-8000-000000000000"
