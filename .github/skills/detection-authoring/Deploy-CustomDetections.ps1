@@ -27,6 +27,11 @@
 .PARAMETER OnlyIndex
     With -QueryFile: deploy only these rules, numbered 1..N in the order the script prints them.
 
+.PARAMETER PreflightOnly
+    Offline step with no Graph sign-in: builds the manifest (with -QueryFile), validates every rule, writes the
+    test queries (temp\<file>_tests.json) and stops. Run it before testing so the only sign-in of the whole job is
+    the one at deploy time.
+
 .PARAMETER VerifyOnly
     Read-only check of rules that were already deployed: finds each manifest rule in the tenant by displayName and
     compares the saved rule with what the manifest or query file generates (display name, schedule, enabled, query
@@ -66,6 +71,10 @@ param(
     [int[]]$OnlyIndex,
 
     [switch]$DryRun,
+
+    # No sign-in at all: build the manifest (with -QueryFile), validate every rule offline and write the test queries, then stop.
+    # Use this before testing so the only Graph sign-in of the whole job is the one at deploy time.
+    [switch]$PreflightOnly,
 
     # Read-only: do not create anything; read back the rules that already exist in the tenant (matched by displayName)
     # and compare them with what this manifest or query file would generate. Uses the read-only scope.
@@ -437,6 +446,26 @@ Write-Host "📋 Loaded $($manifest.Count) rule(s) from manifest" -ForegroundCol
 
 if ($DryRun) {
     Write-Host "🔍 DRY RUN — listing rules to deploy (no queries executed, no rules created)`n" -ForegroundColor Yellow
+}
+
+if ($PreflightOnly) {
+    Write-Host "🧪 PRE-FLIGHT ONLY: validating every rule offline (no Graph sign-in, nothing is created)`n" -ForegroundColor Yellow
+    $pre = @()
+    $n = 0
+    foreach ($rule in $manifest) {
+        $n++
+        try {
+            $null = Build-RuleBody -Rule $rule
+            Write-Host "   [$n/$($manifest.Count)] ✅ $($rule.displayName)  (schedule $($rule.schedule), $($rule.severity))" -ForegroundColor Gray
+            $pre += [pscustomobject]@{ Name = $rule.displayName; Status = 'Validated'; Id = $null }
+        }
+        catch {
+            Write-Host "   [$n/$($manifest.Count)] ❌ $($rule.displayName): $($_.Exception.Message)" -ForegroundColor Red
+            $pre += [pscustomobject]@{ Name = $rule.displayName; Status = 'Failed'; Id = $null }
+        }
+    }
+    Write-Host "`n   Next: execute each rule's test_kql in Advanced Hunting, review the rows, get approval, then deploy (one sign-in).`n" -ForegroundColor Cyan
+    return $pre
 }
 
 # Connect to Graph
