@@ -15,6 +15,18 @@
 .PARAMETER ManifestPath
     Path to a JSON file containing an array of detection rule definitions.
 
+.PARAMETER QueryFile
+    Alternative to -ManifestPath: a query file under queries/ (for example
+    queries\threat-intelligence\2026-10\litellm_1_107_0_privcollect_supply_chain.md). In one step the
+    script builds a manifest from the file's cd_ready cd-metadata blocks (query_file_wizard_links.py
+    --dry-run --refresh --manifest-out; the .md file is not modified), pre-flights it
+    (wizard_link.py validate, stops on any failure), lists what was skipped and why, then continues
+    with the normal sign-in and deploy or dry-run flow. The converted KQL is NOT executed here: test it in
+    Advanced Hunting first if it has not been run recently.
+
+.PARAMETER OnlyIndex
+    With -QueryFile: deploy only these rules, numbered 1..N in the order the script prints them.
+
 .PARAMETER DryRun
     List rules to deploy without creating them. Shows status (New/Exists), schedule, and severity for each rule.
 
@@ -31,13 +43,22 @@
     .\Deploy-CustomDetections.ps1 -ManifestPath .\temp\4799_4702.json -DryRun
     .\Deploy-CustomDetections.ps1 -ManifestPath .\temp\4799_4702.json
     .\Deploy-CustomDetections.ps1 -ManifestPath .\temp\4799_4702.json -Force
+    .\Deploy-CustomDetections.ps1 -QueryFile .\queries\threat-intelligence\2026-10\litellm_1_107_0_privcollect_supply_chain.md -DryRun
+    .\Deploy-CustomDetections.ps1 -QueryFile .\queries\threat-intelligence\2026-10\litellm_1_107_0_privcollect_supply_chain.md -OnlyIndex 1,3
 #>
 
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Manifest')]
 param(
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Manifest')]
     [ValidateScript({ Test-Path $_ -PathType Leaf })]
     [string]$ManifestPath,
+
+    [Parameter(Mandatory, ParameterSetName = 'QueryFile')]
+    [ValidateScript({ Test-Path $_ -PathType Leaf })]
+    [string]$QueryFile,
+
+    [Parameter(ParameterSetName = 'QueryFile')]
+    [int[]]$OnlyIndex,
 
     [switch]$DryRun,
 
@@ -305,11 +326,56 @@ function Deploy-SingleRule {
     }
 }
 
+function New-ManifestFromQueryFile {
+    param([string]$Path, [int[]]$Only)
+
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    if (-not $python) { throw "Python is required for -QueryFile (query_file_wizard_links.py). Install it or use -ManifestPath." }
+
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+    $tempDir = Join-Path $repoRoot 'temp'
+    New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+    $stem = [IO.Path]::GetFileNameWithoutExtension($Path)
+    $manifestFile = Join-Path $tempDir "${stem}_manifest.json"
+    $qfile = (Resolve-Path $Path).Path
+
+    Write-Host "🧩 Building manifest from $([IO.Path]::GetFileName($qfile)) (cd_ready queries only; the file is not modified)..." -ForegroundColor White
+    & $python.Source (Join-Path $PSScriptRoot 'query_file_wizard_links.py') $qfile --dry-run --refresh --manifest-out $manifestFile 2>&1 | ForEach-Object { Write-Host "   $_" -ForegroundColor Gray }
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $manifestFile)) { throw "Could not build a manifest from $qfile (see output above)." }
+
+    $rules = @(Get-Content $manifestFile -Raw | ConvertFrom-Json)
+    if ($rules.Count -eq 0) { throw "No deployable rules: every query in the file is cd_ready: false or could not be converted safely (see output above)." }
+
+    if ($Only) {
+        $bad = @($Only | Where-Object { $_ -lt 1 -or $_ -gt $rules.Count })
+        if ($bad.Count) { throw "-OnlyIndex $($bad -join ',') is outside 1..$($rules.Count)." }
+        $rules = @($Only | ForEach-Object { $rules[$_ - 1] })
+        ConvertTo-Json -InputObject $rules -Depth 20 | Set-Content -Path $manifestFile -Encoding UTF8
+    }
+
+    Write-Host "   Rules selected for this run:" -ForegroundColor White
+    $i = 0; foreach ($r in $rules) { $i++; Write-Host ("   {0,2}. [{1}] {2}" -f $i, $r.schedule, $r.displayName) -ForegroundColor Gray }
+
+    # Pre-flight (same checks the wizard path uses); stop before any sign-in or change on a failure
+    $validate = & $python.Source (Join-Path $PSScriptRoot 'wizard_link.py') validate $manifestFile 2>&1
+    $validate | ForEach-Object { Write-Host "   $_" -ForegroundColor Gray }
+    if ($LASTEXITCODE -ne 0) { throw "Pre-flight validation failed; nothing was signed in or changed." }
+
+    Write-Host "   ℹ️  The converted KQL is not executed here. Test it in Advanced Hunting first if it has not been run recently.`n" -ForegroundColor DarkGray
+    return $manifestFile
+}
+
 # ── Main ─────────────────────────────────────────────────────────────────────
 
 Write-Host "`n╔══════════════════════════════════════════════════╗" -ForegroundColor Cyan
 Write-Host   "║    Custom Detection Rule Deployment              ║" -ForegroundColor Cyan
 Write-Host   "╚══════════════════════════════════════════════════╝`n" -ForegroundColor Cyan
+
+# -QueryFile: build the manifest from the query file's cd-metadata in one step, pre-flight it, then continue as usual
+if ($PSCmdlet.ParameterSetName -eq 'QueryFile') {
+    $ManifestPath = New-ManifestFromQueryFile -Path $QueryFile -Only $OnlyIndex
+}
 
 # Load manifest — @() forces array even for single-rule manifests (ConvertFrom-Json
 # returns a scalar PSCustomObject for single-element JSON arrays under StrictMode)

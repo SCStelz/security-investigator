@@ -637,19 +637,17 @@ The script reads a JSON file containing an array of rule definitions:
 
 ### Bulk-deploy the `cd_ready` queries of a query file
 
-**Never hand-decode wizard links or hand-write a manifest from a `queries/` file.** The helper builds the manifest from the file's `cd-metadata` blocks (the same conversion the links use: NRT/scheduled adaptation, entity mappings, `DeviceId` upgrade), and the manifest feeds `Deploy-CustomDetections.ps1` directly:
+**One command. Never hand-decode wizard links or hand-write a manifest from a `queries/` file.** `Deploy-CustomDetections.ps1 -QueryFile` builds the manifest from the file's `cd-metadata` blocks (the same conversion the links use: NRT/scheduled adaptation, entity mappings, `DeviceId` upgrade; the `.md` is not modified), runs the wizard pre-flight validation and stops on a failure, lists what was skipped (`cd_ready: false` or not safely convertible), then signs in tenant-safely and runs the normal dry run or deploy:
 
 ```powershell
-# 1. Build the manifest (no change to the .md; --refresh so already-linked queries are rebuilt, not skipped)
-python .github/skills/detection-authoring/query_file_wizard_links.py queries/<domain>/<file>.md --dry-run --refresh --manifest-out temp/<name>_manifest.json
-# 2. Pre-flight the rules (exit 0 / PASS per rule)
-python .github/skills/detection-authoring/wizard_link.py validate temp/<name>_manifest.json
-# 3. Test the converted detection-form KQL in Advanced Hunting first (--emit-json, then run_ah_columns.py or RunAdvancedHuntingQuery), and drop failing queries with --exclude-file
-# 4. Dry run, then the real deploy (only on explicit deploy wording): see Usage below
-.\.github\skills\detection-authoring\Deploy-CustomDetections.ps1 -ManifestPath .\temp\<name>_manifest.json -DryRun
+# Dry run first (read-only scope; creates nothing)
+.\.github\skills\detection-authoring\Deploy-CustomDetections.ps1 -QueryFile .\queries\<domain>\<file>.md -DryRun
+# Real deploy, only on explicit deploy wording (all rules, or a subset numbered as the script lists them)
+.\.github\skills\detection-authoring\Deploy-CustomDetections.ps1 -QueryFile .\queries\<domain>\<file>.md
+.\.github\skills\detection-authoring\Deploy-CustomDetections.ps1 -QueryFile .\queries\<domain>\<file>.md -OnlyIndex 1,3
 ```
 
-Queries with `cd_ready: false`, or that the helper cannot convert safely, are skipped and listed; deploy only what the manifest contains and tell the user what was skipped and why.
+The converted KQL is **not executed** by the script. If the queries have not been run recently, test them first in Advanced Hunting (`query_file_wizard_links.py <file> --dry-run --refresh --emit-json temp/q.json`, then `RunAdvancedHuntingQuery`), and re-run after fixing or `--exclude-file`-ing failures. Tell the user what was skipped and why. The manual pieces (`--manifest-out`, `wizard_link.py validate`) remain available for custom flows, and the sign-in hand-off rule above still applies (async run, relay the device code at once).
 
 ### Usage
 
@@ -1244,7 +1242,7 @@ This explicitly documents the assessment so the detection skill doesn't re-evalu
 ### How the detection skill consumes cd-metadata
 
 1. **User says "deploy query 8 as a custom detection"** → Skill reads the query file, finds the cd-metadata block for Query 8
-2. **Pre-populates manifest entry** from cd-metadata fields (schedule, category, severity, title, impactedAssets). For one or many queries of a file, run `query_file_wizard_links.py <file> --dry-run --refresh --manifest-out temp/<name>.json` (see [Bulk-deploy](#bulk-deploy-the-cd_ready-queries-of-a-query-file)) instead of building entries by hand
+2. **Pre-populates manifest entry** from cd-metadata fields (schedule, category, severity, title, impactedAssets). For one or many queries of a file, run `Deploy-CustomDetections.ps1 -QueryFile <file> -DryRun` (see [Bulk-deploy](#bulk-deploy-the-cd_ready-queries-of-a-query-file)) instead of building entries by hand
 3. **Applies [Query Adaptation Checklist](#query-adaptation-checklist)** to the Sentinel KQL query in that section
 4. **Writes manifest JSON** to `temp/` for review. Only deploys via Graph API if the user explicitly requested deployment (see [Deployment Gate](#deployment-workflow))
 
