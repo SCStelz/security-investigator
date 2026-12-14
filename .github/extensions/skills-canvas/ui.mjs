@@ -552,6 +552,8 @@ export function renderPage(prefs = {}) {
   .pc-q.q-partial { color: #f2d98a; background: #2a2713; border-color: #6b5a1e; }
   .pc-meta { color: var(--muted); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
   .pc-meta .me { color: #79c0ff; }
+  .pc-meta a.psid { color: var(--hl); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; }
+  .pc-meta a.psid:hover { text-decoration: underline; color: var(--text); }
   .pc-sum { color: var(--hl); font-size: 12px; margin: 7px 0 2px; display: -webkit-box; -webkit-line-clamp: 2;
     -webkit-box-orient: vertical; overflow: hidden; cursor: help; }
   .pc-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 7px; }
@@ -4651,6 +4653,12 @@ function percVisible(it) {
   return true;
 }
 
+// The session id (first 8 chars) as a link to the session in the Defender portal.
+function percSessionLink(it) {
+  return '<a class="psid" href="' + esc(it.portalUrl) + '" target="_blank" rel="noopener" title="Open session ' + esc(it.sessionId) + ' in the Defender portal">' +
+    esc(String(it.sessionId || "").slice(0, 8)) + " \u2197</a>";
+}
+
 function percRun(a) { if (a) run(a.skill, a.entity || "", a.prompt || ""); }
 
 function renderPercHead() {
@@ -4751,7 +4759,7 @@ function buildPercCard(it) {
   const by = it.mine ? '<span class="me">you</span>' : esc(it.initiator || "?");
   card.innerHTML =
     '<div class="pc-h"><span class="pc-title">' + esc(it.title) + "</span>" + percQualityBadge(it) +
-    '<span class="pc-meta" title="' + esc(it.createdAt || "") + '">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + by + "</span></div>" +
+    '<span class="pc-meta" title="' + esc(it.createdAt || "") + '">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + by + " \u00B7 " + percSessionLink(it) + "</span></div>" +
     (it.subtitle ? '<div class="pc-sub">' + esc(it.subtitle) + "</div>" : "") +
     (it.summary ? '<div class="pc-sum" title="' + esc(it.summary) + '">' + esc(it.summary) + "</div>" : "") +
     ((agents || it.otherRuns) ? '<div class="pc-row">' + agents + percRunsChip(it.otherRuns || {}) + "</div>" : "") +
@@ -4827,7 +4835,7 @@ function buildPercOther(other) {
       const card = document.createElement("div");
       card.className = "pcard";
       card.innerHTML = '<div class="pc-h"><span class="pc-title">' + esc(it.title) + "</span>" +
-        '<span class="pc-meta">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + (it.mine ? '<span class="me">you</span>' : esc(it.initiator || "?")) + "</span></div>" +
+        '<span class="pc-meta">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + (it.mine ? '<span class="me">you</span>' : esc(it.initiator || "?")) + " \u00B7 " + percSessionLink(it) + "</span></div>" +
         (percRunsChip(it.otherRuns || {}) ? '<div class="pc-row">' + percRunsChip(it.otherRuns || {}) + "</div>" : "") +
         '<div class="pc-acts"><span class="rec"><button class="rd" title="' + esc(it.readPrompt) + '">\uD83D\uDCD6 Read summary<span class="tuned" title="Read-only prompt">\u270E</span></button></span>' +
         '<a class="plink" href="' + esc(it.portalUrl) + '" target="_blank" rel="noopener">\u2197 Open in portal</a></div>';
