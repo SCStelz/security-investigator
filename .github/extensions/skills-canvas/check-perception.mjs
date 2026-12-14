@@ -24,6 +24,7 @@ function sess(playbook, inputs, over = {}) {
     return {
         id, playbook, status: "succeeded", statusDetail: "completed", createdAt: daysAgo(1), updatedAt: daysAgo(1),
         title: `${playbook} - ${art ? art.displayName : inputs[0] ? inputs[0].displayName : "x"}`, method: "Manual", initiator: "init-other-0000",
+        ...(over.quality ? { validatedAt: daysAgo(0) } : {}),
         inputs, articleId: art ? art.value : null, articleTitle: art ? art.displayName : null, articleUrl: null, isTi: !!art, ...over,
     };
 }
@@ -115,6 +116,11 @@ try {
     ok(inc[0].actions.pivots.map((p) => p.skill).includes("incident-investigation"), "investigation pivots");
     ok(inc[0].actions.newRun.prompt.includes("explicitly confirm"), "new run is confirm-first");
     ok(P.refreshAction.skill === "perception-session-cache" && /read-only/i.test(P.refreshAction.prompt), "refresh action prompt");
+    ok(P.refreshAction.label === "Sync" && /new Perception sessions and validate the newest 25/.test(P.refreshAction.reason) && /mode: refresh/.test(P.refreshAction.prompt), "global Sync wording keeps mode: refresh");
+    ok(/mode: validate/.test(P.validateAction.prompt) && /Do not refresh the session list/.test(P.validateAction.prompt), "validate chip prompt is validate-only");
+    const triPb = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "triage-security-copilot");
+    ok(triPb.refreshAction.label.startsWith("Sync ") && /validate up to 50/.test(triPb.refreshAction.reason) && /--playbook triage-security-copilot --limit 50/.test(triPb.refreshAction.prompt), "per-playbook Sync wording and limit");
+    ok(P.cache.unvalidatedCandidates === 1, "pending count covers article B only: " + P.cache.unvalidatedCandidates);
 
     // Pref override of "me".
     const P2 = await loadPerception(root, { refresh: true, prefs: { [PREF_INITIATOR]: "init-other-0000" } });

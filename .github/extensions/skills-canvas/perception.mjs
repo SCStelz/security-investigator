@@ -4,7 +4,7 @@
 // it. It reads what the perception-session-cache skill already keeps on disk
 // (temp/perception_session_cache.json, via session_cache.py) and turns ~1,000
 // noisy portal sessions into a small browsable list: only the BEST finished
-// session per input, grouped Operations-Guide lane -> playbook. Refresh and
+// session per input, grouped Operations-Guide lane -> playbook. Sync and
 // Validate are agent prompts (the tab launches the perception-session-cache
 // skill through the normal compose/run path), not code here.
 //
@@ -27,7 +27,7 @@ export const PREF_INITIATOR = "mc.perception.initiator"; // overrides the guesse
 const TI_PLAYBOOKS = new Set(["analyze-article", "proactive-protection", "detect-emerging-threats"]);
 const QUALITY_RANK = { complete: 2, partial: 1, failed: 0 };
 const OTHER_PER_PLAYBOOK = 8;
-const PLAYBOOK_REFRESH_LIMIT = 50; // per-playbook Refresh validates more than the global batch of 25
+const PLAYBOOK_REFRESH_LIMIT = 50; // per-playbook Sync validates more than the global batch of 25
 
 // Lane -> playbook order follows the Operations Guide ("From first alert to verified outcome").
 // agents: static, used for chips and for ranking equally good sessions.
@@ -512,9 +512,9 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
                 refreshAction: {
                     skill: "perception-session-cache",
                     entity: "",
-                    label: "Refresh " + meta.portal,
-                    reason: `Refresh the cache and validate up to ${PLAYBOOK_REFRESH_LIMIT} of the newest unvalidated ${meta.portal} sessions (read-only, no Perception charge)`,
-                    prompt: `Refresh the Perception session cache for the ${meta.portal} playbook (mode: refresh, playbook: ${pb}): ingest new sessions with list_sessions (the session list cannot be filtered by playbook, so this is the normal incremental refresh), then validate up to ${PLAYBOOK_REFRESH_LIMIT} of the newest unvalidated ${pb} candidates, one per input: session_cache.py need-validate --playbook ${pb} --limit ${PLAYBOOK_REFRESH_LIMIT}. Read-only: do not start, stop or re-run any Perception session. Finish with the one-line result.`,
+                    label: "Sync " + meta.portal,
+                                    reason: `Fetch new Perception sessions and validate up to ${PLAYBOOK_REFRESH_LIMIT} of the newest unvalidated ${meta.portal} sessions (read-only, no Perception charge)`,
+                    prompt: `Sync the Perception session cache for the ${meta.portal} playbook (mode: refresh, playbook: ${pb}): fetch new sessions with list_sessions (the session list cannot be filtered by playbook, so this is the normal incremental refresh), then validate up to ${PLAYBOOK_REFRESH_LIMIT} of the newest unvalidated ${pb} candidates, one per input: session_cache.py need-validate --playbook ${pb} --limit ${PLAYBOOK_REFRESH_LIMIT}. Read-only: do not start, stop or re-run any Perception session. Finish with the one-line result.`,
                 },
                 awaiting: awaiting.get(pb) || 0,
                 items,
@@ -572,15 +572,15 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
         refreshAction: {
             skill: "perception-session-cache",
             entity: "",
-            label: "Refresh",
-            reason: "Re-read the Perception session list into the local cache, then validate the newest candidate per input (read-only, no Perception charge)",
-            prompt: "Refresh the Perception session cache (mode: refresh): ingest new sessions with list_sessions, then validate up to 25 of the newest unvalidated candidates, one per input. Read-only: do not start, stop or re-run any Perception session. Finish with the one-line result.",
+            label: "Sync",
+            reason: "Fetch new Perception sessions and validate the newest 25 (read-only, no Perception charge)",
+            prompt: "Sync the Perception session cache (mode: refresh): fetch new sessions with list_sessions, then validate up to 25 of the newest unvalidated candidates, one per input. Read-only: do not start, stop or re-run any Perception session. Finish with the one-line result.",
         },
         validateAction: {
             skill: "perception-session-cache",
             entity: "",
-            label: "Validate",
-            reason: "Validate the next batch of up to 25 newest unvalidated candidates (read-only, no Perception charge)",
+            label: "Validate next 25",
+            reason: "Validate the next 25 newest unvalidated inputs without fetching new sessions (read-only, no Perception charge)",
             prompt: "Validate the Perception session cache (mode: validate): take the next batch of up to 25 newest unvalidated candidates from need-validate (one per input), check each one's outputs, record complete / partial / failed, and finish with the one-line result. Do not refresh the session list. Read-only: do not start, stop or re-run any Perception session.",
         },
     };

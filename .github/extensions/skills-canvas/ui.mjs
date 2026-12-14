@@ -933,8 +933,8 @@ export function renderPage(prefs = {}) {
           <input class="psearch" id="pSearch" placeholder="Search sessions…" />
           <button class="btn ghost" id="pMine" title="Only sessions you started (your initiator id is guessed from sessions your skills indexed on this machine)">👤 Mine</button>
           <button class="btn ghost" id="pPartial" title="Also show sessions that finished but are missing reports or carry coverage warnings">◐ Partial</button>
-          <button class="btn ghost" id="pValidate" title="Validate the next batch of up to 25 newest unvalidated sessions (read-only, no Perception charge)">✓ Validate</button>
-          <button class="btn" id="pRefresh" title="Re-read the Perception session list into the local cache, then validate the newest candidates (read-only, no Perception charge)">⟳ Refresh</button>
+          <button class="btn ghost pending" id="pPending" style="display:none" title=""></button>
+          <button class="btn" id="pSync" title="Fetch new Perception sessions and validate the newest 25 (read-only, no Perception charge)">⟳ Sync</button>
         </div>
         <div id="pBody"></div>
       </div>
@@ -4594,7 +4594,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (docu
 // ---- Perception tab: best finished session per input -----------------------
 // /api/perception reads the local session cache (written by the
 // perception-session-cache skill). The Perception MCP is only reachable by the
-// agent, so Refresh / Validate and every action on a card are ordinary run()
+// agent, so Sync / Validate and every action on a card are ordinary run()
 // launches: the same compose modal, memory prefix and record_finding postfix as
 // a Findings follow-up. Prompts are authored server-side (perception.mjs) the
 // way an agent writes a follow-up: the skill's natural trigger phrase first,
@@ -4673,15 +4673,14 @@ function percRun(a) { if (a) run(a.skill, a.entity || "", a.prompt || ""); }
 function renderPercHead() {
   const el = document.getElementById("pCache");
   const P = PERC;
-  const vb = document.getElementById("pValidate");
+  const vb = document.getElementById("pPending");
   document.getElementById("pMine").classList.toggle("on", percMine);
   document.getElementById("pPartial").classList.toggle("on", percPartial);
   if (!P || !P.hasCache) {
     el.className = "pcache";
-    el.innerHTML = "No Perception session cache yet. Click <b>Refresh</b> to build it through the Perception MCP (read-only, no Perception charge).";
+    el.innerHTML = "No Perception session cache yet. Click <b>Sync</b> to build it through the Perception MCP (read-only, no Perception charge).";
     el.title = "";
-    vb.disabled = true;
-    vb.textContent = "\u2713 Validate";
+    vb.style.display = "none";
     return;
   }
   const c = P.cache;
@@ -4692,17 +4691,18 @@ function renderPercHead() {
   bits.push("<b>" + c.count + "</b> sessions cached");
   bits.push("covers back to <b>" + esc(pDay(c.floor)) + "</b>");
   bits.push("newest " + esc(pDay(c.newest)));
-  bits.push(c.updatedAt ? "refreshed <b>" + esc(pAge(c.updatedAt)) + "</b>" + (ageH > 24 ? " (stale)" : "") : "never refreshed");
+  bits.push(c.updatedAt ? "synced <b>" + esc(pAge(c.updatedAt)) + "</b>" + (ageH > 24 ? " (stale)" : "") : "never synced");
   bits.push("<b>" + (P.shown || 0) + "</b> complete shown");
   if (c.partialHidden && !percPartial) bits.push(c.partialHidden + " partial hidden");
-  if (c.unvalidatedCandidates) bits.push(c.unvalidatedCandidates + " input" + (c.unvalidatedCandidates === 1 ? "" : "s") + " awaiting validation");
   el.innerHTML = bits.join(" \u00B7 ");
   el.title = "Only the best finished session per input is listed: duplicates, failed, stopped and in-progress runs are hidden. " +
     "The cache holds the sessions the Perception MCP list returned (it sees roughly the last 7 days of activity), back to " + pDay(c.floor) + "; " +
     "this is the depth of what was seen, never a claim that older runs do not exist.";
+  // Pending work chip: only while unvalidated candidates remain (triage inputs still lacking a verdict are counted in it).
   const n = c.unvalidatedCandidates || 0;
-  vb.disabled = !n;
-  vb.textContent = "\u2713 Validate" + (n ? " (" + Math.min(25, n) + ")" : "");
+  vb.style.display = n ? "" : "none";
+  vb.textContent = n + " awaiting validation \u00B7 Validate next " + Math.min(25, n);
+  vb.title = "Validate the next " + Math.min(25, n) + " newest unvalidated inputs without fetching new sessions (read-only, no Perception charge)";
   document.getElementById("pMine").title = P.mineId
     ? "Only sessions started by " + P.mineId + " (guessed from the sessions your skills indexed here; override with the mc.perception.initiator preference)"
     : "Only sessions you started (no initiator could be guessed on this machine yet)";
@@ -4808,7 +4808,7 @@ function buildPercPlaybook(pb) {
     (pb.agents || []).map(function (a) { return '<span class="pagent" title="Agent in this playbook">' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("") +
     '<span class="pb-n">' + items.length + (items.length !== (pb.items || []).length ? " of " + pb.items.length : "") + "</span>" +
     '<span class="pb-acts">' +
-    (pb.refreshAction ? '<button class="btn ghost pb-refresh" title="' + esc(pb.refreshAction.reason + (pb.awaiting ? " (" + pb.awaiting + " awaiting validation)" : "") + "\\n\\n" + pb.refreshAction.prompt) + '">\u27F3 Refresh' + (pb.awaiting ? " (" + Math.min(50, pb.awaiting) + ")" : "") + "</button>" : "") +
+    (pb.refreshAction ? '<button class="btn ghost pb-sync" title="' + esc(pb.refreshAction.reason + (pb.awaiting ? " (" + pb.awaiting + " awaiting validation)" : "") + "\\n\\n" + pb.refreshAction.prompt) + '">\u27F3 Sync</button>' : "") +
     (pb.newRun ? '<button class="btn ghost pb-new" title="' + esc(pb.newRun.reason + "\\n\\n" + pb.newRun.prompt) + '">\uFF0B New run</button>'
       : '<span class="pb-portal" title="This playbook cannot be started over the Perception MCP; start it from the Defender portal (Threat Analytics).">portal-only</span>') +
     "</span>";
@@ -4819,7 +4819,7 @@ function buildPercPlaybook(pb) {
   };
   const nb = h.querySelector(".pb-new");
   if (nb) nb.onclick = function (e) { e.stopPropagation(); percRun(pb.newRun); };
-  const rb = h.querySelector(".pb-refresh");
+  const rb = h.querySelector(".pb-sync");
   if (rb) rb.onclick = function (e) { e.stopPropagation(); percRun(pb.refreshAction); };
   wrap.appendChild(h);
   if (folded) return wrap;
@@ -4884,7 +4884,7 @@ function renderPerception() {
   const P = PERC;
   if (!P || !P.hasCache) {
     host.innerHTML = '<div class="empty-find"><div class="em">\uD83E\uDDE0</div><p>No Perception session cache found on this machine.</p>' +
-      '<p style="font-size:12px">Click <b>Refresh</b>: the agent reads your Perception sessions through the Perception MCP, keeps only the newest and best per input, and validates them. It is read-only and starts nothing.</p></div>';
+      '<p style="font-size:12px">Click <b>Sync</b>: the agent reads your Perception sessions through the Perception MCP, keeps only the newest and best per input, and validates them. It is read-only and starts nothing.</p></div>';
     return;
   }
   host.innerHTML = "";
@@ -4924,10 +4924,10 @@ function renderPerception() {
   host.appendChild(f);
 }
 
-document.getElementById("pRefresh").onclick = function () {
+document.getElementById("pSync").onclick = function () {
   if (PERC && PERC.refreshAction) percRun(PERC.refreshAction); else toast("Perception data not loaded yet");
 };
-document.getElementById("pValidate").onclick = function () { if (PERC && PERC.validateAction) percRun(PERC.validateAction); };
+document.getElementById("pPending").onclick = function () { if (PERC && PERC.validateAction) percRun(PERC.validateAction); };
 document.getElementById("pMine").onclick = function () {
   percMine = !percMine;
   try { localStorage.setItem("mc.perception.mine", percMine ? "1" : "0"); } catch (e) {}
@@ -4939,7 +4939,7 @@ document.getElementById("pPartial").onclick = function () {
   renderPerception();
 };
 document.getElementById("pSearch").addEventListener("input", function (e) { percSearch = e.target.value.trim().toLowerCase(); renderPerception(); });
-// Picks up a finished Refresh/Validate without a manual reload: cheap (the server memoizes on file mtimes).
+// Picks up a finished Sync/Validate without a manual reload: cheap (the server memoizes on file mtimes).
 setInterval(function () { if (currentView === "perception" && !document.hidden) loadPerception(); }, 5000);
 
 // ---- Reports tab: browse reports/ and preview inline ------------------------
