@@ -582,6 +582,14 @@ export function renderPage(prefs = {}) {
   .pc-acts .rec button.pull { border-color: #2ea04388; color: #9be6ac; }
   .pc-acts a.plink { color: var(--muted); font-size: 11.5px; text-decoration: none; margin-left: 4px; }
   .pc-acts a.plink:hover { color: var(--text); text-decoration: underline; }
+  .pc-sel, .pb-selall { accent-color: var(--accent); cursor: pointer; margin: 0 2px 0 0; align-self: center; flex: none; }
+  .pcard.sel { box-shadow: inset 0 0 0 1px var(--accent2); background: #1d2023; }
+  .selbar { position: sticky; bottom: 0; z-index: 15; display: flex; align-items: center; gap: 12px; margin-top: 10px;
+    padding: 9px 14px; background: var(--panel); border: 1px solid var(--accent2); border-radius: 10px;
+    box-shadow: 0 -6px 18px rgba(0,0,0,.45); font-size: 12.5px; }
+  .selbar .sb-d { color: var(--muted); font-size: 11.5px; }
+  .selbar .sb-warn { color: #e3b341; font-size: 11.5px; cursor: help; }
+  .selbar .grow { flex: 1; }
   .p-empty { color: var(--muted); font-size: 12px; padding: 8px 2px 10px; }
   .p-empty .lnk { margin-left: 6px; }
   .p-foot { color: var(--soft); font-size: 11px; margin: 14px 2px 4px; line-height: 1.5; }
@@ -946,6 +954,7 @@ export function renderPage(prefs = {}) {
           <button class="btn" id="pSync" title="Fetch new Perception sessions and validate the newest 25 (read-only, no Perception charge)">⟳ Sync</button>
         </div>
         <div id="pBody"></div>
+        <div class="selbar" id="pSelBar" style="display:none"></div>
       </div>
 
       <div id="reportsView" style="display:none">
@@ -4615,6 +4624,8 @@ let percMine = false;
 let percPartial = false;
 let percSearch = "";
 let percVerdicts = new Set();    // active verdict filters: "tp" | "fp" | "benign" | "inc" (triage cards only)
+let percSelected = new Set();    // session ids ticked for a bulk Pull full session
+const PERC_PULL_MAX = 20;        // sessions per bulk pull: one agent turn works through them one by one
 let percCollapsed = new Set();   // "lane:<id>" and "pb:<id>" the analyst folded
 try {
   percMine = localStorage.getItem("mc.perception.mine") === "1";
@@ -4651,7 +4662,7 @@ async function loadPerception(refresh) {
     const res = await fetch("/api/perception" + (refresh ? "?refresh=1" : ""));
     const j = await res.json();
     const c = j.cache || {};
-    const sig = [j.hasCache, c.updatedAt, c.validated, c.count, j.shown, c.unvalidatedCandidates, percBusy()].join("|");
+    const sig = [j.hasCache, c.updatedAt, c.validated, c.count, j.shown, j.savedReports, c.unvalidatedCandidates, percBusy()].join("|");
     const changed = !PERC || sig !== percSig;
     PERC = j;
     percSig = sig;
@@ -4693,6 +4704,72 @@ function percSessionLink(it) {
 }
 
 function percRun(a) { if (a) run(a.skill, a.entity || "", a.prompt || ""); }
+
+// ---- Bulk "Pull full session" -------------------------------------------------
+// Ticked cards (or a whole playbook via its header checkbox) become ONE prompt through the same run() path as a
+// single pull: compose modal, memory prefix, record_finding postfix, queueing. The saved reports it writes show
+// up on the cards on the next poll (the server watches the saved-report folders).
+function percSelectedItems() {
+  const out = [];
+  ((PERC && PERC.lanes) || []).forEach(function (l) { (l.playbooks || []).forEach(function (pb) {
+    (pb.items || []).forEach(function (it) { if (percSelected.has(it.sessionId)) out.push({ pb: pb, it: it }); });
+  }); });
+  return out;
+}
+
+function renderPercSelBar() {
+  const bar = document.getElementById("pSelBar");
+  if (!bar) return;
+  const sel = percSelectedItems();
+  if (!sel.length) { bar.style.display = "none"; bar.innerHTML = ""; return; }
+  const by = {};
+  sel.forEach(function (x) { by[x.pb.portalName] = (by[x.pb.portalName] || 0) + 1; });
+  const parts = Object.keys(by).map(function (k) { return by[k] + " " + k; }).join(", ");
+  const over = sel.length > PERC_PULL_MAX;
+  bar.style.display = "";
+  bar.innerHTML = '<span class="sb-n"><b>' + sel.length + '</b> selected</span><span class="sb-d">' + esc(parts) + "</span>" +
+    (over ? '<span class="sb-warn" title="One prompt works through the sessions one by one; pull the rest in a second batch">max ' + PERC_PULL_MAX + " per pull</span>" : "") +
+    '<span class="grow"></span><button class="btn ghost" id="pSelClear">Clear</button>' +
+    '<button class="btn" id="pSelPull"' + (over ? " disabled" : "") + ' title="Compose ONE prompt that pulls every selected session (reuses each exact session, starts no new Perception run, saves a markdown report for each)">\uD83D\uDCE5 Pull ' + sel.length + " full session" + (sel.length === 1 ? "" : "s") + "</button>";
+  document.getElementById("pSelClear").onclick = function () { percSelected.clear(); renderPerception(); };
+  document.getElementById("pSelPull").onclick = percPullSelected;
+}
+
+// Header checkboxes: checked when every shown session of the playbook is ticked, indeterminate when some are.
+function syncPercSelAll() {
+  document.querySelectorAll("#pBody .pb-selall").forEach(function (c) {
+    const ids = (c.dataset.ids || "").split(",").filter(Boolean);
+    const n = ids.filter(function (id) { return percSelected.has(id); }).length;
+    c.checked = ids.length > 0 && n === ids.length;
+    c.indeterminate = n > 0 && n < ids.length;
+  });
+}
+
+function percPullSelected() {
+  const sel = percSelectedItems();
+  if (!sel.length) return;
+  if (sel.length > PERC_PULL_MAX) { toast("Select up to " + PERC_PULL_MAX + " sessions per pull"); return; }
+  const groups = [];
+  const idx = {};
+  sel.forEach(function (x) {
+    if (!(x.pb.id in idx)) { idx[x.pb.id] = groups.length; groups.push({ pb: x.pb, items: [] }); }
+    groups[idx[x.pb.id]].items.push(x.it);
+  });
+  const lines = [];
+  lines.push("Pull the full Perception sessions listed below (" + sel.length + " session" + (sel.length === 1 ? "" : "s") + ") \u2014 reuse each exact session and read its outputs. Do NOT start, stop or re-run any Perception session; if one turns out to be unusable, say why and continue with the next.");
+  lines.push("");
+  lines.push("For each session, follow the workflow of its skill (named in each section) to read and validate it (REFERENCE \u00A75), and save its full markdown report in that skill's reports/perception/ folder with the Perception session link line at the top. Work through them one after another and keep chat output to one line per session (verdict or outcome, report path), then finish with a short table. The Mission Control Perception tab shows each saved report on its card.");
+  groups.forEach(function (g) {
+    lines.push("");
+    lines.push("### " + g.pb.portalName + " (" + g.pb.skill + ") \u2014 " + g.items.length + " session" + (g.items.length === 1 ? "" : "s"));
+    g.items.forEach(function (it) {
+      const v = it.verdict ? " \u2014 Perception verdict: " + (it.verdict.classification || it.verdict.kind) + (it.verdict.determination ? " / " + it.verdict.determination : "") : "";
+      lines.push("- " + it.sessionId + " \u2014 " + it.title + (it.inputValue && it.inputKind !== "article" ? " (" + it.inputKind + " " + it.inputValue + ")" : "") + " \u2014 completed " + pDay(it.createdAt) + v);
+    });
+  });
+  const skill = groups[0].pb.skill;
+  run(skill, sel.length + " sessions", lines.join("\\n"));
+}
 
 function renderPercHead() {
   const el = document.getElementById("pCache");
@@ -4812,7 +4889,7 @@ function buildPercCard(it) {
   const agents = (it.agents || []).map(function (a) { return '<span class="pagent done" title="Agent run completed">\u2714 ' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("");
   const by = it.mine ? '<span class="me">you</span>' : esc(it.initiator || "?");
   card.innerHTML =
-    '<div class="pc-h"><span class="pc-title">' + esc(it.title) + "</span>" + percQualityBadge(it) + percVerdictBadge(it) +
+    '<div class="pc-h"><input type="checkbox" class="pc-sel" title="Select for a bulk Pull full session"' + (percSelected.has(it.sessionId) ? " checked" : "") + ' /><span class="pc-title">' + esc(it.title) + "</span>" + percQualityBadge(it) + percVerdictBadge(it) +
     '<span class="pc-meta" title="' + esc(it.createdAt || "") + '">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + by + " \u00B7 " + percSessionLink(it) + "</span></div>" +
     (it.subtitle ? '<div class="pc-sub">' + esc(it.subtitle) + "</div>" : "") +
     (it.summary ? '<div class="pc-sum" title="' + esc(it.summary) + '">' + esc(it.summary) + "</div>" : "") +
@@ -4822,6 +4899,13 @@ function buildPercCard(it) {
   card.querySelectorAll("button[data-ai]").forEach(function (b) { b.onclick = function () { percRun(acts[Number(b.dataset.ai)]); }; });
   card.querySelectorAll(".rep").forEach(function (b) { b.onclick = function () { openReport(b.dataset.path, b.dataset.label); }; });
   card.querySelector(".inv").onclick = function () { percInvestigate(it); };
+  if (percSelected.has(it.sessionId)) card.classList.add("sel");
+  card.querySelector(".pc-sel").onchange = function (e) {
+    if (e.target.checked) percSelected.add(it.sessionId); else percSelected.delete(it.sessionId);
+    card.classList.toggle("sel", e.target.checked);
+    renderPercSelBar();
+    syncPercSelAll();
+  };
   return card;
 }
 
@@ -4832,7 +4916,8 @@ function buildPercPlaybook(pb) {
   const folded = percCollapsed.has("pb:" + pb.id);
   const h = document.createElement("div");
   h.className = "pbook-h";
-  h.innerHTML = '<span class="pb-t">' + (folded ? "\u25B8 " : "\u25BE ") + esc(pb.portalName) + "</span>" +
+  h.innerHTML = (items.length ? '<input type="checkbox" class="pb-selall" data-pb="' + esc(pb.id) + '" title="Select every session shown in ' + esc(pb.portalName) + ' for a bulk Pull full session" />' : "") +
+    '<span class="pb-t">' + (folded ? "\u25B8 " : "\u25BE ") + esc(pb.portalName) + "</span>" +
     (pb.agents || []).map(function (a) { return '<span class="pagent" title="Agent in this playbook">' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("") +
     '<span class="pb-n">' + items.length + (items.length !== (pb.items || []).length ? " of " + pb.items.length : "") + "</span>" +
     '<span class="pb-acts">' +
@@ -4849,6 +4934,20 @@ function buildPercPlaybook(pb) {
   if (nb) nb.onclick = function (e) { e.stopPropagation(); percRun(pb.newRun); };
   const rb = h.querySelector(".pb-sync");
   if (rb) rb.onclick = function (e) { e.stopPropagation(); percRun(pb.refreshAction); };
+  const sa = h.querySelector(".pb-selall");
+  if (sa) {
+    sa.onclick = function (e) { e.stopPropagation(); };
+    sa.onchange = function () {
+      items.forEach(function (it) { if (sa.checked) percSelected.add(it.sessionId); else percSelected.delete(it.sessionId); });
+      wrap.querySelectorAll(".pcard").forEach(function (c) {
+        const cb = c.querySelector(".pc-sel");
+        if (cb) { cb.checked = sa.checked; c.classList.toggle("sel", sa.checked); }
+      });
+      renderPercSelBar();
+      syncPercSelAll();
+    };
+    sa.dataset.ids = items.map(function (it) { return it.sessionId; }).join(",");
+  }
   wrap.appendChild(h);
   if (folded) return wrap;
   if (!items.length) {
@@ -4947,6 +5046,14 @@ function buildPercVerdictPills(lane) {
 
 function renderPerception() {
   renderPercHead();
+  // A selection only ever covers cards that are on screen: drop ticks for sessions a filter or a refresh removed.
+  if (percSelected.size) {
+    const visible = new Set();
+    ((PERC && PERC.lanes) || []).forEach(function (l) { (l.playbooks || []).forEach(function (pb) {
+      (pb.items || []).filter(percVisible).forEach(function (it) { visible.add(it.sessionId); });
+    }); });
+    [...percSelected].forEach(function (id) { if (!visible.has(id)) percSelected.delete(id); });
+  }
   const host = document.getElementById("pBody");
   const P = PERC;
   if (!P || !P.hasCache) {
@@ -4993,6 +5100,8 @@ function renderPerception() {
     '<a href="' + esc((P.portal && P.portal.sessions) || "#") + '" target="_blank" rel="noopener">open the Perception sessions page \u2197</a>. ' +
     "\uD83D\uDCE5 and \u25B6 reuse the cached session and start nothing; \uFF0B New run asks first and is billed by Perception.";
   host.appendChild(f);
+  renderPercSelBar();
+  syncPercSelAll();
 }
 
 document.getElementById("pSync").onclick = function () {

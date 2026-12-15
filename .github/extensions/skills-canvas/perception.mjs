@@ -172,6 +172,25 @@ function describe(s, meta) {
     return { kind: "other", value: "", title: stripPlaybookPrefix(s.title) || s.id, subtitle: "" };
 }
 
+// A cheap change signature for the saved-report folders: directory mtimes only (a new report file bumps its
+// folder), so the tab picks up a report written by a Pull without re-reading every file on each poll.
+async function reportsSig(repoRoot) {
+    const out = [];
+    async function walk(dir, depth) {
+        if (depth > 3) return;
+        let entries;
+        try {
+            entries = await readdir(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        out.push(await mtimeOf(dir));
+        for (const e of entries) if (e.isDirectory() && !e.name.startsWith(".") && !e.isSymbolicLink()) await walk(path.join(dir, e.name), depth + 1);
+    }
+    await walk(path.join(repoRoot, ...REPORTS_DIR), 0);
+    return out.join(",");
+}
+
 // ---- saved reports ---------------------------------------------------------
 
 async function scanReports(repoRoot) {
@@ -380,7 +399,7 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
     const cachePath = path.join(repoRoot, ...CACHE_FILE);
     const indexPath = path.join(repoRoot, ...INDEX_FILE);
     const cfgPath = path.join(repoRoot, "config.json");
-    const sig = [await mtimeOf(cachePath), await mtimeOf(indexPath), await mtimeOf(cfgPath), prefs[PREF_INITIATOR] || ""].join("|");
+    const sig = [await mtimeOf(cachePath), await mtimeOf(indexPath), await mtimeOf(cfgPath), await reportsSig(repoRoot), prefs[PREF_INITIATOR] || ""].join("|");
     if (!refresh && memo && memo.sig === sig && Date.now() - memo.at < 5000) return memo.payload;
 
     const raw = await readJson(cachePath);
@@ -554,7 +573,8 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
     }
 
     let shown = 0;
-    for (const l of lanes) for (const p of l.playbooks) shown += p.items.filter((i) => i.quality === "complete").length;
+    let savedReports = 0;
+    for (const l of lanes) for (const p of l.playbooks) { shown += p.items.filter((i) => i.quality === "complete").length; for (const i of p.items) savedReports += i.reports.length; }
 
     const payload = {
         hasCache: true,
@@ -572,6 +592,7 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
         mineId: mineId ? shortId(mineId) : null,
         portal: { sessions: sessionsPage },
         shown,
+        savedReports,
         refreshAction: {
             skill: "perception-session-cache",
             entity: "",

@@ -2,6 +2,7 @@
 // big string, so a typo'd element id or a modal toggled with the wrong class
 // fails silently at runtime. Catch both statically.
 import { renderPage } from "./ui.mjs";
+import vm from "node:vm";
 
 const html = renderPage({});
 const i = html.indexOf("<script>");
@@ -12,6 +13,15 @@ for (const m of js.matchAll(/\.id\s*=\s*"([^"]+)"/g)) ids.add(m[1]);
 for (const m of js.matchAll(/id="([^"]+)"/g)) ids.add(m[1]);
 
 let bad = 0;
+
+// 0. The client script must parse: a stray unescaped quote inside the template literal otherwise only shows up
+// at runtime as "<function> is not defined" and a blank tab.
+try {
+    new vm.Script(js);
+} catch (e) {
+    console.log("CLIENT JS SYNTAX ERROR: " + e.message);
+    bad++;
+}
 
 // 1. Every getElementById target must exist in the markup.
 const missing = new Set();

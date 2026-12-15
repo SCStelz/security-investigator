@@ -128,6 +128,15 @@ try {
     const P2 = await loadPerception(root, { refresh: true, prefs: { [PREF_INITIATOR]: "init-other-0000" } });
     ok(P2.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "investigate-incident").items.every((i) => i.mine), "initiator override respected");
 
+    // A report saved after the first load (a Pull) shows up on the next poll without a forced refresh.
+    ok(P.savedReports === 1, "one saved report linked so far: " + P.savedReports);
+    await mkdir(path.join(root, "reports", "perception", "investigate-attack"), { recursive: true });
+    await writeFile(path.join(root, "reports", "perception", "investigate-attack", "incident_102.md"),
+        `# Incident 102\n\n**Perception session:** [x](https://security.microsoft.com/perception/session/${i102.id}?tid=t)\n`);
+    const P3 = await loadPerception(root, { prefs: { [PREF_INITIATOR]: "init-other-0000" } });
+    ok(P3.savedReports === 2 && P3.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "investigate-incident").items.find((i) => i.inputValue === "102").reports.length === 1,
+        "new saved report appears without refresh=1: " + P3.savedReports);
+
     // Group keys stay in step with session_cache.py: re-runs share a key, other playbooks/inputs do not.
     ok(groupKey(all[0]) === groupKey(all[1]) && groupKey(all[0]) !== groupKey(all[4]), "groupKey");
     ok(effectiveQuality({ id: "x", status: "failed" }, new Map([["x", {}]])).quality === null, "failed session is never effective");
