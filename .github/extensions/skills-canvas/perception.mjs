@@ -454,7 +454,7 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
             qualityNote: best.qualityNote || "",
             agents: best.agents || [],
             outputs: (best.outputs || []).map((o) => ({ name: o.name, size: o.size })),
-            summary: best.summary || (best.verdict && best.verdict.reasoning) || artSummary.get(lc(artKey(best))) || "",
+            summary: best.summary || String((best.verdict && best.verdict.reasoning) || "").replace(/\*\*/g, "") || artSummary.get(lc(artKey(best))) || "",
             verdict: best.verdict ? { classification: best.verdict.classification || "", kind: best.verdict.kind || "OTHER" } : null,
             reports: (reportsBy.get(guid) || []).slice(0, 6),
             portalUrl: portalUrl(best.id),

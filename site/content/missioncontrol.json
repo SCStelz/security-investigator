@@ -94,7 +94,7 @@
       "points": [
         "Cleans up the Perception sessions board: duplicates, failed, stopped and in-progress runs are hidden and only the best validated session per incident, alert, article, subscription or identity is shown, grouped SOC, Threat-led and Exposure by playbook with agent chips.",
         "Reads a local session cache. Sync (fetch new sessions and validate the newest 25), a per-playbook Sync, and a "N awaiting validation" chip that validates the next 25 launch the read-only perception-session-cache skill (the Perception MCP is only reachable by the agent), with no Perception charge. The header always shows how far back the cache reaches and when it was refreshed.",
-        "Each card opens its saved markdown reports and offers one-click drill-downs that behave exactly like Findings follow-ups: pull the full session, pivot to tuning, investigation, exposure or detection skills, or compose a free-form investigation. They reuse the cached session and start nothing.",
+        "Triage alert cards show Perception's verdict (true positive, false positive or inconclusive) with a colored border, and filter pills with counts narrow the tab to one or more verdicts. Each card opens its saved markdown reports and offers one-click drill-downs that behave exactly like Findings follow-ups: pull the full session, pivot to tuning, investigation, exposure or detection skills, or compose a free-form investigation. They reuse the cached session and start nothing.",
         "New runs are always confirm-first and show the Perception cost. Active-testing playbooks are listed read-only and can never be started from Mission Control."
       ]
     }

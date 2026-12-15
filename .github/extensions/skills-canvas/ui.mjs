@@ -555,6 +555,14 @@ export function renderPage(prefs = {}) {
   .pc-q.q-complete { color: #9be6ac; background: #16321f; border-color: #3fb950; }
   .pc-q.q-partial { color: #f2d98a; background: #2a2713; border-color: #6b5a1e; }
   .pc-v { font-size: 10.5px; border-radius: 6px; padding: 1px 7px; border: 1px solid var(--border); cursor: help; }
+  .vpills { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -2px 0 12px; }
+  .vpills .vlbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  .vpills button.vpill { font-family: inherit; font-size: 12px; padding: 3px 11px; border-radius: 999px; cursor: pointer; opacity: .6; }
+  .vpills button.vpill:hover { opacity: 1; }
+  .vpills button.vpill.on { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px currentColor; }
+  .vpills button.vpill.zero { opacity: .35; }
+  .vpills .vclear { background: none; border: 0; color: var(--muted); font-size: 11.5px; cursor: pointer; padding: 0 4px; }
+  .vpills .vclear:hover { color: var(--text); text-decoration: underline; }
   .pc-v.v-tp { color: #ff9aa6; background: #3a1a1e; border-color: #f85149; }
   .pc-v.v-fp { color: #9be6ac; background: #16321f; border-color: #3fb950; }
   .pc-v.v-benign { color: #79c0ff; background: #14243a; border-color: #388bfd; }
@@ -936,6 +944,7 @@ export function renderPage(prefs = {}) {
           <button class="btn ghost pending" id="pPending" style="display:none" title=""></button>
           <button class="btn" id="pSync" title="Fetch new Perception sessions and validate the newest 25 (read-only, no Perception charge)">⟳ Sync</button>
         </div>
+        <div class="vpills" id="pVerdicts" style="display:none"></div>
         <div id="pBody"></div>
       </div>
 
@@ -4605,10 +4614,13 @@ let percLoading = false;
 let percMine = false;
 let percPartial = false;
 let percSearch = "";
+let percVerdicts = new Set();    // active verdict filters: "tp" | "fp" | "benign" | "inc" (triage cards only)
 let percCollapsed = new Set();   // "lane:<id>" and "pb:<id>" the analyst folded
 try {
   percMine = localStorage.getItem("mc.perception.mine") === "1";
   percPartial = localStorage.getItem("mc.perception.partial") === "1";
+  const pvl = JSON.parse(localStorage.getItem("mc.perception.verdicts") || "[]");
+  if (Array.isArray(pvl)) percVerdicts = new Set(pvl.map(String).filter(function (k) { return ["tp", "fp", "benign", "inc"].indexOf(k) >= 0; }));
   const pcl = JSON.parse(localStorage.getItem("mc.perception.collapsed") || "[]");
   if (Array.isArray(pcl)) percCollapsed = new Set(pcl.map(String));
 } catch (e) {}
@@ -4652,9 +4664,18 @@ async function loadPerception(refresh) {
   } finally { percLoading = false; }
 }
 
-function percVisible(it) {
+// "tp" | "fp" | "benign" | "inc" for a card with a Perception verdict, else null.
+function percVerdictKey(it) {
+  if (!it.verdict) return null;
+  return { TP: "tp", FP: "fp", BENIGN: "benign" }[it.verdict.kind] || "inc";
+}
+
+function percVisible(it) { return percMatch(it, false); }
+
+function percMatch(it, ignoreVerdict) {
   if (it.quality === "partial" && !percPartial) return false;
   if (percMine && !it.mine) return false;
+  if (!ignoreVerdict && percVerdicts.size && !percVerdicts.has(percVerdictKey(it))) return false;
   if (percSearch) {
     const hay = [it.title, it.subtitle, it.inputValue, it.playbookName, it.initiator, it.sessionId, it.summary, it.verdict && it.verdict.classification].join(" ").toLowerCase();
     if (hay.indexOf(percSearch) < 0) return false;
@@ -4878,8 +4899,49 @@ function buildPercOther(other) {
   return lane;
 }
 
+function renderPercVerdictPills() {
+  const el = document.getElementById("pVerdicts");
+  const P = PERC;
+  // Counts honor Mine / Partial / search but not the verdict filter itself, so every pill shows what it would reveal.
+  const counts = { tp: 0, fp: 0, inc: 0, benign: 0 };
+  let any = 0;
+  if (P && P.hasCache) {
+    (P.lanes || []).forEach(function (l) { (l.playbooks || []).forEach(function (pb) {
+      (pb.items || []).forEach(function (it) {
+        const k = percVerdictKey(it);
+        if (k) { any++; if (percMatch(it, true)) counts[k]++; }
+      });
+    }); });
+  }
+  if (!any) { el.style.display = "none"; el.innerHTML = ""; return; }
+  el.style.display = "";
+  const defs = [["tp", "v-tp", "\uD83D\uDD34 True positive"], ["fp", "v-fp", "\uD83D\uDFE2 False positive"], ["inc", "v-inc", "\uD83D\uDFE1 Inconclusive"]];
+  if (counts.benign || percVerdicts.has("benign")) defs.push(["benign", "v-benign", "\uD83D\uDD35 Benign"]);
+  el.innerHTML = '<span class="vlbl" title="Perception\u2019s verdict on triaged alerts. Selecting any shows only Triage alert cards with that verdict.">Triage verdict</span>' +
+    defs.map(function (d) {
+      return '<button class="vpill pc-v ' + d[1] + (percVerdicts.has(d[0]) ? " on" : "") + (counts[d[0]] ? "" : " zero") + '" data-vk="' + d[0] + '" title="Show only ' +
+        esc(d[2].replace(/^\S+\s/, "")) + ' verdicts">' + esc(d[2]) + " " + counts[d[0]] + "</button>";
+    }).join("") +
+    (percVerdicts.size ? '<button class="vclear">\u2715 Clear</button>' : "");
+  el.querySelectorAll(".vpill").forEach(function (b) {
+    b.onclick = function () {
+      const k = b.dataset.vk;
+      if (percVerdicts.has(k)) percVerdicts.delete(k); else percVerdicts.add(k);
+      try { localStorage.setItem("mc.perception.verdicts", JSON.stringify([...percVerdicts])); } catch (e) {}
+      renderPerception();
+    };
+  });
+  const cl = el.querySelector(".vclear");
+  if (cl) cl.onclick = function () {
+    percVerdicts.clear();
+    try { localStorage.setItem("mc.perception.verdicts", "[]"); } catch (e) {}
+    renderPerception();
+  };
+}
+
 function renderPerception() {
   renderPercHead();
+  renderPercVerdictPills();
   const host = document.getElementById("pBody");
   const P = PERC;
   if (!P || !P.hasCache) {
@@ -4911,10 +4973,14 @@ function renderPerception() {
       renderPerception();
     };
     wrap.appendChild(h);
-    if (!folded) (lane.playbooks || []).forEach(function (pb) { wrap.appendChild(buildPercPlaybook(pb)); });
+    if (!folded) (lane.playbooks || []).forEach(function (pb) {
+      // A verdict filter only applies to triage cards: other playbooks would just show empty "no match" rows.
+      if (percVerdicts.size && !(pb.items || []).some(function (it) { return it.verdict; })) return;
+      wrap.appendChild(buildPercPlaybook(pb));
+    });
     host.appendChild(wrap);
   });
-  if ((P.other || []).length) host.appendChild(buildPercOther(P.other));
+  if ((P.other || []).length && !percVerdicts.size) host.appendChild(buildPercOther(P.other));
   const f = document.createElement("div");
   f.className = "p-foot";
   f.innerHTML = "One card per input: the best finished session (quality, then agents completed, then newest). Duplicate, failed, stopped and in-progress runs are hidden. " +
