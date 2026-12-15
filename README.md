@@ -498,7 +498,7 @@ These are auto-loaded by `enrich_ips.py` via `python-dotenv` — no manual sourc
 | `IPINFO_TOKEN` | Recommended | [ipinfo.io](https://ipinfo.io/) API token — geolocation, ASN, org. Free: 1K/day; token: 50K/month; paid plans include VPN detection |
 | `ABUSEIPDB_TOKEN` | Recommended | [AbuseIPDB](https://www.abuseipdb.com/) API token — IP reputation scoring (0-100 confidence). Free: 1K/day |
 | `VPNAPI_TOKEN` | Optional | [vpnapi.io](https://vpnapi.io/) API token — VPN/proxy/Tor detection. Not needed if ipinfo.io is on a paid plan |
-| `VPNDETECTION_TOKEN` | Optional | [VPNDetection](https://vpndetection.io/) API key — VPN, Tor and iCloud Private Relay detection. Free key, no lookup cap; paid plans add proxy flags. Skipped when unset |
+| `VPNDETECTION_TOKEN` | Optional | [VPNDetection](https://vpndetection.io/) API key — VPN, Tor and iCloud Private Relay detection. Free key with a monthly quota; paid plans add proxy flags. Skipped when unset |
 | `IP2LOCATION_TOKEN` | Optional | [IP2Location.io](https://www.ip2location.io/) API key — VPN/Tor/proxy/data center flags and fraud score, plus a geolocation fallback when ipinfo.io returns nothing. Free key: 50K/month (basic `is_proxy` only); paid plans add the detailed proxy block and fraud score. Skipped when unset. Data by [IP2Location.io](https://www.ip2location.io/) (attribution required) |
 | `SHODAN_TOKEN` | Optional | [Shodan](https://account.shodan.io/) API key — open ports, services, CVEs, OS detection, tags. Free InternetDB fallback if no key or credits exhausted |
 
@@ -831,7 +831,7 @@ If any server fails, check the **MCP Servers** panel in VS Code (click the `{}` 
 | **ipinfo.io** | 1,000/day (geo, org, ASN) | 50,000/month; paid plans include VPN detection |
 | **AbuseIPDB** | 1,000/day | 10,000/day ($20/month) |
 | **vpnapi.io** | 1,000/month | 10,000/month ($9.99/month) |
-| **VPNDetection** | Not called without a token | Free key: no lookup cap; paid plans add proxy flags |
+| **VPNDetection** | Not called without a token | Free key: monthly quota; paid plans add proxy flags |
 | **IP2Location.io** | Not called without a token (keyless API: 1,000/day, location only) | Free key: 50,000/month; paid plans add VPN/Tor/data center flags and fraud score |
 | **Shodan** | InternetDB (unlimited, ports/vulns/tags) | $49 one-time membership: 100 queries/month (adds services, banners, SSL, OS) |
 
