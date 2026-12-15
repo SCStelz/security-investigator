@@ -53,7 +53,12 @@ try {
     add(sess("investigate-incident", incident(103), { quality: "failed", verdictChecked: true }));
     // Posture has no input: one card, the newest complete run.
     add(sess("prioritize-posture", [], { createdAt: daysAgo(9), quality: "complete" }));
-    const post = add(sess("prioritize-posture", [], { createdAt: daysAgo(4), quality: "complete" }));
+    const post = add(sess("prioritize-posture", [], { createdAt: daysAgo(4), quality: "complete", summary: "Top posture risks: exposed VM management ports.", summaryChecked: true }));
+    // Recon: the card description comes from the report Summary read during validation. A newest session without one
+    // still shows the older session's text; an input with no description read yet is pending.
+    add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-1", displayName: "Sub One (sub-1)" }], { createdAt: daysAgo(8), quality: "complete", summary: "Subscription sub-1 holds 40 resources; 2 High paths.", summaryChecked: true }));
+    const reconNew = add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-1", displayName: "Sub One (sub-1)" }], { createdAt: daysAgo(2), quality: "complete", summaryChecked: true }));
+    add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-2", displayName: "Sub Two (sub-2)" }], { createdAt: daysAgo(3), quality: "complete" }));
     // Portal-only playbook still shows its sessions, with no run button.
     add(sess("detect-emerging-threats", article("art-c", "Article C"), { quality: "complete" }));
     // Active testing: read-only "Other", deduped per target.
@@ -105,7 +110,7 @@ try {
     ok(tri[0].portalUrl.endsWith("?tid=11111111-2222-3333-4444-555555555555"), "portal url carries tid");
     ok(tri[0].verdict && tri[0].verdict.kind === "FP" && tri[0].summary.includes("legitimate"), "triage verdict and reasoning surfaced");
 
-    ok(P.shown === 6, "shown = complete cards only (partial excluded): " + P.shown);
+    ok(P.shown === 8, "shown = complete cards only (partial excluded): " + P.shown);
     const blockedLane = P.lanes.flatMap((l) => l.playbooks).some((p) => p.id === "red-web-pentest");
     ok(!blockedLane, "active-testing playbook is not in a lane");
     const other = P.other.find((o) => o.id === "red-web-pentest");
@@ -122,7 +127,12 @@ try {
     ok(/mode: validate/.test(P.validateAction.prompt) && /Do not refresh the session list/.test(P.validateAction.prompt), "validate chip prompt is validate-only");
     const triPb = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "triage-security-copilot");
     ok(triPb.refreshAction.label.startsWith("Sync ") && /validate up to 50/.test(triPb.refreshAction.reason) && /--playbook triage-security-copilot --limit 50/.test(triPb.refreshAction.prompt), "per-playbook Sync wording and limit");
-    ok(P.cache.unvalidatedCandidates === 1, "pending count covers article B only: " + P.cache.unvalidatedCandidates);
+    ok(P.cache.unvalidatedCandidates === 2, "pending = article B + recon sub-2 without a description: " + P.cache.unvalidatedCandidates);
+    const recon = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "run-reconnaissance");
+    const sub1 = recon.items.find((i) => i.inputValue === "sub-1");
+    ok(sub1 && sub1.sessionId === reconNew.id && sub1.summary.startsWith("Subscription sub-1 holds 40"), "recon card falls back to the older session's description: " + (sub1 && sub1.summary));
+    ok(recon.items.find((i) => i.inputValue === "sub-2").summary === "" && recon.awaiting === 1, "recon without a read description is awaiting, not invented");
+    ok(items("prioritize-posture")[0].summary.startsWith("Top posture risks"), "posture card shows its summary.md text");
 
     // Pref override of "me".
     const P2 = await loadPerception(root, { refresh: true, prefs: { [PREF_INITIATOR]: "init-other-0000" } });

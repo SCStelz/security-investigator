@@ -27,6 +27,8 @@ export const PREF_INITIATOR = "mc.perception.initiator"; // overrides the guesse
 const TI_PLAYBOOKS = new Set(["analyze-article", "proactive-protection", "detect-emerging-threats"]);
 // Playbooks whose card carries Perception's verdict (parsed from the report during validation).
 const VERDICT_PLAYBOOKS = new Set(["triage-security-copilot", "investigate-incident"]);
+// Playbooks whose card description is read from the session during validation (recon report Summary, posture summary.md).
+const SUMMARY_PLAYBOOKS = new Set(["run-reconnaissance", "assess-identity-risk", "prioritize-posture"]);
 const QUALITY_RANK = { complete: 2, partial: 1, failed: 0 };
 const OTHER_PER_PLAYBOOK = 8;
 const PLAYBOOK_REFRESH_LIMIT = 50; // per-playbook Sync validates more than the global batch of 25
@@ -476,7 +478,9 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
             qualityNote: best.qualityNote || "",
             agents: best.agents || [],
             outputs: (best.outputs || []).map((o) => ({ name: o.name, size: o.size })),
-            summary: best.summary || String((best.verdict && best.verdict.reasoning) || "").replace(/\*\*/g, "") || artSummary.get(lc(artKey(best))) || "",
+            summary: best.summary || String((best.verdict && best.verdict.reasoning) || "").replace(/\*\*/g, "") ||
+                (SUMMARY_PLAYBOOKS.has(best.playbook) ? ([...members].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).find((m) => m.summary) || {}).summary : "") ||
+                artSummary.get(lc(artKey(best))) || "",
             verdict: best.verdict ? { classification: best.verdict.classification || "", kind: best.verdict.kind || "OTHER", determination: best.verdict.determination || "", confidence: best.verdict.confidence || "" } : null,
             reports: (reportsBy.get(guid) || []).slice(0, 6),
             portalUrl: portalUrl(best.id),
@@ -509,7 +513,9 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
         // These cards also need Perception's verdict, which only validation reads (index-backed sessions included).
         const needs = VERDICT_PLAYBOOKS.has(pb)
             ? !members.some((m) => m.verdict) && members.some((m) => m.status === "succeeded" && !m.verdictChecked)
-            : !hasComplete && members.some((m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id));
+            : SUMMARY_PLAYBOOKS.has(pb)
+                ? !members.some((m) => m.summary) && members.some((m) => m.status === "succeeded" && !m.summaryChecked)
+                : !hasComplete && members.some((m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id));
         if (needs) {
             needValidate++;
             awaiting.set(pb, (awaiting.get(pb) || 0) + 1);

@@ -83,7 +83,8 @@ FAILURE_LANGUAGE = re.compile(
     r"could not be validated|estimated \(not measured\)|failed to (?:retrieve|access|generate|complete|read|collect)", re.I)
 RECON_MARKERS = re.compile(
     r"authorization_denied|AuthorizationFailed|subscription (?:was )?not found|0 collected records|could not be established|"
-    r"coverage limitation", re.I)
+    r"coverage limitation|coverage failure|(?:did not|does not|not) recogni[sz]e|(?:was|were) not (?:visible|recogni[sz]ed)|"
+    r"(?:produced|collected|contained|contains) 0 (?:\w+ ){0,4}records", re.I)
 MIN_REPORT_BYTES = 200
 
 
@@ -494,6 +495,11 @@ def cmd_need_validate(args) -> int:
             if any(m.get("verdict") for m in members):
                 continue
             fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("verdictChecked")]
+        elif members[0].get("playbook") in SUMMARY_PLAYBOOKS:
+            # Needs a description read from the session: satisfied once any session of the input has one.
+            if any(m.get("summary") for m in members):
+                continue
+            fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("summaryChecked")]
         else:
             if any(effective_quality(m, idx)[0] == "complete" and m.get("status") == "succeeded" for m in members):
                 continue
@@ -667,6 +673,44 @@ VERDICT_PLAYBOOKS = {
 }
 
 
+# Playbooks whose card gets a description from the session itself: where it comes from and which file must exist.
+# Recon sessions have no summary.md, so the report's own `## Summary` is the description; a posture plan has a real summary.md.
+SUMMARY_PLAYBOOKS = {
+    "run-reconnaissance": ("report", "reconnaissance_report"),
+    "assess-identity-risk": ("report", "reconnaissance_report"),
+    "prioritize-posture": ("summary", "summary"),
+}
+CARD_SUMMARY_CAP = 600
+
+
+def _clean_md(text: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)  # links -> their text
+    text = text.replace("**", "").replace("`", "")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _report_summary(text: str, source: str) -> str:
+    """A short description for a card: the `## Summary` section of a report, or the opening paragraphs of a summary.md."""
+    if not text or not text.strip():
+        return ""
+    if source == "report":
+        sm = re.search(r"^#{1,3}\s+Summary\s*$", text, re.M | re.I)
+        if not sm:
+            return ""
+        rest = text[sm.end():]
+    else:
+        rest = text
+    nxt = re.search(r"^#{1,3}\s+", rest, re.M)
+    body = rest[: nxt.start()] if nxt else rest
+    out = _clean_md(body)
+    if len(out) > CARD_SUMMARY_CAP:
+        cut = out[:CARD_SUMMARY_CAP]
+        end = cut.rfind(". ")
+        out = cut[: end + 1] if end >= 200 else cut.rstrip() + "\u2026"
+    return out
+
+
 def _apply_validation(s: dict, outputs: list[dict], runs: list[dict], summary: str, report: str) -> str:
     quality, note = classify(s.get("playbook") or "", outputs, summary, runs, report)
     s.update({"quality": quality, "qualityNote": note, "outputs": outputs, "validatedAt": iso(datetime.now(timezone.utc)),
@@ -693,6 +737,21 @@ def _apply_validation(s: dict, outputs: list[dict], runs: list[dict], summary: s
             s.pop("verdictChecked", None)
             note = (note + "; " if note else "") + f"{fname} not read (pass its text as reportText or its saved file as reportFile)"
         s["qualityNote"] = note
+    if s.get("playbook") in SUMMARY_PLAYBOOKS:
+        source, stem = SUMMARY_PLAYBOOKS[s["playbook"]]
+        text = report if source == "report" else summary
+        desc = _report_summary(text, source)
+        has_file = any(_stem(o["name"]) == stem for o in outputs)
+        # summaryChecked stops the re-queue (same rule as verdictChecked): the text was read, or there is no file to read.
+        if desc:
+            s["summary"] = desc
+            s["summaryChecked"] = True
+        elif text.strip() or not has_file:
+            s["summaryChecked"] = True
+        else:
+            s.pop("summaryChecked", None)
+            hint = "pass the report as reportText/reportFile" if source == "report" else "pass the get_session_summary text as summary"
+            s["qualityNote"] = ((s.get("qualityNote") or "") + "; " if s.get("qualityNote") else "") + f"{stem}.md not read ({hint})"
     if summary and not s.get("summary") and s.get("playbook") in TI_PLAYBOOKS:
         s["summary"] = re.sub(r"\s+", " ", summary).strip()[:SUMMARY_CAP]
         s["summaryChecked"] = True
@@ -973,6 +1032,11 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         assert classify("investigate-incident", rep("report.md"), summary="Attack with many failed sign-ins")[0] == "complete"
         assert classify("investigate-incident", rep("report.md"), summary="The agent could not access the incident")[0] == "partial"
         assert classify("run-reconnaissance", rep("reconnaissance_report.md"), report_text="collectors returned authorization_denied")[0] == "partial"
+        for phrase in ("The authenticated Azure context did not recognize the requested subscription.",
+                       "The inventory produced 0 entity evidence records in the collected scope.",
+                       "collected 0 Azure resource inventory records", "an empty inventory is a coverage failure"):
+            assert classify("run-reconnaissance", rep("reconnaissance_report.md"), report_text=phrase)[0] == "partial", phrase
+        assert classify("run-reconnaissance", rep("reconnaissance_report.md"), report_text="The report contains 1,872 records and 24 endpoints responded.")[0] == "complete"
         assert classify("analyze-article", rep("threat_intelligence_report_2.md"))[0] == "complete"
         assert classify("analyze-article", rep("threat_intelligence_report_audit_logs.md"))[0] == "failed"
         assert classify("prioritize-posture", rep("prioritization_response.md"), runs=[{"name": "Posture Prioritization Agent", "status": "failed", "failure": "x"}])[0] == "partial"
@@ -1125,6 +1189,61 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         assert fp["kind"] == "FP" and fp["determination"] == "Not malicious" and fp["confidence"] == "Medium", fp
         assert _incident_verdict("# R\n\nno verdict block here") is None
         assert _incident_verdict("**Incident Classification:** Inconclusive\n")["kind"] in ("OTHER", "NONE")
+
+        # Recon / posture card descriptions: the report's `## Summary` (recon has no summary.md) or the summary.md text
+        recon_md = ("# Reconnaissance Results\n\n## Summary\n\nThe saved evidence for subscription `sub-9` contains **1,872** records, "
+                    "including [24 endpoints](shared/x.md) that responded to probes. " + ("Filler sentence about exposure. " * 30) + "\n\n## Scope\n\nQuestion: x\n")
+        rs = _report_summary(recon_md, "report")
+        assert rs.startswith("The saved evidence for subscription sub-9 contains 1,872 records, including 24 endpoints that responded")
+        assert "**" not in rs and "`" not in rs and "](" not in rs and len(rs) <= CARD_SUMMARY_CAP + 1, (len(rs), rs[-40:])
+        assert _report_summary("# R\n\nno summary heading here", "report") == ""
+        assert _report_summary("First paragraph.\n\nSecond.\n\n## Key findings\n\n- x", "summary") == "First paragraph. Second."
+
+        def recon_sess(n, minutes_ago, pb="run-reconnaissance"):
+            t = sess(0x70 + n, minutes_ago, pb, f"Sub {n}")
+            t["inputs"] = [{"type": "azureSubscriptionId", "value": f"sub-{n}", "displayName": f"Sub {n} (sub-{n})"}]
+            t["isTi"] = False
+            t["articleId"] = t["articleTitle"] = None
+            return t
+        rs_new, rs_old, rs_none, rs_unread = recon_sess(1, 5), recon_sess(2, 6), recon_sess(3, 7), recon_sess(4, 8)
+        rp = d / "prr.json"
+        rp.write_text(json.dumps({"value": [rs_new, rs_old, rs_none, rs_unread]}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(rp)]))
+
+        def queued_pb(pb) -> str:
+            b = io.StringIO()
+            with contextlib.redirect_stdout(b):
+                cmd_need_validate(argparse.Namespace(limit=99, playbook=pb))
+            return b.getvalue()
+        q = queued_pb("run-reconnaissance")
+        assert all(x["id"] in q for x in (rs_new, rs_old, rs_none, rs_unread)), q
+        rrep = [{"path": "shared/outputs/reconnaissance_report.md", "size": 5000}]
+
+        def validate_item(item):
+            batch.write_text(json.dumps([item]), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_validate_many(argparse.Namespace(file=str(batch)))
+        validate_item({"session": rs_new["id"], "outputs": rrep, "reportText": recon_md})
+        validate_item({"session": rs_old["id"], "outputs": rrep, "reportText": "no heading at all"})          # unparseable
+        validate_item({"session": rs_none["id"], "outputs": [{"path": "shared/outputs/summary.md", "size": 90}]})  # no report file
+        validate_item({"session": rs_unread["id"], "outputs": rrep})                                          # not passed in
+        c = load_cache()["sessions"]
+        assert c[rs_new["id"]]["summary"].startswith("The saved evidence") and c[rs_new["id"]]["summaryChecked"]
+        assert c[rs_old["id"]]["summaryChecked"] and not c[rs_old["id"]].get("summary")
+        assert c[rs_none["id"]]["summaryChecked"] and c[rs_none["id"]]["quality"] == "failed"
+        assert not c[rs_unread["id"]].get("summaryChecked") and "not read" in c[rs_unread["id"]]["qualityNote"]
+        q = queued_pb("run-reconnaissance")
+        assert rs_unread["id"] in q and not any(x["id"] in q for x in (rs_new, rs_old, rs_none)), q
+        # posture: the description is the get_session_summary text, passed as `summary`
+        ps = recon_sess(5, 9, "prioritize-posture")
+        ps["inputs"] = []
+        pp2 = d / "pps.json"
+        pp2.write_text(json.dumps({"value": [ps]}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(pp2)]))
+        validate_item({"session": ps["id"], "outputs": [{"path": "shared/outputs/prioritization_response.md", "size": 30000}, {"path": "shared/outputs/summary.md", "size": 1700}],
+                       "summary": "Ten risks were ranked; VM management exposure leads.\n\n## Key findings\n\n- more"})
+        assert load_cache()["sessions"][ps["id"]]["summary"] == "Ten risks were ranked; VM management exposure leads."
+        assert ps["id"] not in queued_pb("prioritize-posture")
         CACHE_PATH = saved
         INDEX_PATH = saved_idx
     sid = "abcdef12-0000-4000-8000-000000000000"
