@@ -7,7 +7,7 @@
 
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { readFile, writeFile, readdir } from "node:fs/promises";
+import { readFile, writeFile, readdir, mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { homedir } from "node:os";
 import { joinSession, createCanvas } from "@github/copilot-sdk/extension";
@@ -16,6 +16,7 @@ import { loadCanvasData, composePrompt, lookbackPhrase, outputPhrase, NO_AUTOPIL
 import { loadPrefs, savePrefs, memoryPromptTemplate, memoryEnabled, recordPromptTemplate, DEFAULT_MEMORY_PROMPT, DEFAULT_RECORD_PROMPT, autopilotLimits, AUTOPILOT_DEFAULTS, AUTOPILOT_CEILINGS, AUTOPILOT_KEYS } from "./prefs.mjs";
 import { renderMarkdown, htmlReportPage, codeReportPage } from "./md.mjs";
 import { listReports } from "./reports.mjs";
+import { renderPdf, pdfPathFor } from "./pdf.mjs";
 import { loadPerception } from "./perception.mjs";
 import { migrateLegacyState, tenantLedgerDir } from "./paths.mjs";
 import { listTenants, readTenantFile, switchTenant, saveTenantFile, createTenant, currentTenantIdSync } from "./tenants.mjs";
@@ -605,11 +606,40 @@ async function serveReport(rel, raw, res) {
             ? "text/csv; charset=utf-8"
             : ext === ".svg"
             ? "image/svg+xml"
+            : ext === ".pdf"
+            ? "application/pdf"
             : ext === ".md" || ext === ".markdown" || ext === ".txt" || ext === ".log"
             ? "text/plain; charset=utf-8"
             : "application/octet-stream";
     res.writeHead(200, { "Content-Type": type });
     res.end(data);
+}
+
+// Export a markdown report to PDF by rendering its print view (?print=1) with a headless
+// Chromium the machine already has (see pdf.mjs). Reports under reports/ get the PDF beside
+// them; any other markdown (queries, skills, memory) goes to reports/pdf-exports/ so a PDF can
+// never land in a tracked folder. The output path is derived, never taken from the request.
+const pdfInflight = new Map();
+async function exportReportPdf(rel, host, res) {
+    if (!rel) return json(res, 400, { ok: false, error: "missing path" });
+    const clean = String(rel).replace(/^[\\/]+/, "").replace(/\\/g, "/");
+    if (!/\.(md|markdown)$/i.test(clean)) return json(res, 400, { ok: false, error: "only markdown reports can be exported" });
+    const abs = path.resolve(REPO_ROOT, clean);
+    const rootPrefix = REPO_ROOT.endsWith(path.sep) ? REPO_ROOT : REPO_ROOT + path.sep;
+    if (!abs.startsWith(rootPrefix)) return json(res, 403, { ok: false, error: "forbidden" });
+    const st = await stat(abs).catch(() => null);
+    if (!st || !st.isFile()) return json(res, 404, { ok: false, error: "report not found" });
+
+    const outRel = clean.startsWith("reports/") ? pdfPathFor(clean) : "reports/pdf-exports/" + pdfPathFor(clean).replace(/\//g, "__");
+    const outAbs = path.resolve(REPO_ROOT, outRel);
+    await mkdir(path.dirname(outAbs), { recursive: true });
+    if (!pdfInflight.has(outRel)) {
+        const url = `http://${host}/api/report?path=${encodeURIComponent(clean)}&print=1`;
+        pdfInflight.set(outRel, renderPdf(url, outAbs).finally(() => pdfInflight.delete(outRel)));
+    }
+    const r = await pdfInflight.get(outRel);
+    if (!r.ok) return json(res, 200, { ok: false, reason: r.reason });
+    json(res, 200, { ok: true, pdf: outRel, bytes: r.bytes });
 }
 
 // Serve the tenant context-memory file for read-only markdown preview. The file
@@ -1003,6 +1033,15 @@ async function handle(req, res) {
             // Best finished Perception session per input, from the local session cache (the MCP is
             // only reachable by the agent, so Refresh/Validate run as agent prompts instead).
             json(res, 200, await loadPerception(REPO_ROOT, { refresh: url.searchParams.get("refresh") === "1", prefs: await loadPrefs(REPO_ROOT) }));
+            return;
+        }
+        if (req.method === "POST" && url.pathname === "/api/report/pdf") {
+            if (!sameOriginLoopback(req)) {
+                json(res, 403, { ok: false, error: "forbidden" });
+                return;
+            }
+            const body = await readBody(req);
+            await exportReportPdf(body?.path, String(req.headers.host || ""), res);
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/report") {

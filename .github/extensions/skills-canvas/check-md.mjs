@@ -65,6 +65,9 @@ check("underscore italics at word boundaries only", has(renderMarkdown("_Every o
 check("code inside a link is styled as a link", has(htmlReportPage("t", ""), "a code { color: #58a6ff"));
 check("**Label:** lines keep their own line", has(renderMarkdown("**Date:** x\n**Tenant:** y\nwrapped\ntext", "x.md"), "x<br><strong>Tenant:</strong> y wrapped text"));
 check("page keeps in-page link opener", has(htmlReportPage("t", h), "openTo"));
+const printPage = htmlReportPage("t", h);
+check("print stylesheet is light, expanded and unclipped", has(printPage, "@media print") && has(printPage, "color-scheme: light") && has(printPage, ".tw { max-height: none"));
+check("print mode opens every details block", has(printPage, 'get("print")') && has(printPage, "beforeprint") && has(printPage, 'pm === "dialog"'));
 
 // 1b) code viewer + links to report artefacts
 const kqlPage = codeReportPage("t.kql", 'let X = dynamic(["<b>a</b>"]); // note <script>\nT\n| where A has_any (X) and N > 5\n| project A', "kql");

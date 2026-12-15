@@ -81,7 +81,8 @@
       "points": [
         "A browsable view of the reports folder as a folder tree or most-recent-first list, with a name filter, a type filter and a refresh button.",
         "Markdown, SVG, HTML and code files preview in place, with Raw and Expand buttons. Markdown rendering supports tables, collapsible sections and anchor links.",
-        "Mermaid flowcharts, sequence diagrams, pie charts and bar/line charts in reports are rendered server-side to inline SVG: no CDN, no client script, works offline."
+        "Mermaid flowcharts, sequence diagrams, pie charts and bar/line charts in reports are rendered server-side to inline SVG: no CDN, no client script, works offline.",
+        "Export any markdown report to PDF with one click. It uses the Edge or Chrome already on your machine, so there is nothing to install and no added dependency."
       ]
     },
     {
@@ -100,7 +101,8 @@
         "New runs are always confirm-first and show the Perception cost. Active-testing playbooks are read-only."
       ]
     }
-  ],  "loop": {
+  ],
+  "loop": {
     "title": "The hunt loop",
     "steps": [
       {"title": "Launch", "detail": "You click a skill card, use quick-launch, or ask in chat. The canvas composes the prompt from the discovery manifest and your options.", "where": "canvas"},
