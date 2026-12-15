@@ -135,6 +135,7 @@ function betterThan(a, b, idx) {
     if (ra !== rb) return ra > rb;
     const ga = agentRatio(a), gb = agentRatio(b);
     if (ga !== gb) return ga > gb;
+    if ((a.thin || 0) !== (b.thin || 0)) return (a.thin || 0) < (b.thin || 0); // a thin report (stopped/empty agent step) loses a tie
     if (!!a.verdict !== !!b.verdict) return !!a.verdict; // the session whose verdict was read wins a tie
     return tsOf(a.createdAt) > tsOf(b.createdAt);
 }
@@ -511,29 +512,38 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
     const byPlaybook = new Map();
     const awaiting = new Map(); // playbook -> inputs with a succeeded session but nothing validated yet
     let needValidate = 0;
+    let newerRuns = 0; // of needValidate: inputs whose card is stale because a newer run was never validated
     let partialHidden = 0;
     for (const [, members] of groups) {
         const pb = members[0].playbook;
         if (pb in BLOCKED) continue;
         const meta = PLAYBOOKS[pb];
         const ok = members.filter((m) => m.status === "succeeded" && effectiveQuality(m, idx).quality in QUALITY_RANK && effectiveQuality(m, idx).quality !== "failed");
+        let best = null;
         if (ok.length) {
-            let best = ok[0];
+            best = ok[0];
             for (const m of ok) if (betterThan(m, best, idx)) best = m;
             const item = buildItem(best, members, meta);
             if (!byPlaybook.has(pb)) byPlaybook.set(pb, []);
             byPlaybook.get(pb).push(item);
             if (item.quality === "partial") partialHidden++;
         }
-        const hasComplete = members.some((m) => m.status === "succeeded" && effectiveQuality(m, idx).quality === "complete");
+        const completes = members.filter((m) => m.status === "succeeded" && effectiveQuality(m, idx).quality === "complete");
+        const unread = (m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id);
+        // An input that already has a complete session is only pending for a "challenger": an unvalidated run newer than
+        // its best complete one (mirrors session_cache.py need-validate), so a re-run input does not keep a stale card.
+        let bestComplete = null;
+        for (const m of completes) if (!bestComplete || betterThan(m, bestComplete, idx)) bestComplete = m;
+        const challenger = !!bestComplete && members.some((m) => unread(m) && tsOf(m.createdAt) > tsOf(bestComplete.createdAt));
         // These cards also need Perception's verdict, which only validation reads (index-backed sessions included).
         const needs = VERDICT_PLAYBOOKS.has(pb)
             ? !members.some((m) => m.verdict) && members.some((m) => m.status === "succeeded" && !m.verdictChecked)
             : SUMMARY_PLAYBOOKS.has(pb)
                 ? !members.some((m) => m.summary) && members.some((m) => m.status === "succeeded" && !m.summaryChecked)
-                : !hasComplete && members.some((m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id));
+                : bestComplete ? challenger : members.some(unread);
         if (needs) {
             needValidate++;
+            if (challenger && !VERDICT_PLAYBOOKS.has(pb) && !SUMMARY_PLAYBOOKS.has(pb)) newerRuns++;
             awaiting.set(pb, (awaiting.get(pb) || 0) + 1);
         }
     }
@@ -607,6 +617,7 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
             updatedAt: raw.updatedAt || null,
             validated,
             unvalidatedCandidates: needValidate,
+            newerRunsPending: newerRuns,
             partialHidden,
         },
         lanes,

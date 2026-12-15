@@ -16,7 +16,7 @@ Usage:
     python session_cache.py need-summary [--ti-only] [--limit 30] [--all-sessions]
     python session_cache.py set <session-id-or-prefix> [--summary-file F | --summary-text T | --no-summary] [--ti-report yes|no]
     python session_cache.py set-many <summaries.json>        (one call instead of one `set` per session)
-    python session_cache.py need-validate [--limit 25] [--playbook a,b]   (newest unvalidated succeeded session per input)
+    python session_cache.py need-validate [--limit 25] [--playbook a,b]   (newest unvalidated succeeded session per input, + newer-run challengers)
     python session_cache.py validate <session> <list_outputs.json> [--agent-runs F] [--summary-file F] [--report-file F]
     python session_cache.py validate-many <batch.json>     (one file for a whole batch: inline MCP results; see cmd_validate_many)
     python session_cache.py best [--playbook a,b] [--partial]              (the deduped, validated "best session per input" list the canvas shows)
@@ -46,7 +46,7 @@ TI_PLAYBOOKS = {"analyze-article", "proactive-protection", "detect-emerging-thre
 SUMMARY_CAP = 2500
 
 # Per-session validation fields that must survive a re-ingest (the MCP page never carries them).
-KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict", "verdictChecked")
+KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict", "verdictChecked", "thin")
 
 # Active-testing / policy-deploying playbooks: never validated, never shown with run buttons (REFERENCE §1.4).
 BLOCKED_PLAYBOOKS = {"red-web-pentest", "find-fix-web-app-security-risks", "threat-informed-posture-hardening"}
@@ -77,6 +77,16 @@ PLAYBOOK_AGENTS = {
     "prioritize-posture": ["Posture Prioritization Agent"],
 }
 QUALITY_RANK = {"complete": 2, "partial": 1, "failed": 0}
+# A report file that exists but is this small (bytes) is "thin": a stopped or empty agent step rather than analysis
+# (observed: recon reports of 2-2.6 KB with no tenant evidence, an 8.6 KB detection report with no detections; real
+# ones were >= 5.7 KB and >= 37 KB). Thin never changes complete/partial/failed; it only loses a tie when ranking.
+THIN_FLOORS = {"threat_intelligence_report": 3000, "reconnaissance_report": 3000, "detection_report": 10000,
+               "prioritization_response": 3000}
+THIN_PLAYBOOKS = {"proactive-protection", "detect-emerging-threats", "run-reconnaissance", "assess-identity-risk"}
+# Output stem -> the agent that writes it: lets validate-many skip list_agent_runs (agents are inferred from the files).
+STEM_AGENT = {"threat_intelligence_report": "Threat Intelligence Agent", "reconnaissance_report": "Recon Agent",
+              "detection_report": "Detection Authoring Agent", "prioritization_response": "Posture Prioritization Agent",
+              "report": "Attack Investigation Agent", "triage_report": "Triage Agent"}
 # Phrases about the agent run itself. Bare "failed" / "not available" are left out on purpose: an attack summary
 # legitimately talks about failed sign-ins.
 FAILURE_LANGUAGE = re.compile(
@@ -456,7 +466,7 @@ def _agent_ratio(s: dict) -> float:
 
 def rank_key(s: dict, idx: dict[str, dict]) -> tuple:
     q, _ = effective_quality(s, idx)
-    return (QUALITY_RANK.get(q, -1), _agent_ratio(s), 1 if s.get("verdict") else 0, s.get("createdAt") or "")
+    return (QUALITY_RANK.get(q, -1), _agent_ratio(s), -(s.get("thin") or 0), 1 if s.get("verdict") else 0, s.get("createdAt") or "")
 
 
 def best_sessions(cache: dict, idx: dict[str, dict], playbooks: set[str] | None = None, include_partial: bool = False) -> list[dict]:
@@ -478,7 +488,9 @@ def best_sessions(cache: dict, idx: dict[str, dict], playbooks: set[str] | None 
 
 
 def cmd_need_validate(args) -> int:
-    """Newest succeeded, unvalidated session per input (skipping inputs that already have a complete one)."""
+    """Newest succeeded, unvalidated session per input. An input that already has a complete session is only queued
+    again for a "challenger": a succeeded, unvalidated session NEWER than its best complete one (the card would
+    otherwise go stale on inputs that are re-run, e.g. an article run several times)."""
     cache = load_cache()
     idx = _index_entries()
     pbs = set(args.playbook.split(",")) if args.playbook else set(REPORT_FILES)
@@ -487,6 +499,7 @@ def cmd_need_validate(args) -> int:
         if s.get("playbook") in pbs and s.get("playbook") in REPORT_FILES:
             groups.setdefault(group_key(s), []).append(s)
     todo = []
+    challengers: set[str] = set()
     for members in groups.values():
         # These cards need Perception's verdict, which only validation reads: index-backed sessions still qualify.
         verdict_pb = members[0].get("playbook") in VERDICT_PLAYBOOKS
@@ -502,15 +515,21 @@ def cmd_need_validate(args) -> int:
                 continue
             fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("summaryChecked")]
         else:
-            if any(effective_quality(m, idx)[0] == "complete" and m.get("status") == "succeeded" for m in members):
-                continue
+            done = [m for m in members if effective_quality(m, idx)[0] == "complete" and m.get("status") == "succeeded"]
             fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("validatedAt") and m["id"] not in idx]
+            if done:
+                best = max(done, key=lambda m: rank_key(m, idx))
+                fresh = [m for m in fresh if (m.get("createdAt") or "") > (best.get("createdAt") or "")]
+                if fresh:
+                    challengers.add(max(fresh, key=lambda m: m.get("createdAt") or "")["id"])
         if fresh:
             todo.append(max(fresh, key=lambda m: m.get("createdAt") or ""))
     todo.sort(key=lambda m: m.get("createdAt") or "", reverse=True)
-    print(f"{len(todo)} input(s) have no validated session yet (showing {min(len(todo), args.limit)}, newest first)")
+    n_new = sum(1 for s in todo if s["id"] not in challengers)
+    print(f"{len(todo)} input(s) need validation: {n_new} with no validated session yet, {len(todo) - n_new} with a run "
+          f"newer than the best validated one (showing {min(len(todo), args.limit)}, newest first)")
     for s in todo[: args.limit]:
-        print(f"{s['id']} {s.get('playbook')}")
+        print(f"{s['id']} {s.get('playbook')}" + (" newer-run" if s["id"] in challengers else ""))
     return 0
 
 
@@ -591,7 +610,7 @@ def cmd_validate(args) -> int:
     cache = load_cache()
     s = _find(cache, args.session)
     outputs = parse_outputs(json.loads(Path(args.outputs).read_text(encoding="utf-8-sig")))
-    runs = parse_agent_runs(json.loads(Path(args.agent_runs).read_text(encoding="utf-8-sig"))) if args.agent_runs else []
+    runs = parse_agent_runs(json.loads(Path(args.agent_runs).read_text(encoding="utf-8-sig"))) if args.agent_runs else _infer_runs(outputs)
 
     def text(f: str | None) -> str:
         if not f:
@@ -758,7 +777,33 @@ def _apply_validation(s: dict, outputs: list[dict], runs: list[dict], summary: s
         s["summaryChecked"] = True
     if s.get("playbook") in TI_PLAYBOOKS and any(_stem(o["name"]).startswith("threat_intelligence_report") for o in outputs):
         s["tiReport"] = True
-    return f"validated {s['id'][:8]} ({s.get('playbook')}): {quality}" + (f" - {note}" if note else "")
+    # thin = expected report files that exist but are too small to hold analysis; a rank tiebreaker only (quality is unchanged)
+    thin = []
+    if s.get("playbook") in THIN_PLAYBOOKS:
+        for o in outputs:
+            floor = next((f for stem, f in THIN_FLOORS.items() if _stem(o["name"]).startswith(stem)), None)
+            if floor and isinstance(o.get("size"), int) and MIN_REPORT_BYTES <= o["size"] < floor and "audit_log" not in _stem(o["name"]):
+                thin.append(f"{o['name']} {o['size'] / 1000:.1f} KB")
+    if thin:
+        s["thin"] = len(thin)
+        s["qualityNote"] = ((s.get("qualityNote") or "") + "; " if s.get("qualityNote") else "") + "thin: " + ", ".join(thin)
+    else:
+        s.pop("thin", None)
+    return f"validated {s['id'][:8]} ({s.get('playbook')}): {quality}" + (f" - {s['qualityNote']}" if s.get("qualityNote") else "")
+
+
+def _infer_runs(outputs: list[dict]) -> list[dict]:
+    """Agent runs implied by the output files, for a validation that skipped list_agent_runs (a file means its agent
+    finished; failed runs are then only caught through the summary's failure language and the file checks)."""
+    seen: list[str] = []
+    for o in outputs:
+        st = _stem(o["name"])
+        if "audit_log" in st:
+            continue
+        for stem, agent in STEM_AGENT.items():
+            if (st == stem or (stem != "report" and st.startswith(stem))) and agent not in seen:
+                seen.append(agent)
+    return [{"name": a, "status": "succeeded", "failure": None} for a in seen]
 
 
 def cmd_validate_many(args) -> int:
@@ -798,8 +843,14 @@ def cmd_validate_many(args) -> int:
             except json.JSONDecodeError:
                 pass
             report = raw
-        line = _apply_validation(hits[0], parse_outputs(it["outputs"]), parse_agent_runs(it.get("agentRuns") or []),
-                                 str(summary), report)
+        outputs = parse_outputs(it["outputs"])
+        runs = parse_agent_runs(it.get("agentRuns") or [])
+        inferred = not runs
+        if inferred:
+            runs = _infer_runs(outputs)
+        line = _apply_validation(hits[0], outputs, runs, str(summary), report)
+        if inferred:
+            line += " [agents inferred from output files]"
         counts[hits[0]["quality"]] += 1
         print(line)
     save_cache(cache)
@@ -1280,6 +1331,48 @@ def cmd_selftest(_: argparse.Namespace) -> int:
                        "summary": "Ten risks were ranked; VM management exposure leads.\n\n## Key findings\n\n- more"})
         assert load_cache()["sessions"][ps["id"]]["summary"] == "Ten risks were ranked; VM management exposure leads."
         assert ps["id"] not in queued_pb("prioritize-posture")
+
+        # a newer run of an input that already has a complete session is queued once as a "challenger" and then wins
+        def ti_item(sid, files):
+            return {"session": sid, "outputs": [{"path": f"shared/outputs/{n}.md", "size": z} for n, z in files],
+                    "summary": "All specialists completed."}  # no agentRuns on purpose: agents are inferred from the files
+        full = [("threat_intelligence_report", 20000), ("reconnaissance_report", 9000), ("detection_report", 60000), ("prioritization_response", 30000)]
+        old, new = sess(0x40, 600, "proactive-protection", "Activity Profile: Rerun"), sess(0x41, 5, "proactive-protection", "Activity Profile: Rerun")
+        rp = d / "rerun.json"
+        rp.write_text(json.dumps({"value": [old, new]}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(rp)]))
+        bt = d / "bt.json"
+        bt.write_text(json.dumps([ti_item(old["id"], full)]), encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cmd_validate_many(argparse.Namespace(file=str(bt)))
+        assert "agents inferred from output files" in buf.getvalue(), buf.getvalue()
+        assert load_cache()["sessions"][old["id"]]["agents"] == sorted(a for a in STEM_AGENT.values() if a in PLAYBOOK_AGENTS["proactive-protection"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cmd_need_validate(argparse.Namespace(limit=99, playbook="proactive-protection"))
+        assert new["id"] + " proactive-protection newer-run" in buf.getvalue() and old["id"] not in buf.getvalue(), buf.getvalue()
+        # the newer run is thin (stopped recon): it is validated, still complete, but loses the tie to the fuller older run
+        thin_files = [("threat_intelligence_report", 20000), ("reconnaissance_report", 2100), ("detection_report", 60000), ("prioritization_response", 30000)]
+        bt.write_text(json.dumps([ti_item(new["id"], thin_files)]), encoding="utf-8")
+        cmd_validate_many(argparse.Namespace(file=str(bt)))
+        sn = load_cache()["sessions"][new["id"]]
+        assert sn["quality"] == "complete" and sn["thin"] == 1 and "thin: reconnaissance_report.md 2.1 KB" in sn["qualityNote"], sn
+        best_rerun = [x["id"] for x in best_sessions(load_cache(), {}, {"proactive-protection"}) if x["id"] in (old["id"], new["id"])]
+        assert best_rerun == [old["id"]], best_rerun
+        assert new["id"] not in queued_pb("proactive-protection")
+        # a thin-free newer run takes the card back (same agents, newest wins)
+        newer = sess(0x42, 1, "proactive-protection", "Activity Profile: Rerun")
+        rp.write_text(json.dumps({"value": [newer]}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(rp)]))
+        bt.write_text(json.dumps([ti_item(newer["id"], full)]), encoding="utf-8")
+        cmd_validate_many(argparse.Namespace(file=str(bt)))
+        assert [x["id"] for x in best_sessions(load_cache(), {}, {"proactive-protection"}) if x["id"] in (old["id"], new["id"], newer["id"])] == [newer["id"]]
+        # an OLDER unvalidated run never challenges a validated newer one
+        stale = sess(0x43, 900, "proactive-protection", "Activity Profile: Rerun")
+        rp.write_text(json.dumps({"value": [stale]}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(rp)]))
+        assert stale["id"] not in queued_pb("proactive-protection")
         CACHE_PATH = saved
         INDEX_PATH = saved_idx
     sid = "abcdef12-0000-4000-8000-000000000000"

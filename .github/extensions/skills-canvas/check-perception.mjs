@@ -38,6 +38,7 @@ try {
     const all = [];
     const add = (s) => (all.push(s), s);
     // Article A: validated complete (older) must beat a newer unvalidated success, a newer failure and a running run.
+    // The card stays the validated one, but the newer unvalidated success is pending as a "challenger" for validation.
     const aDone = add(sess("analyze-article", article("art-a", "Article A"), { createdAt: daysAgo(5), quality: "complete", initiator: "init-me-00000000" }));
     add(sess("analyze-article", article("art-a", "Article A"), { createdAt: daysAgo(1) }));
     add(sess("analyze-article", article("art-a", "Article A"), { status: "failed", statusDetail: "stopped", createdAt: daysAgo(0.5) }));
@@ -59,7 +60,9 @@ try {
     add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-1", displayName: "Sub One (sub-1)" }], { createdAt: daysAgo(8), quality: "complete", summary: "Subscription sub-1 holds 40 resources; 2 High paths.", summaryChecked: true }));
     const reconNew = add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-1", displayName: "Sub One (sub-1)" }], { createdAt: daysAgo(2), quality: "complete", summaryChecked: true }));
     add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-2", displayName: "Sub Two (sub-2)" }], { createdAt: daysAgo(3), quality: "complete" }));
-    add(sess("proactive-protection", article("art-p", "Article P"), { quality: "complete" }));
+    const pFull = add(sess("proactive-protection", article("art-p", "Article P"), { quality: "complete" }));
+    // A newer run whose recon step was thin (stopped/empty) loses the tie to the fuller older run (rank_key parity with session_cache.py).
+    add(sess("proactive-protection", article("art-p", "Article P"), { quality: "complete", createdAt: daysAgo(0.2), thin: 1 }));
     // Portal-only playbook still shows its sessions, with no run button.
     add(sess("detect-emerging-threats", article("art-c", "Article C"), { quality: "complete" }));
     // Active testing: read-only "Other", deduped per target.
@@ -86,7 +89,7 @@ try {
     ok(a.length === 1 && a[0].sessionId === aDone.id, "article A: one card = the validated complete session");
     ok(a[0].otherRuns.succeeded === 1 && a[0].otherRuns.failed === 1 && a[0].otherRuns.running === 1, "article A: other-run counts " + JSON.stringify(a[0].otherRuns));
     ok(a[0].mine === true, "article A: initiated by the guessed 'me'");
-    ok(P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "analyze-article").awaiting === 1, "article B awaiting validation");
+    ok(P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "analyze-article").awaiting === 2, "article B (never validated) and article A (newer run than its validated card) await validation");
 
     const inc = items("investigate-incident");
     const byVal = Object.fromEntries(inc.map((i) => [i.inputValue, i]));
@@ -99,6 +102,8 @@ try {
 
     const pp = items("prioritize-posture");
     ok(pp.length === 1 && pp[0].sessionId === post.id, "posture: one card, newest complete");
+
+    ok(items("proactive-protection").length === 1 && items("proactive-protection")[0].sessionId === pFull.id, "thin newer run loses the tie to the fuller run");
 
     const det = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "detect-emerging-threats");
     ok(det.items.length === 1 && det.newRun === null && det.startable === false, "detect-emerging-threats is portal-only: no new-run action");
@@ -135,7 +140,7 @@ try {
     ok(/mode: validate/.test(P.validateAction.prompt) && /Do not refresh the session list/.test(P.validateAction.prompt), "validate chip prompt is validate-only");
     const triPb = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "triage-security-copilot");
     ok(triPb.refreshAction.label.startsWith("Sync ") && /validate up to 50/.test(triPb.refreshAction.reason) && /--playbook triage-security-copilot --limit 50/.test(triPb.refreshAction.prompt), "per-playbook Sync wording and limit");
-    ok(P.cache.unvalidatedCandidates === 2, "pending = article B + recon sub-2 without a description: " + P.cache.unvalidatedCandidates);
+    ok(P.cache.unvalidatedCandidates === 3 && P.cache.newerRunsPending === 1, "pending = article B + article A newer run + recon sub-2 without a description: " + P.cache.unvalidatedCandidates + " / newer " + P.cache.newerRunsPending);
     const recon = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "run-reconnaissance");
     const sub1 = recon.items.find((i) => i.inputValue === "sub-1");
     ok(sub1 && sub1.sessionId === reconNew.id && sub1.summary.startsWith("Subscription sub-1 holds 40"), "recon card falls back to the older session's description: " + (sub1 && sub1.summary));
