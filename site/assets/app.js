@@ -421,6 +421,7 @@ let mcTab = 'skills';
 VIEWS['mission-control'] = {
   render(main) {
     const M = S.mc; const shot = h('div', { class: 'mc-pane' });
+    const tabIcon = (t) => (t.iconImg ? h('img', { class: 'tab-ico', src: t.iconImg, alt: '' }) : document.createTextNode(t.icon));
     const tabs = h('div', { class: 'mc-tabs', role: 'tablist' });
     const imgTabs = M.tabs.filter((x) => x.image);
     function openLightbox(startId) {
@@ -433,7 +434,7 @@ VIEWS['mission-control'] = {
         prev, next, h('figure', { class: 'lb-fig', onclick: (e) => e.stopPropagation() }, img, h('figcaption', null, cap, count)));
       function show(n) {
         i = (n + imgTabs.length) % imgTabs.length; const t = imgTabs[i];
-        img.src = t.image; img.alt = t.alt || t.label; cap.textContent = `${t.icon} ${t.label}: ${t.caption || ''}`;
+        img.src = t.image; img.alt = t.alt || t.label; cap.replaceChildren(tabIcon(t), ` ${t.label}: ${t.caption || ''}`);
         count.textContent = `${i + 1} / ${imgTabs.length}`;
         prev.hidden = next.hidden = imgTabs.length < 2;
       }
@@ -447,9 +448,9 @@ VIEWS['mission-control'] = {
       shot.replaceChildren(
         h('div', { class: 'mc-pane-text' }, h('h3', null, t.headline), h('ul', null, t.points.map((p) => h('li', null, p)))),
         t.image ? h('figure', { class: 'shot' }, h('a', { href: t.image, title: 'Click to enlarge', onclick: (e) => { e.preventDefault(); openLightbox(t.id); } }, h('img', { src: t.image, alt: t.alt, loading: 'lazy' })), h('figcaption', null, t.caption, ' ', h('em', null, '(click to enlarge)')))
-          : h('div', { class: 'shot placeholder' }, h('span', null, t.icon), h('p', null, `${t.label} tab`)));
+          : h('div', { class: 'shot placeholder' }, h('span', null, tabIcon(t)), h('p', null, `${t.label} tab`)));
     }
-    M.tabs.forEach((t) => tabs.append(h('button', { class: 'mc-tab', role: 'tab', 'data-id': t.id, onclick: () => pick(t.id) }, `${t.icon} ${t.label}`)));
+    M.tabs.forEach((t) => tabs.append(h('button', { class: 'mc-tab', role: 'tab', 'data-id': t.id, onclick: () => pick(t.id) }, tabIcon(t), ` ${t.label}`)));
 
     const steps = M.loop.steps.map((s, i) => h('div', { class: `loopstep w-${s.where}` }, h('span', { class: 'n' }, i + 1), h('b', null, s.title), h('p', null, s.detail), h('span', { class: 'tag' }, s.where)));
     const playLoop = () => { clearTimers(); steps.forEach((s) => s.classList.remove('on')); steps.forEach((s, i) => later(() => { steps.forEach((x) => x.classList.remove('on')); s.classList.add('on'); }, 200 + i * 1100)); later(() => steps.forEach((x) => x.classList.remove('on')), 200 + steps.length * 1100); };
@@ -458,7 +459,7 @@ VIEWS['mission-control'] = {
       h('div', { class: 'page-head' }, h('span', { class: 'layer-tag' }, 'VS Code & GitHub Copilot app · canvas extension'), h('h1', null, 'Mission Control'), h('p', null, M.tagline)),
       h('div', { class: 'card', style: 'margin-bottom:18px' }, h('p', { style: 'color:var(--text)' }, M.intro),
         h('h3', { style: 'margin-top:8px' }, 'Start it'), promptRow(M.start.prompt), h('p', null, M.start.note)),
-      h('h2', null, 'Five tabs, one surface'), tabs, shot,
+      h('h2', null, `${['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][M.tabs.length] || M.tabs.length} tabs, one surface`), tabs, shot,
       h('div', { class: 'section' }, h('h2', null, M.loop.title), h('p', { class: 'count' }, 'The human launches work and the agent reports back to the same surface.'),
         h('div', { class: 'loop' }, steps), h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: playLoop }, '▶ Walk through the loop'))),
       h('div', { class: 'section' }, h('h2', null, 'Features'), h('div', { class: 'cards' }, M.features.map((f) => h('div', { class: 'card' }, h('h3', null, `${f.icon} ${f.title}`), h('p', null, f.detail), f.bullets ? h('ul', { class: 'tight' }, f.bullets.map((b) => h('li', null, b))) : null)))),

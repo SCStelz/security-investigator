@@ -88,18 +88,19 @@
       "id": "perception",
       "label": "Perception",
       "icon": "🧠",
-      "headline": "Browse the best finished Perception sessions",
-      "alt": "Mission Control Perception tab: sessions grouped into SOC, Threat-led and Exposure lanes by playbook, one card per input with a complete badge, saved-report buttons and drill-down buttons.",
-      "caption": "Perception tab: one card per input (the best, newest, fully completed session), grouped by Operations Guide lane and playbook, with drill-downs into the other Perception skills.",
+      "iconImg": "assets/img/perception-icon.png",
+      "headline": "The best Perception sessions, in one place",
+      "image": "assets/img/mission-control-perception.png",
+      "alt": "Mission Control Perception tab: verdict filters, sessions grouped by playbook into SOC and Threat-led lanes, with complete badges, saved reports and one-click drill-downs.",
+      "caption": "Perception tab: one card per input, grouped by lane and playbook, with verdicts and one-click drill-downs.",
       "points": [
-        "Cleans up the Perception sessions board: duplicates, failed, stopped and in-progress runs are hidden and only the best validated session per incident, alert, article, subscription or identity is shown, grouped SOC, Threat-led and Exposure by playbook with agent chips.",
-        "Reads a local session cache. Sync (fetch new sessions and validate the newest 25), a per-playbook Sync, and an N-awaiting-validation chip that validates the next 25 launch the read-only perception-session-cache skill (the Perception MCP is only reachable by the agent), with no Perception charge. The header always shows how far back the cache reaches and when it was refreshed.",
-        "Triage alert and Investigate attack cards show Perception's verdict (true positive, false positive or inconclusive, plus determination and confidence for incidents) with a colored border, and filter pills with counts under the SOC lane narrow its cards to one or more verdicts. Tick individual cards, or a whole playbook with its header checkbox, to pull many full sessions with one prompt (up to 20, reports then appear on the cards). Each card opens its saved markdown reports and offers one-click drill-downs that behave exactly like Findings follow-ups: pull the full session, pivot to tuning, investigation, exposure or detection skills, or compose a free-form investigation. They reuse the cached session and start nothing.",
-        "New runs are always confirm-first and show the Perception cost. Active-testing playbooks are listed read-only and can never be started from Mission Control."
+        "Sync your Perception findings through the Perception MCP: one card per incident, alert, article or identity, showing the best finished session with duplicates, failed and in-progress runs hidden.",
+        "Sessions are grouped by playbook into SOC, Threat-led and Exposure lanes, with verdict filters for triage results.",
+        "Open saved reports, pull the full session, or drill into the next skill with one click. Cached sessions start nothing and cost nothing.",
+        "New runs are always confirm-first and show the Perception cost. Active-testing playbooks are read-only."
       ]
     }
-  ],
-  "loop": {
+  ],  "loop": {
     "title": "The hunt loop",
     "steps": [
       {"title": "Launch", "detail": "You click a skill card, use quick-launch, or ask in chat. The canvas composes the prompt from the discovery manifest and your options.", "where": "canvas"},

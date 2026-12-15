@@ -430,3 +430,5 @@ details.alt summary:hover { color: var(--text); }
 .callout { margin: 4px 0 18px; padding: 14px 16px; background: var(--bg2); border: 1px solid var(--line); border-left: 4px solid var(--sec, var(--accent)); border-radius: var(--radius); }
 .callout p { margin: 0; color: var(--text); }
 .callout .fine { margin-top: 8px; font-size: .8rem; color: var(--muted); }
+
+.tab-ico { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
