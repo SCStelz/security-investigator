@@ -169,6 +169,21 @@ try {
     ok(names("102") === `incident_102.md,perception_report_incident_102_${i102.id.slice(0, 8)}_verbatim.md`, "flat layout: verbatim sibling attached by session id8 only: " + names("102"));
     ok(names("100") === "perception_report.md,report.md", "per-run folder: both files attached: " + names("100"));
 
+    // Batch reports never attach to a card: the session-cache folder is skipped, and an explicit
+    // "**Perception session:** none" header (or a header naming another session) wins over table links below it.
+    await mkdir(path.join(root, "reports", "perception", "session-cache"), { recursive: true });
+    await writeFile(path.join(root, "reports", "perception", "session-cache", "Validate_batch.md"),
+        `# Batch\n\n| Session |\n|---|\n| [x](https://security.microsoft.com/perception/session/${i102.id}?tid=t) |\n`);
+    await writeFile(path.join(root, "reports", "perception", "investigate-attack", "batch_none.md"),
+        `# Batch\n\n**Perception session:** none (batch summary)\n\n| [x](https://security.microsoft.com/perception/session/${i102.id}?tid=t) |\n`);
+    await writeFile(path.join(root, "reports", "perception", "investigate-attack", "header_wins.md"),
+        `# One run\n\n**Perception session:** [x](https://security.microsoft.com/perception/session/${i100.id}?tid=t)\n\n| [x](https://security.microsoft.com/perception/session/${i102.id}?tid=t) |\n`);
+    const P5 = await loadPerception(root, { prefs: { [PREF_INITIATOR]: "init-other-0000" } });
+    const invItems5 = P5.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "investigate-incident").items;
+    const names5 = (v) => invItems5.find((i) => i.inputValue === v).reports.map((r) => r.label).sort().join(",");
+    ok(names5("102") === names("102"), "batch / 'none' reports are not attached to a session: " + names5("102"));
+    ok(names5("100") === "header_wins.md,perception_report.md,report.md", "header line decides the session, not the first table link: " + names5("100"));
+
     // Group keys stay in step with session_cache.py: re-runs share a key, other playbooks/inputs do not.
     ok(groupKey(all[0]) === groupKey(all[1]) && groupKey(all[0]) !== groupKey(all[4]), "groupKey");
     ok(effectiveQuality({ id: "x", status: "failed" }, new Map([["x", {}]])).quality === null, "failed session is never effective");

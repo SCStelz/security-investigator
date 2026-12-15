@@ -21,6 +21,10 @@ const CACHE_FILE = ["temp", "perception_session_cache.json"];
 const INDEX_FILE = ["temp", "perception_sessions.json"];
 const REPORTS_DIR = ["reports", "perception"];
 const SESSION_RE = /perception\/session\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+// The mandatory per-report header (REFERENCE §9): "**Perception session:** [link] ..." or "... none (<reason>)".
+const SESSION_LINE_RE = /^\s*\*\*Perception sessions?:\*\*(.*)$/im;
+// Folders holding batch reports that list many sessions; they belong to no single card.
+const SKIP_REPORT_DIRS = new Set(["session-cache"]);
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PREF_INITIATOR = "mc.perception.initiator"; // overrides the guessed "my" initiator id
 
@@ -213,6 +217,7 @@ async function scanReports(repoRoot) {
             const abs = path.join(dir, e.name);
             const r = rel + "/" + e.name;
             if (e.isDirectory()) {
+                if (depth === 0 && SKIP_REPORT_DIRS.has(e.name)) continue;
                 await walk(abs, r, depth + 1);
                 continue;
             }
@@ -232,7 +237,9 @@ async function scanReports(repoRoot) {
             } catch {
                 continue;
             }
-            const m = SESSION_RE.exec(head);
+            // Prefer the explicit header line; fall back to the first link only for older reports without one.
+            const headerLine = SESSION_LINE_RE.exec(head);
+            const m = SESSION_RE.exec(headerLine ? headerLine[1] : head);
             if (m) hits.push({ guid: lc(m[1]), rel: r, dir: rel, name: e.name });
         }
     }
