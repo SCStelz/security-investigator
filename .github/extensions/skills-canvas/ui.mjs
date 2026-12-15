@@ -563,6 +563,7 @@ export function renderPage(prefs = {}) {
   .vpills button.vpill.zero { opacity: .35; }
   .vpills .vclear { background: none; border: 0; color: var(--muted); font-size: 11.5px; cursor: pointer; padding: 0 4px; }
   .vpills .vclear:hover { color: var(--text); text-decoration: underline; }
+  .pc-vd { font-size: 11px; color: var(--muted); cursor: help; }
   .pc-v.v-tp { color: #ff9aa6; background: #3a1a1e; border-color: #f85149; }
   .pc-v.v-fp { color: #9be6ac; background: #16321f; border-color: #3fb950; }
   .pc-v.v-benign { color: #79c0ff; background: #14243a; border-color: #388bfd; }
@@ -4740,10 +4741,14 @@ function percVerdictBadge(it) {
   const map = { TP: ["v-tp", "\uD83D\uDD34 True positive"], FP: ["v-fp", "\uD83D\uDFE2 False positive"], BENIGN: ["v-benign", "\uD83D\uDD35 Benign"] };
   const m = map[v.kind] || ["v-inc", "\uD83D\uDFE1 Inconclusive"];
   const label = v.kind === "OTHER" && v.classification ? "\uD83D\uDFE1 " + v.classification : m[1];
-  const tip = "Perception's verdict for this alert: " + (v.classification || "no classification") +
+  const what = it.inputKind === "incident" ? "incident" : "alert";
+  const extra = [v.determination ? "Determination: " + v.determination : "", v.confidence ? "Confidence: " + v.confidence : ""].filter(Boolean);
+  const tip = "Perception's verdict for this " + what + ": " + (v.classification || "no classification") + (extra.length ? " (" + extra.join(", ") + ")" : "") +
     ". This is Perception's assessment [asserted]; it is not Defender's classification" +
     (m[0] === "v-inc" ? " and is not a verdict, so do not treat it as clean or malicious." : ".");
-  return '<span class="pc-v ' + m[0] + '" title="' + esc(tip) + '">' + esc(label) + "</span>";
+  const detail = [v.determination, v.confidence ? v.confidence + " confidence" : ""].filter(Boolean).join(" \u00B7 ");
+  return '<span class="pc-v ' + m[0] + '" title="' + esc(tip) + '">' + esc(label) + "</span>" +
+    (detail ? '<span class="pc-vd" title="' + esc(extra.join(", ")) + '">' + esc(detail) + "</span>" : "");
 }
 
 function percQualityBadge(it) {
@@ -4917,7 +4922,7 @@ function renderPercVerdictPills() {
   el.style.display = "";
   const defs = [["tp", "v-tp", "\uD83D\uDD34 True positive"], ["fp", "v-fp", "\uD83D\uDFE2 False positive"], ["inc", "v-inc", "\uD83D\uDFE1 Inconclusive"]];
   if (counts.benign || percVerdicts.has("benign")) defs.push(["benign", "v-benign", "\uD83D\uDD35 Benign"]);
-  el.innerHTML = '<span class="vlbl" title="Perception\u2019s verdict on triaged alerts. Selecting any shows only Triage alert cards with that verdict.">Triage verdict</span>' +
+  el.innerHTML = '<span class="vlbl" title="Perception\u2019s verdict on triaged alerts and investigated incidents. Selecting any shows only the Triage alert and Investigate attack cards with that verdict.">Verdict</span>' +
     defs.map(function (d) {
       return '<button class="vpill pc-v ' + d[1] + (percVerdicts.has(d[0]) ? " on" : "") + (counts[d[0]] ? "" : " zero") + '" data-vk="' + d[0] + '" title="Show only ' +
         esc(d[2].replace(/^\S+\s/, "")) + ' verdicts">' + esc(d[2]) + " " + counts[d[0]] + "</button>";
@@ -4974,7 +4979,7 @@ function renderPerception() {
     };
     wrap.appendChild(h);
     if (!folded) (lane.playbooks || []).forEach(function (pb) {
-      // A verdict filter only applies to triage cards: other playbooks would just show empty "no match" rows.
+      // A verdict filter only applies to triage and investigation cards: other playbooks would just show empty "no match" rows.
       if (percVerdicts.size && !(pb.items || []).some(function (it) { return it.verdict; })) return;
       wrap.appendChild(buildPercPlaybook(pb));
     });

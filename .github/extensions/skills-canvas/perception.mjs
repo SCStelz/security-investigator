@@ -25,6 +25,8 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const PREF_INITIATOR = "mc.perception.initiator"; // overrides the guessed "my" initiator id
 
 const TI_PLAYBOOKS = new Set(["analyze-article", "proactive-protection", "detect-emerging-threats"]);
+// Playbooks whose card carries Perception's verdict (parsed from the report during validation).
+const VERDICT_PLAYBOOKS = new Set(["triage-security-copilot", "investigate-incident"]);
 const QUALITY_RANK = { complete: 2, partial: 1, failed: 0 };
 const OTHER_PER_PLAYBOOK = 8;
 const PLAYBOOK_REFRESH_LIMIT = 50; // per-playbook Sync validates more than the global batch of 25
@@ -127,6 +129,7 @@ function betterThan(a, b, idx) {
     if (ra !== rb) return ra > rb;
     const ga = agentRatio(a), gb = agentRatio(b);
     if (ga !== gb) return ga > gb;
+    if (!!a.verdict !== !!b.verdict) return !!a.verdict; // the session whose verdict was read wins a tie
     return tsOf(a.createdAt) > tsOf(b.createdAt);
 }
 
@@ -455,7 +458,7 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
             agents: best.agents || [],
             outputs: (best.outputs || []).map((o) => ({ name: o.name, size: o.size })),
             summary: best.summary || String((best.verdict && best.verdict.reasoning) || "").replace(/\*\*/g, "") || artSummary.get(lc(artKey(best))) || "",
-            verdict: best.verdict ? { classification: best.verdict.classification || "", kind: best.verdict.kind || "OTHER" } : null,
+            verdict: best.verdict ? { classification: best.verdict.classification || "", kind: best.verdict.kind || "OTHER", determination: best.verdict.determination || "", confidence: best.verdict.confidence || "" } : null,
             reports: (reportsBy.get(guid) || []).slice(0, 6),
             portalUrl: portalUrl(best.id),
             otherRuns: counts(members, best),
@@ -484,9 +487,9 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
             if (item.quality === "partial") partialHidden++;
         }
         const hasComplete = members.some((m) => m.status === "succeeded" && effectiveQuality(m, idx).quality === "complete");
-        // A triage card also needs Perception's verdict, which only validation reads (index-backed sessions included).
-        const needs = pb === "triage-security-copilot"
-            ? !members.some((m) => m.verdict || m.verdictChecked) && members.some((m) => m.status === "succeeded")
+        // These cards also need Perception's verdict, which only validation reads (index-backed sessions included).
+        const needs = VERDICT_PLAYBOOKS.has(pb)
+            ? !members.some((m) => m.verdict) && members.some((m) => m.status === "succeeded" && !m.verdictChecked)
             : !hasComplete && members.some((m) => m.status === "succeeded" && !m.validatedAt && !idx.has(m.id));
         if (needs) {
             needValidate++;

@@ -454,7 +454,7 @@ def _agent_ratio(s: dict) -> float:
 
 def rank_key(s: dict, idx: dict[str, dict]) -> tuple:
     q, _ = effective_quality(s, idx)
-    return (QUALITY_RANK.get(q, -1), _agent_ratio(s), s.get("createdAt") or "")
+    return (QUALITY_RANK.get(q, -1), _agent_ratio(s), 1 if s.get("verdict") else 0, s.get("createdAt") or "")
 
 
 def best_sessions(cache: dict, idx: dict[str, dict], playbooks: set[str] | None = None, include_partial: bool = False) -> list[dict]:
@@ -486,12 +486,14 @@ def cmd_need_validate(args) -> int:
             groups.setdefault(group_key(s), []).append(s)
     todo = []
     for members in groups.values():
-        # A triage card needs Perception's verdict, which only validation reads: index-backed sessions still qualify.
-        triage = members[0].get("playbook") == "triage-security-copilot"
-        if triage:
-            if any(m.get("verdict") or m.get("verdictChecked") for m in members):
+        # These cards need Perception's verdict, which only validation reads: index-backed sessions still qualify.
+        verdict_pb = members[0].get("playbook") in VERDICT_PLAYBOOKS
+        if verdict_pb:
+            # Satisfied once any session of the input has a verdict; otherwise walk down the newest-first list of
+            # sessions not yet read (an older run may have the report a newer one lacks).
+            if any(m.get("verdict") for m in members):
                 continue
-            fresh = [m for m in members if m.get("status") == "succeeded"]
+            fresh = [m for m in members if m.get("status") == "succeeded" and not m.get("verdictChecked")]
         else:
             if any(effective_quality(m, idx)[0] == "complete" and m.get("status") == "succeeded" for m in members):
                 continue
@@ -604,17 +606,25 @@ def cmd_validate(args) -> int:
     return 0
 
 
-def _triage_verdict(report_text: str) -> dict | None:
-    """Perception's verdict from a triage_report.md, using the triage skill's own parser (one source of truth)."""
-    if not report_text or not report_text.strip():
-        return None
+def _verdict_helper():
+    """The triage skill's own parser module (one source of truth for verdict_kind / parse_report)."""
     import importlib.util
     path = Path(__file__).resolve().parent.parent / "perception-triage-alert" / "triage_helper.py"
     try:
         spec = importlib.util.spec_from_file_location("triage_helper", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        return mod
     except Exception:
+        return None
+
+
+def _triage_verdict(report_text: str) -> dict | None:
+    """Perception's verdict from a triage_report.md, using the triage skill's own parser."""
+    if not report_text or not report_text.strip():
+        return None
+    mod = _verdict_helper()
+    if mod is None:
         return None
     pr = mod.parse_report(report_text)
     if not pr.get("hasReport"):
@@ -623,29 +633,65 @@ def _triage_verdict(report_text: str) -> dict | None:
             "reasoning": re.sub(r"\s+", " ", pr["reasoning"]).strip()[:600]}
 
 
+_INC_FIELD = r"\*\*Incident {0}:?\*\*:?\s*([^\r\n]*)"
+
+
+def _incident_verdict(report_text: str) -> dict | None:
+    """Perception's verdict from an Investigate attack report.md: the `### Verdict` block (Incident Classification,
+    Incident Determination, Confidence) plus the first part of the Summary section."""
+    if not report_text or not report_text.strip():
+        return None
+    cm = re.search(_INC_FIELD.format("Classification"), report_text, re.I)
+    if not cm:
+        return None
+    mod = _verdict_helper()
+    cls = cm.group(1).strip().strip("*` ")
+    dm = re.search(_INC_FIELD.format("Determination"), report_text, re.I)
+    fm = re.search(r"\*\*Confidence:?\*\*:?\s*([^\r\n]*)", report_text, re.I)
+    sm = re.search(r"^#{2,3}\s+Summary\s*$", report_text, re.M | re.I)
+    summary = ""
+    if sm:
+        rest = report_text[sm.end():]
+        nxt = re.search(r"^#{1,3}\s+", rest, re.M)
+        summary = re.sub(r"<[^>]+>", " ", rest[: nxt.start()] if nxt else rest)
+        summary = re.sub(r"\s+", " ", summary).replace("**", "").strip()[:600]
+    kind = mod.verdict_kind(cls) if mod else "OTHER"
+    return {"classification": cls, "kind": kind, "determination": (dm.group(1).strip().strip("*` ") if dm else ""),
+            "confidence": (fm.group(1).strip().strip("*` ") if fm else ""), "reasoning": summary}
+
+
+# playbook -> (verdict parser, report file stem that must exist)
+VERDICT_PLAYBOOKS = {
+    "triage-security-copilot": (_triage_verdict, "triage_report"),
+    "investigate-incident": (_incident_verdict, "report"),
+}
+
+
 def _apply_validation(s: dict, outputs: list[dict], runs: list[dict], summary: str, report: str) -> str:
     quality, note = classify(s.get("playbook") or "", outputs, summary, runs, report)
     s.update({"quality": quality, "qualityNote": note, "outputs": outputs, "validatedAt": iso(datetime.now(timezone.utc)),
               "agents": sorted({r["name"] for r in runs if r.get("status") == "succeeded" and r.get("name")
                                 and "main" not in r["name"].lower()})})
-    if s.get("playbook") == "triage-security-copilot":
-        v = _triage_verdict(report)
+    if s.get("playbook") in VERDICT_PLAYBOOKS:
+        parse, stem = VERDICT_PLAYBOOKS[s["playbook"]]
+        fname = stem + ".md"
+        v = parse(report)
         if v:
             s["verdict"] = v
-            if v["kind"] == "NONE" and re.search(r"triage failed", v["reasoning"], re.I):
+            if s["playbook"] == "triage-security-copilot" and v["kind"] == "NONE" and re.search(r"triage failed", v["reasoning"], re.I):
                 s["quality"], quality = "failed", "failed"
                 note = (note + "; " if note else "") + "triage_report.md says the triage failed"
             note = (note + "; " if note else "") + f"verdict: {v['classification'] or 'none'}"
         elif report:
-            note = (note + "; " if note else "") + "triage_report.md had no classification"
+            note = (note + "; " if note else "") + f"{fname} had no classification"
         # verdictChecked stops the re-queue: set once the report was read (even if unparseable) or when there is no
-        # triage_report.md to read. A report that exists but was not passed in stays queued.
-        has_file = any(_stem(o["name"]).startswith("triage_report") for o in outputs)
+        # report file to read. A report that exists but was not passed in stays queued.
+        has_file = any(_stem(o["name"]) == stem for o in outputs)
         if v or report.strip() or not has_file:
             s["verdictChecked"] = True
         else:
             s.pop("verdictChecked", None)
-            note = (note + "; " if note else "") + "triage_report.md not read (pass its text as reportText)"
+            note = (note + "; " if note else "") + f"{fname} not read (pass its text as reportText or its saved file as reportFile)"
         s["qualityNote"] = note
     if summary and not s.get("summary") and s.get("playbook") in TI_PLAYBOOKS:
         s["summary"] = re.sub(r"\s+", " ", summary).strip()[:SUMMARY_CAP]
@@ -659,7 +705,9 @@ def cmd_validate_many(args) -> int:
     """Validate many sessions from ONE file (MCP results often come back inline rather than as saved files). A JSON
     array of {"session": id-or-prefix, "outputs": <list_outputs result or its value array>, "agentRuns":
     <list_agent_runs result, its value array, or [{"name","status","failure"}]>, "summary": <text or {"text":...}>,
-    "reportText": <optional text scanned for Recon coverage markers>}."""
+    "reportText": <optional text of the main report: scanned for Recon coverage markers and parsed for the verdict of
+    triage / Investigate attack sessions>, "reportFile": <optional path of a read_output result the tool saved to a
+    file; use it for large reports instead of pasting them>}."""
     cache = load_cache()
     items = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
     if not isinstance(items, list):
@@ -675,8 +723,23 @@ def cmd_validate_many(args) -> int:
         summary = it.get("summary") or ""
         if isinstance(summary, dict):
             summary = summary.get("text") or ""
+        report = str(it.get("reportText") or "")
+        if it.get("reportFile"):
+            # a large read_output result the tool saved to a file ({"text": ...} JSON or plain markdown)
+            try:
+                raw = Path(it["reportFile"]).read_text(encoding="utf-8-sig", errors="replace")
+            except OSError as e:
+                print(f"skip {it.get('session')!r}: cannot read reportFile ({e.strerror})")
+                bad += 1
+                continue
+            try:
+                w = json.loads(raw)
+                raw = w["text"] if isinstance(w, dict) and isinstance(w.get("text"), str) else raw
+            except json.JSONDecodeError:
+                pass
+            report = raw
         line = _apply_validation(hits[0], parse_outputs(it["outputs"]), parse_agent_runs(it.get("agentRuns") or []),
-                                 str(summary), str(it.get("reportText") or ""))
+                                 str(summary), report)
         counts[hits[0]["quality"]] += 1
         print(line)
     save_cache(cache)
@@ -1020,6 +1083,48 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         cmd_ingest(ns(files=[str(tp2)]))
         c = load_cache()["sessions"]
         assert c[tris[0]["id"]]["verdict"]["kind"] == "TP" and c[tris[1]["id"]]["verdictChecked"]
+
+        # Investigate attack: the verdict block of report.md; a newest session without report.md must not hide an older one
+        def inc_sess(n, minutes_ago):
+            t = sess(0x50 + n, minutes_ago, "investigate-incident", "Incident 777 - x")
+            t["inputs"] = [{"type": "defenderIncidentId", "value": "777", "displayName": "Incident: 777 - x"}]
+            t["isTi"] = False
+            t["articleId"] = t["articleTitle"] = None
+            return t
+        newer, older = inc_sess(1, 5), inc_sess(2, 50)
+        tp3 = d / "pt3.json"
+        tp3.write_text(json.dumps({"value": [newer, older]}), encoding="utf-8")
+        cmd_ingest(ns(files=[str(tp3)]))
+
+        def queued_inc() -> str:
+            b = io.StringIO()
+            with contextlib.redirect_stdout(b):
+                cmd_need_validate(argparse.Namespace(limit=25, playbook="investigate-incident"))
+            return b.getvalue()
+        assert newer["id"] in queued_inc() and older["id"] not in queued_inc().split("\n")[1:2]  # newest first
+        no_report = [{"path": "shared/outputs/summary.md", "size": 300}]
+        validate_triage(newer, no_report)
+        assert load_cache()["sessions"][newer["id"]]["quality"] == "failed"
+        q = queued_inc()
+        assert older["id"] in q and newer["id"] not in q, q  # walks down to the older session
+        report_md = ("# Investigation Report \u2014 Incident 777\n\n<details open>\n<summary><strong>Investigation Findings</strong></summary>\n\n"
+                     "### Verdict\n\n**Incident Classification:** True Positive  \n**Incident Determination:** Security testing  \n"
+                     "**Confidence:** High\n\n### Summary\n\nDuring the window the **activity** was lab testing.\n\n### Details\n\nmore\n")
+        rf = d / "report_saved.txt"
+        rf.write_text(json.dumps({"text": report_md}), encoding="utf-8")  # a saved read_output result
+        batch.write_text(json.dumps([{"session": older["id"], "outputs": [{"path": "shared/outputs/report.md", "size": 5000}], "reportFile": str(rf)}]), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_validate_many(argparse.Namespace(file=str(batch)))
+        iv = load_cache()["sessions"][older["id"]]["verdict"]
+        assert iv["kind"] == "TP" and iv["determination"] == "Security testing" and iv["confidence"] == "High", iv
+        assert iv["reasoning"] == "During the window the activity was lab testing.", iv
+        assert older["id"] not in queued_inc() and newer["id"] not in queued_inc()
+        best_ids = [x["id"] for x in best_sessions(load_cache(), {}, {"investigate-incident"})]
+        assert older["id"] in best_ids and newer["id"] not in best_ids, best_ids
+        fp = _incident_verdict("## Verdict\n\n**Incident Classification:** False Positive\n**Incident Determination:** Not malicious\n**Confidence:** Medium\n\n## Summary\n\nBenign.\n")
+        assert fp["kind"] == "FP" and fp["determination"] == "Not malicious" and fp["confidence"] == "Medium", fp
+        assert _incident_verdict("# R\n\nno verdict block here") is None
+        assert _incident_verdict("**Incident Classification:** Inconclusive\n")["kind"] in ("OTHER", "NONE")
         CACHE_PATH = saved
         INDEX_PATH = saved_idx
     sid = "abcdef12-0000-4000-8000-000000000000"

@@ -45,12 +45,12 @@ try {
     // Article B: only an unvalidated success -> hidden, counted as awaiting validation.
     add(sess("analyze-article", article("art-b", "Article B")));
     // Incident 100: a newer partial loses to an older complete; incident 101: partial only; incident 102: newest complete wins.
-    const i100 = add(sess("investigate-incident", incident(100), { createdAt: daysAgo(6), quality: "complete" }));
-    add(sess("investigate-incident", incident(100), { createdAt: daysAgo(2), quality: "partial", qualityNote: "missing report.md" }));
-    add(sess("investigate-incident", incident(101), { quality: "partial", qualityNote: "report.md is only 90 bytes" }));
-    add(sess("investigate-incident", incident(102), { createdAt: daysAgo(7), quality: "complete" }));
-    const i102 = add(sess("investigate-incident", incident(102), { createdAt: daysAgo(3), quality: "complete" }));
-    add(sess("investigate-incident", incident(103), { quality: "failed" }));
+    const i100 = add(sess("investigate-incident", incident(100), { createdAt: daysAgo(6), quality: "complete", verdictChecked: true }));
+    add(sess("investigate-incident", incident(100), { createdAt: daysAgo(2), quality: "partial", qualityNote: "missing report.md", verdictChecked: true }));
+    add(sess("investigate-incident", incident(101), { quality: "partial", qualityNote: "report.md is only 90 bytes", verdictChecked: true }));
+    add(sess("investigate-incident", incident(102), { createdAt: daysAgo(7), quality: "complete", verdictChecked: true }));
+    const i102 = add(sess("investigate-incident", incident(102), { createdAt: daysAgo(3), quality: "complete", verdictChecked: true, verdict: { classification: "True Positive", kind: "TP", determination: "Security testing", confidence: "High", reasoning: "Lab **testing** activity." } }));
+    add(sess("investigate-incident", incident(103), { quality: "failed", verdictChecked: true }));
     // Posture has no input: one card, the newest complete run.
     add(sess("prioritize-posture", [], { createdAt: daysAgo(9), quality: "complete" }));
     const post = add(sess("prioritize-posture", [], { createdAt: daysAgo(4), quality: "complete" }));
@@ -88,6 +88,8 @@ try {
     ok(byVal["101"] && byVal["101"].quality === "partial", "incident 101: partial shown as partial");
     ok(byVal["102"] && byVal["102"].sessionId === i102.id, "incident 102: newest complete wins");
     ok(!byVal["103"], "failed-only incident not listed");
+    ok(byVal["102"].verdict && byVal["102"].verdict.kind === "TP" && byVal["102"].verdict.determination === "Security testing" && byVal["102"].verdict.confidence === "High", "incident verdict surfaced with determination and confidence");
+    ok(byVal["102"].summary === "Lab testing activity." && !byVal["100"].verdict, "incident reasoning shown without markdown; no verdict when none was read");
 
     const pp = items("prioritize-posture");
     ok(pp.length === 1 && pp[0].sessionId === post.id, "posture: one card, newest complete");
