@@ -247,6 +247,11 @@ async function scanReports(repoRoot) {
         // Verbatim per-agent reports saved next to a skill's report.md live one level below the skill folder.
         if (h.dir.split("/").length >= 4) {
             for (const n of dirFiles.get(h.dir) || []) if (n !== h.name) add(h.guid, h.dir + "/" + n, n);
+        } else {
+            // Flat layout (older reports, e.g. reports/perception/investigate-attack/incident_<id>_<date>.md): a verbatim
+            // Perception file saved beside it is attached when its name carries this session's first 8 characters.
+            const id8 = h.guid.slice(0, 8);
+            for (const n of dirFiles.get(h.dir) || []) if (n !== h.name && lc(n).includes(id8)) add(h.guid, h.dir + "/" + n, n);
         }
     }
     return bySession;

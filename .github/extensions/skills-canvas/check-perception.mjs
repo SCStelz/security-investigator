@@ -147,6 +147,20 @@ try {
     ok(P3.savedReports === 2 && P3.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "investigate-incident").items.find((i) => i.inputValue === "102").reports.length === 1,
         "new saved report appears without refresh=1: " + P3.savedReports);
 
+    // Layouts: a verbatim Perception file saved beside a FLAT skill report is attached when its name carries the
+    // session's first 8 characters; in a per-run folder every sibling .md is attached.
+    await writeFile(path.join(root, "reports", "perception", "investigate-attack", `perception_report_incident_102_${i102.id.slice(0, 8)}_verbatim.md`), "# Investigation Report\n");
+    await writeFile(path.join(root, "reports", "perception", "investigate-attack", "perception_report_other_deadbeef_verbatim.md"), "# Not this session\n");
+    await mkdir(path.join(root, "reports", "perception", "investigate-attack", "incident_100_20261201"), { recursive: true });
+    await writeFile(path.join(root, "reports", "perception", "investigate-attack", "incident_100_20261201", "report.md"),
+        `# Incident 100\n\n**Perception session:** [x](https://security.microsoft.com/perception/session/${i100.id}?tid=t)\n`);
+    await writeFile(path.join(root, "reports", "perception", "investigate-attack", "incident_100_20261201", "perception_report.md"), "# Investigation Report\n");
+    const P4 = await loadPerception(root, { prefs: { [PREF_INITIATOR]: "init-other-0000" } });
+    const invItems = P4.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "investigate-incident").items;
+    const names = (v) => invItems.find((i) => i.inputValue === v).reports.map((r) => r.label).sort().join(",");
+    ok(names("102") === `incident_102.md,perception_report_incident_102_${i102.id.slice(0, 8)}_verbatim.md`, "flat layout: verbatim sibling attached by session id8 only: " + names("102"));
+    ok(names("100") === "perception_report.md,report.md", "per-run folder: both files attached: " + names("100"));
+
     // Group keys stay in step with session_cache.py: re-runs share a key, other playbooks/inputs do not.
     ok(groupKey(all[0]) === groupKey(all[1]) && groupKey(all[0]) !== groupKey(all[4]), "groupKey");
     ok(effectiveQuality({ id: "x", status: "failed" }, new Map([["x", {}]])).quality === null, "failed session is never effective");

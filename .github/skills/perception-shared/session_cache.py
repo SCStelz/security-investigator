@@ -23,6 +23,7 @@ Usage:
     python session_cache.py coverage
     python session_cache.py show <session-id-or-prefix>
     python session_cache.py check-links <report.md> [--fix]   (every Perception session in a report must be a clickable link)
+    python session_cache.py check-layout <report.md>          (Investigate attack / Triage alert: report.md + the verbatim Perception report, per-run folder)
     python session_cache.py selftest
 
 Refresh protocol (what the skill does):
@@ -906,6 +907,41 @@ def cmd_check_links(args) -> int:
     return 1 if problems else 0
 
 
+def cmd_check_layout(args) -> int:
+    """Self-check for skills whose Perception tab card needs two files: the skill's report.md (found through its session
+    link line) and the verbatim Perception report saved unmodified beside it, in one per-run folder."""
+    rules = {"investigate-attack": "perception_report.md", "triage-alert": "triage_report.md"}
+    p = Path(args.file).resolve()
+    parts = [x.lower() for x in p.parts]
+    problems: list[str] = []
+    try:
+        i = len(parts) - 1 - parts[::-1].index("perception")
+    except ValueError:
+        print("OK: not under reports/perception (no layout rule)")
+        return 0
+    rel = list(p.parts[i + 1:])
+    skill = rel[0].lower() if rel else ""
+    if skill not in rules:
+        print(f"OK: no layout rule for reports/perception/{skill or '?'}")
+        return 0
+    verbatim = rules[skill]
+    if len(rel) < 3:
+        problems.append(f"flat layout: save as reports/perception/{skill}/<run>/report.md with {verbatim} beside it "
+                        "(the tab only attaches the verbatim file from a per-run folder)")
+    else:
+        if p.name.lower() != "report.md":
+            problems.append(f"the skill report must be named report.md (got {p.name})")
+        v = p.parent / verbatim
+        if not v.is_file():
+            problems.append(f"missing {verbatim}: save the Perception report verbatim, unmodified, beside report.md")
+        elif v.stat().st_size == 0:
+            problems.append(f"{verbatim} is empty")
+    for pr in problems:
+        print("PROBLEM:", pr)
+    print("OK: report.md and the verbatim Perception report are saved together" if not problems else f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
 def cmd_selftest(_: argparse.Namespace) -> int:
     import tempfile
     global CACHE_PATH, INDEX_PATH
@@ -1257,6 +1293,33 @@ def cmd_selftest(_: argparse.Namespace) -> int:
     assert any("no clickable" in x for x in check_report_links("# R\n\nnothing\n", fake, "")[0])
     assert not check_report_links("# R\n\n**Perception session:** none (no run exists; nothing started)\n", fake, "")[0]
     assert any("no ?tid=" in x for x in check_report_links("[x](https://security.microsoft.com/perception/session/" + sid + ")", fake, "")[0])
+
+    # check-layout: per-run folder with the verbatim report beside report.md
+    import contextlib
+    import io
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        base = Path(td) / "reports" / "perception"
+
+        def layout(rel: str) -> tuple[int, str]:
+            b = io.StringIO()
+            with contextlib.redirect_stdout(b):
+                rc = cmd_check_layout(argparse.Namespace(file=str(base / rel)))
+            return rc, b.getvalue()
+        (base / "investigate-attack" / "incident_1_20261201").mkdir(parents=True)
+        (base / "investigate-attack" / "incident_1_20261201" / "report.md").write_text("# r", encoding="utf-8")
+        (base / "investigate-attack" / "incident_2.md").write_text("# flat", encoding="utf-8")
+        assert layout("investigate-attack/incident_2.md")[0] == 1 and "flat layout" in layout("investigate-attack/incident_2.md")[1]
+        rc, out = layout("investigate-attack/incident_1_20261201/report.md")
+        assert rc == 1 and "missing perception_report.md" in out, out
+        (base / "investigate-attack" / "incident_1_20261201" / "perception_report.md").write_text("# verbatim", encoding="utf-8")
+        assert layout("investigate-attack/incident_1_20261201/report.md")[0] == 0
+        (base / "triage-alert" / "alert_a_20261201").mkdir(parents=True)
+        (base / "triage-alert" / "alert_a_20261201" / "report.md").write_text("# r", encoding="utf-8")
+        assert layout("triage-alert/alert_a_20261201/report.md")[0] == 1
+        (base / "triage-alert" / "alert_a_20261201" / "triage_report.md").write_text("# verbatim", encoding="utf-8")
+        assert layout("triage-alert/alert_a_20261201/report.md")[0] == 0
+        assert layout("recon/x_20261201/report.md")[0] == 0  # other skills have no layout rule here
     print("selftest ok")
     return 0
 
@@ -1324,6 +1387,9 @@ def main() -> int:
     cl.add_argument("file")
     cl.add_argument("--fix", action="store_true", help="link bare backticked session ids using the cache")
     cl.set_defaults(fn=cmd_check_links)
+    ly = sub.add_parser("check-layout", help="Investigate attack / Triage alert: report.md and the verbatim Perception report saved together in a per-run folder")
+    ly.add_argument("file")
+    ly.set_defaults(fn=cmd_check_layout)
     t = sub.add_parser("selftest")
     t.set_defaults(fn=cmd_selftest)
     args = ap.parse_args()
