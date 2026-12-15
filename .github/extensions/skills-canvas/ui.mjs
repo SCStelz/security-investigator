@@ -1712,6 +1712,7 @@ async function sendCompose() {
   if (!text) { toast("Prompt is empty"); return; }
   const { skill, entity } = PENDING;
   const cameFromQuick = PENDING.fromQuick === true;
+  const onSent = PENDING.onSent; // e.g. clears the Perception tab selection once a bulk pull is on its way
   toast("Sending " + skill + "…");
   try {
     // Send the (possibly edited) text verbatim; lookback is already embedded.
@@ -1733,6 +1734,7 @@ async function sendCompose() {
         const q = document.getElementById("quick");
         if (q) q.value = "";
       }
+      if (typeof onSent === "function") { try { onSent(); } catch (e) {} }
       closeCompose();
       // Every launch path (skill card, query card, quick-launch, findings
       // follow-up) funnels through here, so jumping to Findings once the
@@ -4745,7 +4747,7 @@ function syncPercSelAll() {
   });
 }
 
-function percPullSelected() {
+async function percPullSelected() {
   const sel = percSelectedItems();
   if (!sel.length) return;
   if (sel.length > PERC_PULL_MAX) { toast("Select up to " + PERC_PULL_MAX + " sessions per pull"); return; }
@@ -4768,7 +4770,13 @@ function percPullSelected() {
     });
   });
   const skill = groups[0].pb.skill;
-  run(skill, sel.length + " sessions", lines.join("\\n"));
+  // The selection is cleared only once the prompt is actually sent to chat (cancelling keeps it so it can be adjusted).
+  const ids = sel.map(function (x) { return x.it.sessionId; });
+  await run(skill, sel.length + " sessions", lines.join("\\n"));
+  if (PENDING) PENDING.onSent = function () {
+    ids.forEach(function (id) { percSelected.delete(id); });
+    renderPerception();
+  };
 }
 
 function renderPercHead() {
