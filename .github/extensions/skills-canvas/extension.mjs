@@ -16,6 +16,7 @@ import { loadCanvasData, composePrompt, lookbackPhrase, outputPhrase, NO_AUTOPIL
 import { loadPrefs, savePrefs, memoryPromptTemplate, memoryEnabled, recordPromptTemplate, DEFAULT_MEMORY_PROMPT, DEFAULT_RECORD_PROMPT, autopilotLimits, AUTOPILOT_DEFAULTS, AUTOPILOT_CEILINGS, AUTOPILOT_KEYS } from "./prefs.mjs";
 import { renderMarkdown, htmlReportPage, codeReportPage } from "./md.mjs";
 import { listReports } from "./reports.mjs";
+import { loadPerception } from "./perception.mjs";
 import { migrateLegacyState, tenantLedgerDir } from "./paths.mjs";
 import { listTenants, readTenantFile, switchTenant, saveTenantFile, createTenant, currentTenantIdSync } from "./tenants.mjs";
 import {
@@ -996,6 +997,12 @@ async function handle(req, res) {
             // /api/report below is what actually serves a file — this route
             // only says which files exist.
             json(res, 200, await listReports(REPO_ROOT, { refresh: url.searchParams.get("refresh") === "1" }));
+            return;
+        }
+        if (req.method === "GET" && url.pathname === "/api/perception") {
+            // Best finished Perception session per input, from the local session cache (the MCP is
+            // only reachable by the agent, so Refresh/Validate run as agent prompts instead).
+            json(res, 200, await loadPerception(REPO_ROOT, { refresh: url.searchParams.get("refresh") === "1", prefs: await loadPrefs(REPO_ROOT) }));
             return;
         }
         if (req.method === "GET" && url.pathname === "/api/report") {

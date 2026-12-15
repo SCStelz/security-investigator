@@ -8,6 +8,7 @@
 // changes on every extension load.
 
 import { memoryPromptTemplate, recordPromptTemplate, compactPromptTemplate, DEFAULT_MEMORY_PROMPT, DEFAULT_RECORD_PROMPT, DEFAULT_COMPACT_PROMPT } from "./prefs.mjs";
+import { PERCEPTION_ICON } from "./perception-icon.mjs";
 
 export function renderPage(prefs = {}) {
     return `<!doctype html>
@@ -171,7 +172,7 @@ export function renderPage(prefs = {}) {
     border-radius: 6px; padding: 2px 6px; font-size: 10px; color: var(--muted); white-space: nowrap;
     font-variant-numeric: tabular-nums; cursor: default; }
   .cavg b { color: var(--text); font-weight: 620; }
-  .cper { background: rgba(139,92,246,.12); border: 1px solid #5b4a8a; color: #d6c8ff; border-radius: 6px;
+  .cper { background: rgba(47,140,255,.12); border: 1px solid #2a5a99; color: #bfe0ff; border-radius: 6px;
     padding: 2px 7px; font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; }
   .cellcost { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
   .cellcost .cavg, .cellcost .cper { margin-left: 0; }
@@ -515,6 +516,92 @@ export function renderPage(prefs = {}) {
   .seg button.on { background: var(--accent); color: #04121f; font-weight: 640; }
   .seg button:not(.on):hover { color: var(--text); background: var(--panel); }
 
+  /* ---- Perception tab: best finished session per input, by Operations Guide lane / playbook ---- */
+  .phead { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; flex-wrap: wrap; }
+  .phead .pcache { font-size: 11.5px; color: var(--muted); flex: 1 1 260px; min-width: 200px; line-height: 1.5; }
+  .phead .pcache b { color: var(--hl); font-weight: 600; }
+  .phead .pcache.stale { color: #e3b341; }
+  .phead .pguide { text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
+  .phead .psearch { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
+    color: var(--text); font-size: 12.5px; font-family: inherit; flex: 0 1 220px; min-width: 120px; outline: none; }
+  .phead .psearch:focus { border-color: var(--accent2); }
+  .phead .psearch::placeholder { color: var(--soft); }
+  .phead .btn.on { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+  .plane { margin-bottom: 18px; }
+  .plane-h { display: flex; align-items: baseline; gap: 10px; cursor: pointer; user-select: none; padding: 4px 0;
+    border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+  .plane-h .pl-t { font-size: 14px; font-weight: 650; }
+  .plane-h .pl-b { color: var(--muted); font-size: 11.5px; }
+  .plane-h .pl-n { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+  .pbook { margin: 0 0 14px 14px; }
+  .pbook-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; user-select: none; margin-bottom: 8px; }
+  .pbook-h .pb-t { font-weight: 620; font-size: 13px; }
+  .pbook-h .pb-n { color: var(--muted); font-size: 11.5px; }
+  .pbook-h .pb-acts { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+  .pbook-h .pb-portal { font-size: 11px; color: var(--soft); cursor: help; }
+  .pagent { font-size: 10.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; background: var(--chip); }
+  .pagent.done { color: #9be6ac; border-color: #2ea04366; background: #17251c; }
+  .pcard { position: relative; background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent2);
+    border-radius: 12px; padding: 11px 14px; margin-bottom: 10px; }
+  .pcard.q-complete { border-left-color: #3fb950; }
+  .pcard.q-partial { border-left-color: #d29922; }
+  .pcard.pv-tp { border-left-color: #f85149; }
+  .pcard.pv-fp { border-left-color: #3fb950; }
+  .pcard.pv-benign { border-left-color: #388bfd; }
+  .pcard.pv-inc { border-left-color: #d29922; }
+  .pcard.mine { box-shadow: inset 0 0 0 1px #388bfd44; }
+  .pc-h { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+  .pc-title { font-weight: 640; font-size: 13.5px; word-break: break-word; }
+  .pc-sub { color: var(--muted); font-size: 11.5px; margin-top: 2px; word-break: break-word; }
+  .pc-q { font-size: 10.5px; border-radius: 6px; padding: 1px 7px; border: 1px solid var(--border); cursor: help; }
+  .pc-q.q-complete { color: #9be6ac; background: #16321f; border-color: #3fb950; }
+  .pc-q.q-partial { color: #f2d98a; background: #2a2713; border-color: #6b5a1e; }
+  .pc-v { font-size: 10.5px; border-radius: 6px; padding: 1px 7px; border: 1px solid var(--border); cursor: help; }
+  .vpills { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px 14px; }
+  .vpills .vlbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  .vpills button.vpill { font-family: inherit; font-size: 12px; padding: 3px 11px; border-radius: 999px; cursor: pointer; opacity: .6; }
+  .vpills button.vpill:hover { opacity: 1; }
+  .vpills button.vpill.on { opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px currentColor; }
+  .vpills button.vpill.zero { opacity: .35; }
+  .vpills .vclear { background: none; border: 0; color: var(--muted); font-size: 11.5px; cursor: pointer; padding: 0 4px; }
+  .vpills .vclear:hover { color: var(--text); text-decoration: underline; }
+  .pc-vd { font-size: 11px; color: var(--muted); cursor: help; }
+  .pc-v.v-tp { color: #ff9aa6; background: #3a1a1e; border-color: #f85149; }
+  .pc-v.v-fp { color: #9be6ac; background: #16321f; border-color: #3fb950; }
+  .pc-v.v-benign { color: #79c0ff; background: #14243a; border-color: #388bfd; }
+  .pc-v.v-inc { color: #f2d98a; background: #2a2713; border-color: #6b5a1e; }
+  .pc-meta { color: var(--muted); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+  .pc-meta .me { color: #79c0ff; }
+  .pc-meta a.psid { color: var(--hl); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; }
+  .pc-meta a.psid:hover { text-decoration: underline; color: var(--text); }
+  .pc-sum { color: var(--hl); font-size: 12px; margin: 7px 0 2px; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden; cursor: help; }
+  .pc-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 7px; }
+  .pc-row .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-right: 2px; }
+  .pc-runs { font-size: 11px; color: var(--soft); cursor: help; border-bottom: 1px dotted var(--border); }
+  .pc-acts { margin-top: 9px; border-top: 1px dashed var(--border); padding-top: 8px; }
+  .pc-acts .rec { margin-bottom: 4px; }
+  .pc-acts .rec button.pull { border-color: #2ea04388; color: #9be6ac; }
+  .pc-acts a.plink { color: var(--muted); font-size: 11.5px; text-decoration: none; margin-left: 4px; }
+  .pc-acts a.plink:hover { color: var(--text); text-decoration: underline; }
+  .pc-sel, .pb-selall { accent-color: var(--accent); cursor: pointer; margin: 0 2px 0 0; align-self: center; flex: none; }
+  .pcard.sel { box-shadow: inset 0 0 0 1px var(--accent2); background: #1d2023; }
+  .selbar { position: sticky; bottom: 0; z-index: 15; display: flex; align-items: center; gap: 12px; margin-top: 10px;
+    padding: 9px 14px; background: var(--panel); border: 1px solid var(--accent2); border-radius: 10px;
+    box-shadow: 0 -6px 18px rgba(0,0,0,.45); font-size: 12.5px; }
+  .selbar .sb-d { color: var(--muted); font-size: 11.5px; }
+  .selbar .sb-warn { color: #e3b341; font-size: 11.5px; cursor: help; }
+  .selbar .grow { flex: 1; }
+  .p-empty { color: var(--muted); font-size: 12px; padding: 8px 2px 10px; }
+  .p-empty .lnk { margin-left: 6px; }
+  /* The Microsoft Perception icon, used wherever the Perception skills / tab are shown. */
+  .pico { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none;
+    background: url("${PERCEPTION_ICON}") center / contain no-repeat; }
+  .empty-find .em .pico { width: 40px; height: 40px; }
+  .p-foot { color: var(--soft); font-size: 11px; margin: 14px 2px 4px; line-height: 1.5; }
+  .p-foot a { color: var(--muted); }
+  .plane.other .pcard { border-left-color: var(--border); opacity: .92; }
+
   /* ---- Reports tab: file browser + inline preview ---- */
   .rephead { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; flex-wrap: wrap; }
   .rephead .repsearch { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
@@ -624,12 +711,12 @@ export function renderPage(prefs = {}) {
   /* Collapsible skill group (Perception). Card view: a group card plus a full-width drawer that
      animates open via grid-template-rows 0fr -> 1fr. List view: member rows animate the same way
      through a wrapper inside each cell. Closed content is inert, so nothing invisible takes focus. */
-  .gcard { cursor: pointer; border-color: #5b4a8a; background: linear-gradient(180deg, rgba(139,92,246,.10), transparent 70%), var(--panel); transition: border-color .15s, box-shadow .15s; }
-  .gcard:hover { border-color: #8b5cf6; }
+  .gcard { cursor: pointer; border-color: #2a5a99; background: linear-gradient(180deg, rgba(47,140,255,.10), transparent 70%), var(--panel); transition: border-color .15s, box-shadow .15s; }
+  .gcard:hover { border-color: #3b9bff; }
   .gcard:focus-visible, tr.grp-row:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
-  .gcard.open { border-color: #8b5cf6; box-shadow: 0 0 0 1px rgba(139,92,246,.35); }
+  .gcard.open { border-color: #3b9bff; box-shadow: 0 0 0 1px rgba(47,140,255,.35); }
   .gcard.forced { cursor: default; }
-  .gcount { background: rgba(139,92,246,.18); border: 1px solid #5b4a8a; color: #d6c8ff; border-radius: 999px; padding: 0 7px; font-size: 10.5px; line-height: 17px; font-variant-numeric: tabular-nums; align-self: flex-start; }
+  .gcount { background: rgba(47,140,255,.18); border: 1px solid #2a5a99; color: #bfe0ff; border-radius: 999px; padding: 0 7px; font-size: 10.5px; line-height: 17px; font-variant-numeric: tabular-nums; align-self: flex-start; }
   .gchev { display: inline-block; font-size: 11px; color: var(--muted); transition: transform .22s ease; align-self: flex-start; margin-top: 3px; }
   .open > .top .gchev, tr.grp-row.open .gchev { transform: rotate(90deg); }
   .gcard .gnames { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -638,17 +725,17 @@ export function renderPage(prefs = {}) {
     transition: grid-template-rows .24s ease, margin-top .24s ease, visibility 0s linear .24s; }
   .gdrawer.open { grid-template-rows: 1fr; margin-top: 0; visibility: visible; transition-delay: 0s; }
   .gdin { overflow: hidden; min-height: 0; }
-  .gdrawer .gsub { border-left: 2px solid #5b4a8a; margin-left: 5px; padding: 2px 0 2px 12px; }
+  .gdrawer .gsub { border-left: 2px solid #2a5a99; margin-left: 5px; padding: 2px 0 2px 12px; }
   .gdrawer .gsub > .card { opacity: 0; transform: translateY(-6px); transition: opacity .18s ease, transform .18s ease; }
   .gdrawer.open .gsub > .card { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 28ms); }
-  tr.grp-row { cursor: pointer; background: linear-gradient(90deg, rgba(139,92,246,.10), transparent 60%); }
+  tr.grp-row { cursor: pointer; background: linear-gradient(90deg, rgba(47,140,255,.10), transparent 60%); }
   tr.grp-row.forced { cursor: default; }
-  tr.grp-row td.nm { color: #d6c8ff; }
+  tr.grp-row td.nm { color: #bfe0ff; }
   tr.grp-row .gcount { margin-left: 6px; }
   tr.grp-child td { padding-top: 0; padding-bottom: 0; border-bottom-width: 0; border-left: 0;
     transition: padding .22s ease, border-bottom-width .22s ease; }
   tr.grp-child.open td { padding-top: 8px; padding-bottom: 8px; border-bottom-width: 1px; }
-  tr.grp-child td:first-child { box-shadow: inset 2px 0 0 #5b4a8a; }
+  tr.grp-child td:first-child { box-shadow: inset 2px 0 0 #2a5a99; }
   tr.grp-child .cw { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .22s ease, opacity .18s ease; }
   tr.grp-child.open .cw { grid-template-rows: 1fr; opacity: 1; transition-delay: 0s, calc(var(--i, 0) * 28ms); }
   tr.grp-child .cx { overflow: hidden; min-height: 0; text-overflow: ellipsis; white-space: nowrap; }
@@ -752,6 +839,7 @@ export function renderPage(prefs = {}) {
         <div class="tab" id="tab-findings" data-view="findings">📌 Findings <span class="badge zero" id="findCount">0</span></div>
         <div class="tab" id="tab-costing" data-view="costing">💰 Costing</div>
         <div class="tab" id="tab-reports" data-view="reports">📄 Reports <span class="badge zero" id="reportCount">0</span></div>
+        <div class="tab" id="tab-perception" data-view="perception"><span class="pico"></span> Perception <span class="badge zero" id="perceptionCount">0</span></div>
         <div class="tabtools" id="memTools">
           <button class="btn ghost" id="memSet" title="Set the tenant context-memory filename">⚙️</button>
           <button class="btn ghost" id="memOpen" title="Open the tenant context-memory file in markdown preview">📖</button>
@@ -860,6 +948,20 @@ export function renderPage(prefs = {}) {
             <span class="cost-sub" id="costSkillSub">total AIC in view window</span></div>
           <div id="costBySkill"></div>
         </div>
+      </div>
+
+      <div id="perceptionView" style="display:none">
+        <div class="phead">
+          <span class="pcache" id="pCache">Loading Perception cache…</span>
+          <a class="btn ghost pguide" id="pGuide" href="https://aka.ms/perceptionOpsGuide" target="_blank" rel="noopener" title="From first alert to verified outcome: how to operationalize Microsoft Perception (opens the Operations Guide)">📖 Operations guide ↗</a>
+          <input class="psearch" id="pSearch" placeholder="Search sessions…" />
+          <button class="btn ghost" id="pMine" title="Only sessions you started (your initiator id is guessed from sessions your skills indexed on this machine)">👤 Mine</button>
+          <button class="btn ghost" id="pPartial" title="Also show sessions that finished but are missing reports or carry coverage warnings">◐ Partial</button>
+          <button class="btn ghost pending" id="pPending" style="display:none" title=""></button>
+          <button class="btn" id="pSync" title="Fetch new Perception sessions and validate the newest 25 (read-only, no Perception charge)">⟳ Sync</button>
+        </div>
+        <div id="pBody"></div>
+        <div class="selbar" id="pSelBar" style="display:none"></div>
       </div>
 
       <div id="reportsView" style="display:none">
@@ -1418,8 +1520,8 @@ function perceptionBadge(s, compact) {
   if (!p) return '';
   const range = perceptionRange(p);
   // Compact (list view): the range only, so it fits the cost column; the note moves into the tooltip.
-  const text = "\uD83E\uDDE0 " + (p.approx ? "~" : "") + range + (costUnit === "aic" ? " AIC" : "") + (compact ? "" : " \u00b7 " + p.note);
-  return '<span class="cper" title="' + esc((compact ? p.note[0].toUpperCase() + p.note.slice(1) + ". " : "") + p.tip) + '">' + esc(text) + '</span>';
+  const text = (p.approx ? "~" : "") + range + (costUnit === "aic" ? " AIC" : "") + (compact ? "" : " \u00b7 " + p.note);
+  return '<span class="cper" title="' + esc((compact ? p.note[0].toUpperCase() + p.note.slice(1) + ". " : "") + p.tip) + '"><span class="pico"></span> ' + esc(text) + '</span>';
 }
 
 // ── Collapsible skill groups ────────────────────────────────────────────────
@@ -1429,7 +1531,7 @@ function perceptionBadge(s, compact) {
 // and a full re-render builds the final state directly (no animation replay on a poll).
 const SKILL_GROUPS = {
   perception: {
-    icon: "\uD83E\uDDE0", title: "Perception skills",
+    icon: '<span class="pico"></span>', title: "Perception skills",
     blurb: "Microsoft Perception playbooks through the Perception MCP. Reusing a finished session is free; a new run is billed by Perception and always asks first.",
     strip: "perception-",
   },
@@ -1448,7 +1550,7 @@ function groupCostBadge(members, short) {
   const ps = members.filter(s => s.perceptionCost);
   if (!ps.length) return "";
   const tip = ps.map(s => s.name.replace(/^perception-/, "") + ": " + (s.perceptionCost.high > 0 ? perceptionRange(s.perceptionCost) : "no Perception charge") + " \u00b7 " + s.perceptionCost.note).join("\\n");
-  return '<span class="cper" title="' + esc("Reusing a session is free; a new run is billed by Perception (separate from the Copilot AI credits) and needs an explicit yes.\\n" + tip) + '">\uD83E\uDDE0 ' + (short ? "reuse free" : "reuse free \u00b7 new runs opt-in") + '</span>';
+  return '<span class="cper" title="' + esc("Reusing a session is free; a new run is billed by Perception (separate from the Copilot AI credits) and needs an explicit yes.\\n" + tip) + '"><span class="pico"></span> ' + (short ? "reuse free" : "reuse free \u00b7 new runs opt-in") + '</span>';
 }
 function toggleGroup(id) {
   if (groupFiltering()) return;
@@ -1617,6 +1719,7 @@ async function sendCompose() {
   if (!text) { toast("Prompt is empty"); return; }
   const { skill, entity } = PENDING;
   const cameFromQuick = PENDING.fromQuick === true;
+  const onSent = PENDING.onSent; // e.g. clears the Perception tab selection once a bulk pull is on its way
   toast("Sending " + skill + "…");
   try {
     // Send the (possibly edited) text verbatim; lookback is already embedded.
@@ -1638,6 +1741,7 @@ async function sendCompose() {
         const q = document.getElementById("quick");
         if (q) q.value = "";
       }
+      if (typeof onSent === "function") { try { onSent(); } catch (e) {} }
       closeCompose();
       // Every launch path (skill card, query card, quick-launch, findings
       // follow-up) funnels through here, so jumping to Findings once the
@@ -2558,6 +2662,8 @@ function switchView(view) {
   document.getElementById("queriesView").style.display = view === "queries" ? "" : "none";
   document.getElementById("costingView").style.display = view === "costing" ? "" : "none";
   document.getElementById("reportsView").style.display = view === "reports" ? "" : "none";
+  document.getElementById("perceptionView").style.display = view === "perception" ? "" : "none";
+  document.getElementById("tab-perception").classList.toggle("on", view === "perception");
   document.getElementById("tab-skills").classList.toggle("on", view === "skills");
   document.getElementById("tab-findings").classList.toggle("on", view === "findings");
   document.getElementById("tab-queries").classList.toggle("on", view === "queries");
@@ -2569,6 +2675,7 @@ function switchView(view) {
   // Scanning reports/ is cheap but pointless until the tab is actually opened,
   // so the listing is fetched lazily on first entry (⟳ re-scans on demand).
   if (view === "reports") { if (!REPORTS.scannedAt) loadReports(); sizeRepSplit(); }
+  if (view === "perception") loadPerception();
 }
 
 // ---- Live investigation status (cross-session) -----------------------------
@@ -3830,6 +3937,7 @@ document.getElementById("tab-findings").onclick = () => switchView("findings");
 document.getElementById("tab-queries").onclick = () => switchView("queries");
 document.getElementById("tab-costing").onclick = () => switchView("costing");
 document.getElementById("tab-reports").onclick = () => switchView("reports");
+document.getElementById("tab-perception").onclick = () => switchView("perception");
 (function wireCostPeriod() {
   const seg = document.getElementById("costPeriodToggle");
   if (!seg) return;
@@ -4510,6 +4618,526 @@ try { if (localStorage.getItem("mc.report.full") === "1") setReportFull(true); }
 bindBackdropClose("reportModal", closeReport);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (document.getElementById("confirmModal").classList.contains("on")) { closeConfirm(); return; } closeReport(); closeCompose(); closeConfirm(); closeTenantCfg(); closeMemFile(); } });
 
+// ---- Perception tab: best finished session per input -----------------------
+// /api/perception reads the local session cache (written by the
+// perception-session-cache skill). The Perception MCP is only reachable by the
+// agent, so Sync / Validate and every action on a card are ordinary run()
+// launches: the same compose modal, memory prefix and record_finding postfix as
+// a Findings follow-up. Prompts are authored server-side (perception.mjs) the
+// way an agent writes a follow-up: the skill's natural trigger phrase first,
+// then the evidence (full session id, input, "reuse this exact session").
+let PERC = null;
+let percSig = "";
+let percLoading = false;
+let percMine = false;
+let percPartial = false;
+let percSearch = "";
+let percVerdicts = new Set();    // active verdict filters: "tp" | "fp" | "benign" | "inc" (triage cards only)
+let percSelected = new Set();    // session ids ticked for a bulk Pull full session
+const PERC_PULL_MAX = 20;        // sessions per bulk pull: one agent turn works through them one by one
+let percCollapsed = new Set();   // "lane:<id>" and "pb:<id>" the analyst folded
+try {
+  percMine = localStorage.getItem("mc.perception.mine") === "1";
+  percPartial = localStorage.getItem("mc.perception.partial") === "1";
+  const pvl = JSON.parse(localStorage.getItem("mc.perception.verdicts") || "[]");
+  if (Array.isArray(pvl)) percVerdicts = new Set(pvl.map(String).filter(function (k) { return ["tp", "fp", "benign", "inc"].indexOf(k) >= 0; }));
+  const pcl = JSON.parse(localStorage.getItem("mc.perception.collapsed") || "[]");
+  if (Array.isArray(pcl)) percCollapsed = new Set(pcl.map(String));
+} catch (e) {}
+
+function pDay(iso) { return iso ? String(iso).slice(0, 10) : "?"; }
+function pAge(iso) {
+  const t = Date.parse(iso || "");
+  if (!t) return "";
+  const m = (Date.now() - t) / 60000;
+  if (m < 2) return "just now";
+  if (m < 90) return Math.round(m) + "m ago";
+  if (m < 2880) return Math.round(m / 60) + "h ago";
+  return Math.round(m / 1440) + "d ago";
+}
+function savePercCollapsed() {
+  try { localStorage.setItem("mc.perception.collapsed", JSON.stringify([...percCollapsed])); } catch (e) {}
+}
+// A cache update the agent is running right now (or has queued): shown in the header chip.
+function percBusy() {
+  const isCache = function (r) { return r && r.skill === "perception-session-cache"; };
+  return (ACTIVITY.active || []).some(isCache) || (ACTIVITY.queued || []).some(isCache);
+}
+
+async function loadPerception(refresh) {
+  if (percLoading) return;
+  percLoading = true;
+  try {
+    const res = await fetch("/api/perception" + (refresh ? "?refresh=1" : ""));
+    const j = await res.json();
+    const c = j.cache || {};
+    const sig = [j.hasCache, c.updatedAt, c.validated, c.count, j.shown, j.savedReports, c.unvalidatedCandidates, percBusy()].join("|");
+    const changed = !PERC || sig !== percSig;
+    PERC = j;
+    percSig = sig;
+    const badge = document.getElementById("perceptionCount");
+    badge.textContent = j.shown || 0;
+    badge.classList.toggle("zero", !j.shown);
+    if (changed || refresh) renderPerception();
+  } catch (e) {
+    if (currentView === "perception") toast("\u26A0\uFE0F " + e.message);
+  } finally { percLoading = false; }
+}
+
+// The SOC lane's playbooks: the verdict filter applies only to their cards.
+const VERDICT_PLAYBOOKS = ["triage-security-copilot", "investigate-incident"];
+
+// "tp" | "fp" | "benign" | "inc" for a card with a Perception verdict, else null.
+function percVerdictKey(it) {
+  if (!it.verdict) return null;
+  return { TP: "tp", FP: "fp", BENIGN: "benign" }[it.verdict.kind] || "inc";
+}
+
+function percVisible(it) { return percMatch(it, false); }
+
+function percMatch(it, ignoreVerdict) {
+  if (it.quality === "partial" && !percPartial) return false;
+  if (percMine && !it.mine) return false;
+  if (!ignoreVerdict && percVerdicts.size && VERDICT_PLAYBOOKS.indexOf(it.playbook) >= 0 && !percVerdicts.has(percVerdictKey(it))) return false;
+  if (percSearch) {
+    const hay = [it.title, it.subtitle, it.inputValue, it.playbookName, it.initiator, it.sessionId, it.summary, it.verdict && it.verdict.classification].join(" ").toLowerCase();
+    if (hay.indexOf(percSearch) < 0) return false;
+  }
+  return true;
+}
+
+// The session id (first 8 chars) as a link to the session in the Defender portal.
+function percSessionLink(it) {
+  return '<a class="psid" href="' + esc(it.portalUrl) + '" target="_blank" rel="noopener" title="Open session ' + esc(it.sessionId) + ' in the Defender portal">' +
+    esc(String(it.sessionId || "").slice(0, 8)) + " \u2197</a>";
+}
+
+function percRun(a) { if (a) run(a.skill, a.entity || "", a.prompt || ""); }
+
+// ---- Bulk "Pull full session" -------------------------------------------------
+// Ticked cards (or a whole playbook via its header checkbox) become ONE prompt through the same run() path as a
+// single pull: compose modal, memory prefix, record_finding postfix, queueing. The saved reports it writes show
+// up on the cards on the next poll (the server watches the saved-report folders).
+function percSelectedItems() {
+  const out = [];
+  ((PERC && PERC.lanes) || []).forEach(function (l) { (l.playbooks || []).forEach(function (pb) {
+    (pb.items || []).forEach(function (it) { if (percSelected.has(it.sessionId)) out.push({ pb: pb, it: it }); });
+  }); });
+  return out;
+}
+
+function renderPercSelBar() {
+  const bar = document.getElementById("pSelBar");
+  if (!bar) return;
+  const sel = percSelectedItems();
+  if (!sel.length) { bar.style.display = "none"; bar.innerHTML = ""; return; }
+  const by = {};
+  sel.forEach(function (x) { by[x.pb.portalName] = (by[x.pb.portalName] || 0) + 1; });
+  const parts = Object.keys(by).map(function (k) { return by[k] + " " + k; }).join(", ");
+  const over = sel.length > PERC_PULL_MAX;
+  bar.style.display = "";
+  bar.innerHTML = '<span class="sb-n"><b>' + sel.length + '</b> selected</span><span class="sb-d">' + esc(parts) + "</span>" +
+    (over ? '<span class="sb-warn" title="One prompt works through the sessions one by one; pull the rest in a second batch">max ' + PERC_PULL_MAX + " per pull</span>" : "") +
+    '<span class="grow"></span><button class="btn ghost" id="pSelClear">Clear</button>' +
+    '<button class="btn" id="pSelPull"' + (over ? " disabled" : "") + ' title="Compose ONE prompt that pulls every selected session (reuses each exact session, starts no new Perception run, saves a markdown report for each)">\uD83D\uDCE5 Pull ' + sel.length + " full session" + (sel.length === 1 ? "" : "s") + "</button>";
+  document.getElementById("pSelClear").onclick = function () { percSelected.clear(); renderPerception(); };
+  document.getElementById("pSelPull").onclick = percPullSelected;
+}
+
+// Header checkboxes: checked when every shown session of the playbook is ticked, indeterminate when some are.
+function syncPercSelAll() {
+  document.querySelectorAll("#pBody .pb-selall").forEach(function (c) {
+    const ids = (c.dataset.ids || "").split(",").filter(Boolean);
+    const n = ids.filter(function (id) { return percSelected.has(id); }).length;
+    c.checked = ids.length > 0 && n === ids.length;
+    c.indeterminate = n > 0 && n < ids.length;
+  });
+}
+
+async function percPullSelected() {
+  const sel = percSelectedItems();
+  if (!sel.length) return;
+  if (sel.length > PERC_PULL_MAX) { toast("Select up to " + PERC_PULL_MAX + " sessions per pull"); return; }
+  const groups = [];
+  const idx = {};
+  sel.forEach(function (x) {
+    if (!(x.pb.id in idx)) { idx[x.pb.id] = groups.length; groups.push({ pb: x.pb, items: [] }); }
+    groups[idx[x.pb.id]].items.push(x.it);
+  });
+  const lines = [];
+  lines.push("Pull the full Perception sessions listed below (" + sel.length + " session" + (sel.length === 1 ? "" : "s") + ") \u2014 reuse each exact session and read its outputs. Do NOT start, stop or re-run any Perception session; if one turns out to be unusable, say why and continue with the next.");
+  lines.push("");
+  lines.push("For each session, follow the workflow of its skill (named in each section) to read and validate it (REFERENCE \u00A75), and save its full markdown report in that skill's reports/perception/ folder with the Perception session link line at the top. Work through them one after another and keep chat output to one line per session (verdict or outcome, report path), then finish with a short table. The Mission Control Perception tab shows each saved report on its card.");
+  groups.forEach(function (g) {
+    lines.push("");
+    lines.push("### " + g.pb.portalName + " (" + g.pb.skill + ") \u2014 " + g.items.length + " session" + (g.items.length === 1 ? "" : "s"));
+    g.items.forEach(function (it) {
+      const v = it.verdict ? " \u2014 Perception verdict: " + (it.verdict.classification || it.verdict.kind) + (it.verdict.determination ? " / " + it.verdict.determination : "") : "";
+      lines.push("- " + it.sessionId + " \u2014 " + it.title + (it.inputValue && it.inputKind !== "article" ? " (" + it.inputKind + " " + it.inputValue + ")" : "") + " \u2014 completed " + pDay(it.createdAt) + v);
+    });
+  });
+  const skill = groups[0].pb.skill;
+  // The selection is cleared only once the prompt is actually sent to chat (cancelling keeps it so it can be adjusted).
+  const ids = sel.map(function (x) { return x.it.sessionId; });
+  await run(skill, sel.length + " sessions", lines.join("\\n"));
+  if (PENDING) PENDING.onSent = function () {
+    ids.forEach(function (id) { percSelected.delete(id); });
+    renderPerception();
+  };
+}
+
+function renderPercHead() {
+  const el = document.getElementById("pCache");
+  const P = PERC;
+  const vb = document.getElementById("pPending");
+  document.getElementById("pMine").classList.toggle("on", percMine);
+  document.getElementById("pPartial").classList.toggle("on", percPartial);
+  if (!P || !P.hasCache) {
+    el.className = "pcache";
+    el.innerHTML = "No Perception session cache yet. Click <b>Sync</b> to build it through the Perception MCP (read-only, no Perception charge).";
+    el.title = "";
+    vb.style.display = "none";
+    return;
+  }
+  const c = P.cache;
+  const ageH = c.updatedAt ? (Date.now() - Date.parse(c.updatedAt)) / 3600000 : 1e9;
+  el.className = "pcache" + (ageH > 24 ? " stale" : "");
+  const bits = [];
+  if (percBusy()) bits.push("\u23F3 <b>cache update running\u2026</b>");
+  bits.push("<b>" + c.count + "</b> sessions cached");
+  bits.push("covers back to <b>" + esc(pDay(c.floor)) + "</b>");
+  bits.push("newest " + esc(pDay(c.newest)));
+  bits.push(c.updatedAt ? "synced <b>" + esc(pAge(c.updatedAt)) + "</b>" + (ageH > 24 ? " (stale)" : "") : "never synced");
+  bits.push("<b>" + (P.shown || 0) + "</b> complete shown");
+  if (c.partialHidden && !percPartial) bits.push(c.partialHidden + " partial hidden");
+  el.innerHTML = bits.join(" \u00B7 ");
+  el.title = "Only the best finished session per input is listed: duplicates, failed, stopped and in-progress runs are hidden. " +
+    "The cache holds the sessions the Perception MCP list returned (it sees roughly the last 7 days of activity), back to " + pDay(c.floor) + "; " +
+    "this is the depth of what was seen, never a claim that older runs do not exist.";
+  // Pending work chip: only while unvalidated candidates remain (triage inputs still lacking a verdict are counted in it).
+  const n = c.unvalidatedCandidates || 0;
+  vb.style.display = n ? "" : "none";
+  vb.textContent = n + " awaiting validation \u00B7 Validate next " + Math.min(25, n);
+  vb.title = "Validate the next " + Math.min(25, n) + " newest unvalidated inputs without fetching new sessions (read-only, no Perception charge)";
+  document.getElementById("pMine").title = P.mineId
+    ? "Only sessions started by " + P.mineId + " (guessed from the sessions your skills indexed here; override with the mc.perception.initiator preference)"
+    : "Only sessions you started (no initiator could be guessed on this machine yet)";
+}
+
+function percVerdictClass(it) {
+  if (!it.verdict) return "";
+  return " pv-" + ({ TP: "tp", FP: "fp", BENIGN: "benign" }[it.verdict.kind] || "inc");
+}
+
+function percVerdictBadge(it) {
+  const v = it.verdict;
+  if (!v) return "";
+  const map = { TP: ["v-tp", "\uD83D\uDD34 True positive"], FP: ["v-fp", "\uD83D\uDFE2 False positive"], BENIGN: ["v-benign", "\uD83D\uDD35 Benign"] };
+  const m = map[v.kind] || ["v-inc", "\uD83D\uDFE1 Inconclusive"];
+  const label = v.kind === "OTHER" && v.classification ? "\uD83D\uDFE1 " + v.classification : m[1];
+  const what = it.inputKind === "incident" ? "incident" : "alert";
+  const extra = [v.determination ? "Determination: " + v.determination : "", v.confidence ? "Confidence: " + v.confidence : ""].filter(Boolean);
+  const tip = "Perception's verdict for this " + what + ": " + (v.classification || "no classification") + (extra.length ? " (" + extra.join(", ") + ")" : "") +
+    ". This is Perception's assessment [asserted]; it is not Defender's classification" +
+    (m[0] === "v-inc" ? " and is not a verdict, so do not treat it as clean or malicious." : ".");
+  const detail = [v.determination, v.confidence ? v.confidence + " confidence" : ""].filter(Boolean).join(" \u00B7 ");
+  return '<span class="pc-v ' + m[0] + '" title="' + esc(tip) + '">' + esc(label) + "</span>" +
+    (detail ? '<span class="pc-vd" title="' + esc(extra.join(", ")) + '">' + esc(detail) + "</span>" : "");
+}
+
+function percQualityBadge(it) {
+  const src = { validated: "Validated against the session's output files", index: "A Perception skill already used this session and saved a report for it", "ti-report": "Its threat intelligence report was confirmed earlier" }[it.qualitySource] || "";
+  const outs = (it.outputs || []).map(function (o) { return o.name + (o.size != null ? " (" + fmtRepSize(o.size) + ")" : ""); }).join(", ");
+  const tip = (it.quality === "partial" ? "Finished but incomplete: " + (it.qualityNote || "see the session") + ". " : "") + src + (outs ? ". Outputs: " + outs : "");
+  return '<span class="pc-q q-' + it.quality + '" title="' + esc(tip) + '">' + (it.quality === "partial" ? "\u25D0 partial" : "\u2714 complete") + "</span>";
+}
+
+function percRunsChip(o) {
+  const tot = (o.succeeded || 0) + (o.failed || 0) + (o.running || 0) + (o.waiting || 0);
+  if (!tot) return "";
+  const parts = [];
+  if (o.succeeded) parts.push(o.succeeded + " other succeeded");
+  if (o.failed) parts.push(o.failed + " failed or stopped");
+  if (o.running) parts.push(o.running + " in progress");
+  if (o.waiting) parts.push(o.waiting + " waiting for input");
+  return '<span class="pc-runs" title="Hidden runs of the same input: ' + esc(parts.join(", ")) + '">+' + tot + " other run" + (tot === 1 ? "" : "s") + " hidden</span>";
+}
+
+// Freeform follow-up seeded with the session's context (mirrors Findings' "Investigate" button).
+function percInvestigate(it) {
+  const lines = [];
+  lines.push("- Playbook: " + it.playbookName);
+  lines.push("- Input: " + it.title + (it.subtitle ? " (" + it.subtitle + ")" : ""));
+  lines.push("- Perception session: " + it.sessionId);
+  lines.push("- Completed: " + pDay(it.createdAt) + (it.mine ? " (started by me)" : it.initiator ? " (started by " + it.initiator + ")" : ""));
+  lines.push("- Validation: " + it.quality + (it.qualityNote ? " - " + it.qualityNote : ""));
+  if (it.summary) lines.push("- Summary: " + it.summary);
+  const reps = (it.reports || []).map(function (r) { return "- " + r.path; });
+  let starter =
+    '[Describe how you want to investigate or act on this Perception session \u2014 e.g. "Check whether our own data confirms its findings and propose detections"]\\n\\n' +
+    "Context \u2014 Perception session from the Mission Control Perception tab (reuse it; do not start a new Perception run):\\n" +
+    lines.join("\\n");
+  if (reps.length) starter += "\\n\\nSaved report file(s) \u2014 read them for full detail:\\n" + reps.join("\\n");
+  const t = it.title || "Perception session";
+  composeStarter("\uD83C\uDFAF " + (t.length > 42 ? t.slice(0, 42) + "\u2026" : t), starter);
+}
+
+function buildPercCard(it) {
+  const card = document.createElement("div");
+  card.className = "pcard q-" + it.quality + (it.mine ? " mine" : "") + percVerdictClass(it);
+  const acts = [];
+  const addAct = function (a, cls, text) {
+    acts.push(a);
+    return '<span class="rec"><button class="' + cls + '" data-ai="' + (acts.length - 1) + '" title="' +
+      esc((a.reason ? a.reason + "\\n\\n" : "") + a.prompt) + '">' + text +
+      '<span class="tuned" title="Tailored to this session">\u270E</span></button></span>';
+  };
+  const A = it.actions || {};
+  let recs = "";
+  if (A.pull) recs += addAct(A.pull, "pull", "\uD83D\uDCE5 " + esc(A.pull.label));
+  (A.pivots || []).forEach(function (p) { recs += addAct(p, "piv", "\u25B6 " + esc(p.skill)); });
+  recs += '<span class="rec"><button class="inv" title="Compose an editable prompt seeded with this session">\uD83C\uDFAF Investigate\u2026</button></span>';
+  if (A.newRun) recs += addAct(A.newRun, "new", "\uFF0B " + esc(A.newRun.label));
+  const reps = (it.reports || []).map(function (r) {
+    return '<button class="rep" data-path="' + esc(r.path) + '" data-label="' + esc(r.label) + '" title="' + esc(r.path) + '">\uD83D\uDCC4 ' + esc(r.label) + "</button>";
+  }).join("");
+  const agents = (it.agents || []).map(function (a) { return '<span class="pagent done" title="Agent run completed">\u2714 ' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("");
+  const by = it.mine ? '<span class="me">you</span>' : esc(it.initiator || "?");
+  card.innerHTML =
+    '<div class="pc-h"><input type="checkbox" class="pc-sel" title="Select for a bulk Pull full session"' + (percSelected.has(it.sessionId) ? " checked" : "") + ' /><span class="pc-title">' + esc(it.title) + "</span>" + percQualityBadge(it) + percVerdictBadge(it) +
+    '<span class="pc-meta" title="' + esc(it.createdAt || "") + '">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + by + " \u00B7 " + percSessionLink(it) + "</span></div>" +
+    (it.subtitle ? '<div class="pc-sub">' + esc(it.subtitle) + "</div>" : "") +
+    (it.summary ? '<div class="pc-sum" title="' + esc(it.summary) + '">' + esc(it.summary) + "</div>" : "") +
+    ((agents || it.otherRuns) ? '<div class="pc-row">' + agents + percRunsChip(it.otherRuns || {}) + "</div>" : "") +
+    (reps ? '<div class="pc-row"><span class="lbl">Saved reports</span>' + reps + "</div>" : "") +
+    '<div class="pc-acts">' + recs + '<a class="plink" href="' + esc(it.portalUrl) + '" target="_blank" rel="noopener" title="Open this session in the Defender portal">\u2197 Portal</a></div>';
+  card.querySelectorAll("button[data-ai]").forEach(function (b) { b.onclick = function () { percRun(acts[Number(b.dataset.ai)]); }; });
+  card.querySelectorAll(".rep").forEach(function (b) { b.onclick = function () { openReport(b.dataset.path, b.dataset.label); }; });
+  card.querySelector(".inv").onclick = function () { percInvestigate(it); };
+  if (percSelected.has(it.sessionId)) card.classList.add("sel");
+  card.querySelector(".pc-sel").onchange = function (e) {
+    if (e.target.checked) percSelected.add(it.sessionId); else percSelected.delete(it.sessionId);
+    card.classList.toggle("sel", e.target.checked);
+    renderPercSelBar();
+    syncPercSelAll();
+  };
+  return card;
+}
+
+function buildPercPlaybook(pb) {
+  const wrap = document.createElement("div");
+  wrap.className = "pbook";
+  const items = (pb.items || []).filter(percVisible);
+  const folded = percCollapsed.has("pb:" + pb.id);
+  const h = document.createElement("div");
+  h.className = "pbook-h";
+  h.innerHTML = (items.length ? '<input type="checkbox" class="pb-selall" data-pb="' + esc(pb.id) + '" title="Select every session shown in ' + esc(pb.portalName) + ' for a bulk Pull full session" />' : "") +
+    '<span class="pb-t">' + (folded ? "\u25B8 " : "\u25BE ") + esc(pb.portalName) + "</span>" +
+    (pb.agents || []).map(function (a) { return '<span class="pagent" title="Agent in this playbook">' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("") +
+    '<span class="pb-n">' + items.length + (items.length !== (pb.items || []).length ? " of " + pb.items.length : "") + "</span>" +
+    '<span class="pb-acts">' +
+    (pb.refreshAction ? '<button class="btn ghost pb-sync" title="' + esc(pb.refreshAction.reason + (pb.awaiting ? " (" + pb.awaiting + " awaiting validation)" : "") + "\\n\\n" + pb.refreshAction.prompt) + '">\u27F3 Sync</button>' : "") +
+    (pb.newRun ? '<button class="btn ghost pb-new" title="' + esc(pb.newRun.reason + "\\n\\n" + pb.newRun.prompt) + '">\uFF0B New run</button>'
+      : '<span class="pb-portal" title="This playbook cannot be started over the Perception MCP; start it from the Defender portal (Threat Analytics).">portal-only</span>') +
+    "</span>";
+  h.onclick = function () {
+    if (percCollapsed.has("pb:" + pb.id)) percCollapsed.delete("pb:" + pb.id); else percCollapsed.add("pb:" + pb.id);
+    savePercCollapsed();
+    renderPerception();
+  };
+  const nb = h.querySelector(".pb-new");
+  if (nb) nb.onclick = function (e) { e.stopPropagation(); percRun(pb.newRun); };
+  const rb = h.querySelector(".pb-sync");
+  if (rb) rb.onclick = function (e) { e.stopPropagation(); percRun(pb.refreshAction); };
+  const sa = h.querySelector(".pb-selall");
+  if (sa) {
+    sa.onclick = function (e) { e.stopPropagation(); };
+    sa.onchange = function () {
+      items.forEach(function (it) { if (sa.checked) percSelected.add(it.sessionId); else percSelected.delete(it.sessionId); });
+      wrap.querySelectorAll(".pcard").forEach(function (c) {
+        const cb = c.querySelector(".pc-sel");
+        if (cb) { cb.checked = sa.checked; c.classList.toggle("sel", sa.checked); }
+      });
+      renderPercSelBar();
+      syncPercSelAll();
+    };
+    sa.dataset.ids = items.map(function (it) { return it.sessionId; }).join(",");
+  }
+  wrap.appendChild(h);
+  if (folded) return wrap;
+  if (!items.length) {
+    const e = document.createElement("div");
+    e.className = "p-empty";
+    if ((pb.items || []).length) e.textContent = "No sessions match the current filters (" + pb.items.length + " hidden).";
+    else if (pb.awaiting) {
+      e.innerHTML = pb.awaiting + " input" + (pb.awaiting === 1 ? "" : "s") + ' with a succeeded session awaiting validation. <button class="lnk">Validate \u2192</button>';
+      e.querySelector(".lnk").onclick = function () { percRun(PERC.validateAction); };
+    } else e.textContent = "No completed session in the cache.";
+    wrap.appendChild(e);
+    return wrap;
+  }
+  items.forEach(function (it) { wrap.appendChild(buildPercCard(it)); });
+  return wrap;
+}
+
+function buildPercOther(other) {
+  const lane = document.createElement("div");
+  lane.className = "plane other";
+  const folded = percCollapsed.has("lane:other");
+  const h = document.createElement("div");
+  h.className = "plane-h";
+  h.innerHTML = '<span class="pl-t">' + (folded ? "\u25B8 " : "\u25BE ") + 'Other (read-only)</span><span class="pl-b">Active-testing and policy-deploying playbooks: Mission Control never starts these, open them in the Defender portal</span>';
+  h.onclick = function () {
+    if (percCollapsed.has("lane:other")) percCollapsed.delete("lane:other"); else percCollapsed.add("lane:other");
+    savePercCollapsed();
+    renderPerception();
+  };
+  lane.appendChild(h);
+  if (folded) return lane;
+  other.forEach(function (pb) {
+    const items = (pb.items || []).filter(function (it) {
+      if (percMine && !it.mine) return false;
+      if (percSearch && [it.title, it.playbookName, it.initiator, it.sessionId].join(" ").toLowerCase().indexOf(percSearch) < 0) return false;
+      return true;
+    });
+    if (!items.length) return;
+    const wrap = document.createElement("div");
+    wrap.className = "pbook";
+    wrap.innerHTML = '<div class="pbook-h"><span class="pb-t">' + esc(pb.portalName) + '</span><span class="pb-n">' + items.length + (pb.total > items.length ? " of " + pb.total + " targets" : "") + "</span></div>";
+    items.forEach(function (it) {
+      const card = document.createElement("div");
+      card.className = "pcard";
+      card.innerHTML = '<div class="pc-h"><span class="pc-title">' + esc(it.title) + "</span>" +
+        '<span class="pc-meta">' + esc(pDay(it.createdAt)) + " \u00B7 " + esc(pAge(it.createdAt)) + " \u00B7 by " + (it.mine ? '<span class="me">you</span>' : esc(it.initiator || "?")) + " \u00B7 " + percSessionLink(it) + "</span></div>" +
+        (percRunsChip(it.otherRuns || {}) ? '<div class="pc-row">' + percRunsChip(it.otherRuns || {}) + "</div>" : "") +
+        '<div class="pc-acts"><span class="rec"><button class="rd" title="' + esc(it.readPrompt) + '">\uD83D\uDCD6 Read summary<span class="tuned" title="Read-only prompt">\u270E</span></button></span>' +
+        '<a class="plink" href="' + esc(it.portalUrl) + '" target="_blank" rel="noopener">\u2197 Open in portal</a></div>';
+      card.querySelector(".rd").onclick = function () { composeStarter("\uD83D\uDCD6 " + it.playbookName, it.readPrompt); };
+      wrap.appendChild(card);
+    });
+    lane.appendChild(wrap);
+  });
+  return lane;
+}
+
+// Verdict filter pills, shown inside the SOC lane (triage and investigation verdicts are SOC-specific).
+function buildPercVerdictPills(lane) {
+  const el = document.createElement("div");
+  el.className = "vpills";
+  // Counts honor Mine / Partial / search but not the verdict filter itself, so every pill shows what it would reveal.
+  const counts = { tp: 0, fp: 0, inc: 0, benign: 0 };
+  let any = 0;
+  (lane.playbooks || []).forEach(function (pb) {
+    (pb.items || []).forEach(function (it) {
+      const k = percVerdictKey(it);
+      if (k) { any++; if (percMatch(it, true)) counts[k]++; }
+    });
+  });
+  if (!any) return null;
+  const defs = [["tp", "v-tp", "\uD83D\uDD34 True positive"], ["fp", "v-fp", "\uD83D\uDFE2 False positive"], ["inc", "v-inc", "\uD83D\uDFE1 Inconclusive"]];
+  if (counts.benign || percVerdicts.has("benign")) defs.push(["benign", "v-benign", "\uD83D\uDD35 Benign"]);
+  el.innerHTML = '<span class="vlbl" title="Perception\u2019s verdict on triaged alerts and investigated incidents. Selecting any shows only the Triage alert and Investigate attack cards with that verdict.">Verdict</span>' +
+    defs.map(function (d) {
+      return '<button class="vpill pc-v ' + d[1] + (percVerdicts.has(d[0]) ? " on" : "") + (counts[d[0]] ? "" : " zero") + '" data-vk="' + d[0] + '" title="Show only ' +
+        esc(d[2].replace(/^\S+\s/, "")) + ' verdicts">' + esc(d[2]) + " " + counts[d[0]] + "</button>";
+    }).join("") +
+    (percVerdicts.size ? '<button class="vclear">\u2715 Clear</button>' : "");
+  el.querySelectorAll(".vpill").forEach(function (b) {
+    b.onclick = function () {
+      const k = b.dataset.vk;
+      if (percVerdicts.has(k)) percVerdicts.delete(k); else percVerdicts.add(k);
+      try { localStorage.setItem("mc.perception.verdicts", JSON.stringify([...percVerdicts])); } catch (e) {}
+      renderPerception();
+    };
+  });
+  const cl = el.querySelector(".vclear");
+  if (cl) cl.onclick = function () {
+    percVerdicts.clear();
+    try { localStorage.setItem("mc.perception.verdicts", "[]"); } catch (e) {}
+    renderPerception();
+  };
+  return el;
+}
+
+function renderPerception() {
+  renderPercHead();
+  // A selection only ever covers cards that are on screen: drop ticks for sessions a filter or a refresh removed.
+  if (percSelected.size) {
+    const visible = new Set();
+    ((PERC && PERC.lanes) || []).forEach(function (l) { (l.playbooks || []).forEach(function (pb) {
+      (pb.items || []).filter(percVisible).forEach(function (it) { visible.add(it.sessionId); });
+    }); });
+    [...percSelected].forEach(function (id) { if (!visible.has(id)) percSelected.delete(id); });
+  }
+  const host = document.getElementById("pBody");
+  const P = PERC;
+  if (!P || !P.hasCache) {
+    host.innerHTML = '<div class="empty-find"><div class="em"><span class="pico"></span></div><p>No Perception session cache found on this machine.</p>' +
+      '<p style="font-size:12px">Click <b>Sync</b>: the agent reads your Perception sessions through the Perception MCP, keeps only the newest and best per input, and validates them. It is read-only and starts nothing.</p></div>';
+    return;
+  }
+  host.innerHTML = "";
+  if (!P.shown && P.cache.unvalidatedCandidates) {
+    const b = document.createElement("div");
+    b.className = "empty-find";
+    b.innerHTML = '<div class="em">\u2705</div><p>' + P.cache.count + " sessions are cached but none are validated yet.</p>" +
+      '<p style="font-size:12px">' + P.cache.unvalidatedCandidates + ' inputs have a succeeded session to check. <button class="lnk" id="pBannerValidate">Validate the newest 25 \u2192</button></p>';
+    host.appendChild(b);
+    document.getElementById("pBannerValidate").onclick = function () { percRun(PERC.validateAction); };
+  }
+  (P.lanes || []).forEach(function (lane) {
+    const wrap = document.createElement("div");
+    wrap.className = "plane";
+    const folded = percCollapsed.has("lane:" + lane.id);
+    let n = 0;
+    (lane.playbooks || []).forEach(function (pb) { n += (pb.items || []).filter(percVisible).length; });
+    const h = document.createElement("div");
+    h.className = "plane-h";
+    h.innerHTML = '<span class="pl-t">' + (folded ? "\u25B8 " : "\u25BE ") + esc(lane.title) + '</span><span class="pl-b">' + esc(lane.blurb) + '</span><span class="pl-n">' + n + " session" + (n === 1 ? "" : "s") + "</span>";
+    h.onclick = function () {
+      if (percCollapsed.has("lane:" + lane.id)) percCollapsed.delete("lane:" + lane.id); else percCollapsed.add("lane:" + lane.id);
+      savePercCollapsed();
+      renderPerception();
+    };
+    wrap.appendChild(h);
+    if (!folded && lane.id === "soc") {
+      const pills = buildPercVerdictPills(lane);
+      if (pills) wrap.appendChild(pills);
+    }
+    if (!folded) (lane.playbooks || []).forEach(function (pb) { wrap.appendChild(buildPercPlaybook(pb)); });
+    host.appendChild(wrap);
+  });
+  if ((P.other || []).length) host.appendChild(buildPercOther(P.other));
+  const f = document.createElement("div");
+  f.className = "p-foot";
+  f.innerHTML = "One card per input: the best finished session (quality, then agents completed, then newest). Duplicate, failed, stopped and in-progress runs are hidden. " +
+    "The cache holds what the Perception MCP list returned (it sees roughly the last 7 days of activity), back to " + esc(pDay(P.cache.floor)) + ": older runs can exist, " +
+    '<a href="' + esc((P.portal && P.portal.sessions) || "#") + '" target="_blank" rel="noopener">open the Perception sessions page \u2197</a>. ' +
+    "\uD83D\uDCE5 and \u25B6 reuse the cached session and start nothing; \uFF0B New run asks first and is billed by Perception. " +
+    'How the playbooks fit together: <a href="https://aka.ms/perceptionOpsGuide" target="_blank" rel="noopener">Perception Operations Guide \u2197</a>.';
+  host.appendChild(f);
+  renderPercSelBar();
+  syncPercSelAll();
+}
+
+document.getElementById("pSync").onclick = function () {
+  if (PERC && PERC.refreshAction) percRun(PERC.refreshAction); else toast("Perception data not loaded yet");
+};
+document.getElementById("pPending").onclick = function () { if (PERC && PERC.validateAction) percRun(PERC.validateAction); };
+document.getElementById("pMine").onclick = function () {
+  percMine = !percMine;
+  try { localStorage.setItem("mc.perception.mine", percMine ? "1" : "0"); } catch (e) {}
+  renderPerception();
+};
+document.getElementById("pPartial").onclick = function () {
+  percPartial = !percPartial;
+  try { localStorage.setItem("mc.perception.partial", percPartial ? "1" : "0"); } catch (e) {}
+  renderPerception();
+};
+document.getElementById("pSearch").addEventListener("input", function (e) { percSearch = e.target.value.trim().toLowerCase(); renderPerception(); });
+// Picks up a finished Sync/Validate without a manual reload: cheap (the server memoizes on file mtimes).
+setInterval(function () { if (currentView === "perception" && !document.hidden) loadPerception(); }, 5000);
+
 // ---- Reports tab: browse reports/ and preview inline ------------------------
 // The rendering half already exists: /api/report serves any repo file (markdown
 // through md.mjs, SVG/HTML with a real content type) and openReport() pops it
@@ -4886,6 +5514,7 @@ loadAutopilot();
 setInterval(loadActivity, 2500);
 setInterval(tickElapsed, 1000);
 loadCostingData();
+loadPerception();
 
 load();</script>
 </body>
@@ -4896,6 +5525,6 @@ load();</script>
 function domainIconsForClient() {
     return {
         incidents: "🔴", identity: "🔐", spn: "🤖", endpoint: "🖥️",
-        email: "📧", admin: "🔑", cloud: "☁️", exposure: "🛡️", perception: "🧠",
+        email: "📧", admin: "🔑", cloud: "☁️", exposure: "🛡️", perception: '<span class="pico"></span>',
     };
 }
