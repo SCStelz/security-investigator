@@ -489,6 +489,37 @@ export function htmlReportPage(title, bodyHtml) {
   th { background: #191b1d; color: #e6edf3; font-weight: 620; position: sticky; top: 0; z-index: 1; }
   tr:nth-child(even) td { background: #141516; }
   del { color: #6e7681; }
+  /* Print / PDF: light theme, everything expanded, tables unclipped. Diagrams keep their dark card
+     because the server-rendered SVGs are drawn for a dark background. */
+  @page { size: A4; margin: 14mm 12mm; }
+  @media print {
+    :root { color-scheme: light; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; color: #1f2328; font-size: 11.5px; line-height: 1.5; }
+    .wrap { padding: 0; }
+    h1, h2, h3, h4, h5, h6 { color: #1f2328; break-after: avoid; }
+    h1, h2 { border-bottom-color: #d0d7de; }
+    a { color: #0969da; } a:hover { text-decoration: none; }
+    code { background: #f6f8fa; border-color: #d0d7de; color: #6639ba; }
+    pre.code { background: #f6f8fa; border-color: #d0d7de; white-space: pre-wrap; overflow: visible; orphans: 4; widows: 4; }
+    pre.code code { color: #1f2328; }
+    a code { color: #0969da; }
+    blockquote { border-left-color: #d0d7de; color: #57606a; }
+    details, details details { background: #fff; border-color: #d0d7de; }
+    summary { color: #1f2328; }
+    details[open] > summary { border-bottom-color: #d0d7de; }
+    hr { border-top-color: #d0d7de; }
+    .mermaid { break-inside: avoid; overflow: visible; }
+    .mermaid svg { max-width: 100%; height: auto; }
+    .tw { max-height: none; overflow: visible; border-color: #d0d7de; background: none; }
+    table { font-size: 10.5px; }
+    th, td { border-color: #d0d7de; min-width: 0; overflow-wrap: anywhere; }
+    th { background: #f6f8fa; color: #1f2328; position: static; }
+    tr:nth-child(even) td { background: #fafbfc; }
+    thead { display: table-header-group; }
+    tr, img, figure { break-inside: avoid; }
+    del { color: #8c959f; }
+  }
 </style></head><body><div class="wrap">${bodyHtml}</div>
 <script>
 // In-page links often point inside collapsed <details>; open every ancestor so
@@ -506,6 +537,15 @@ export function htmlReportPage(title, bodyHtml) {
   });
   window.addEventListener("hashchange", function () { openTo(decodeURIComponent(location.hash.slice(1))); });
   if (location.hash) openTo(decodeURIComponent(location.hash.slice(1)));
+  // Print / PDF: collapsed sections would print empty, so open them all first. ?print=dialog also
+  // opens the browser print dialog (the "Save as PDF" fallback when no headless browser exists).
+  function openAll() { var d = document.querySelectorAll("details"); for (var i = 0; i < d.length; i++) d[i].open = true; }
+  var pm = new URLSearchParams(location.search).get("print");
+  if (pm) {
+    openAll();
+    if (pm === "dialog") window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 300); });
+  }
+  window.addEventListener("beforeprint", openAll);
 })();
 </script></body></html>`;
 }

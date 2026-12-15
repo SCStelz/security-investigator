@@ -988,6 +988,7 @@ export function renderPage(prefs = {}) {
             <div class="reppane-head">
               <span class="rt" id="repTitle">No report selected</span>
               <span class="rp" id="repPath"></span>
+              <button class="rbtn" id="repPdf" title="Export this report to PDF" style="display:none">⇩ PDF</button>
               <button class="rbtn" id="repExpand" title="Open full screen" style="display:none">⤢ Full screen</button>
             </div>
             <div class="rep-blank" id="repBlank">
@@ -1017,6 +1018,7 @@ export function renderPage(prefs = {}) {
       <span class="mt" id="reportTitle">Report</span>
       <span class="mp" id="reportPath"></span>
       <span class="spacer"></span>
+      <button class="raw" id="reportPdf" title="Export this report to PDF" style="display:none">⇩ PDF</button>
       <button class="raw" id="reportFull" title="Toggle full screen">⤢ Full screen</button>
       <span class="x" id="reportClose" title="Close">×</span>
     </div>
@@ -2111,7 +2113,8 @@ function openMemPreview() {
   var q = "/api/memfile";
   document.getElementById("reportTitle").textContent = file;
   document.getElementById("reportPath").textContent = "~/.copilot/memories/repo/" + file;
-  document.getElementById("reportFrame").src = q + "?t=" + Date.now();
+  document.getElementById("reportFrame").src = "/api/memfile?t=" + Date.now();
+  document.getElementById("reportPdf").style.display = "none"; // the memory file is outside the repo, so no PDF export
   document.getElementById("reportModal").classList.add("on");
 }
 document.getElementById("memOpen").onclick = openMemPreview;
@@ -4600,8 +4603,47 @@ function openReport(pathRel, label) {
   document.getElementById("reportTitle").textContent = label || (pathRel || "").split(/[\\/]/).pop();
   document.getElementById("reportPath").textContent = pathRel || "";
   document.getElementById("reportFrame").src = q;
+  const pdfBtn = document.getElementById("reportPdf");
+  pdfBtn.style.display = isMdPath(pathRel) ? "" : "none";
+  pdfBtn.dataset.path = pathRel || "";
+  resetPdfBtn(pdfBtn);
   document.getElementById("reportModal").classList.add("on");
 }
+function isMdPath(p) { return /[.](md|markdown)$/i.test(p || ""); }
+function resetPdfBtn(btn) { btn.dataset.mode = ""; btn.textContent = "\u21E9 PDF"; btn.disabled = false; }
+// Export a markdown report to PDF. The server renders it with the installed Edge/Chrome and the
+// PDF opens in the same preview frame (its viewer has save and print); the button then flips to
+// "Report" to go back. With no browser installed it loads the print view instead, where the
+// browser's own "Save as PDF" does the job.
+async function exportPdf(pathRel, btn, frame) {
+  if (!isMdPath(pathRel)) { toast("PDF export is for markdown reports"); return; }
+  const reportUrl = "/api/report?path=" + encodeURIComponent(pathRel);
+  if (btn.dataset.mode === "pdf") { frame.src = reportUrl; resetPdfBtn(btn); return; }
+  btn.disabled = true; btn.textContent = "Rendering\u2026";
+  try {
+    const res = await fetch("/api/report/pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: pathRel }) });
+    const j = await res.json();
+    if (j.ok) {
+      frame.src = "/api/report?path=" + encodeURIComponent(j.pdf) + "&t=" + Date.now();
+      btn.dataset.mode = "pdf"; btn.textContent = "\u21A9 Report";
+      toast("PDF saved to " + j.pdf);
+    } else if (j.reason === "no-browser") {
+      frame.src = reportUrl + "&print=dialog";
+      resetPdfBtn(btn);
+      toast("No Edge or Chrome found. Showing the print view: choose Save as PDF.");
+    } else {
+      resetPdfBtn(btn);
+      toast("PDF export failed (" + (j.reason || j.error || "error") + ")");
+    }
+  } catch (e) {
+    resetPdfBtn(btn);
+    toast("PDF export failed");
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById("reportPdf").onclick = function () { exportPdf(this.dataset.path, this, document.getElementById("reportFrame")); };
+document.getElementById("repPdf").onclick = function () { if (repSelected) exportPdf(repSelected.path, this, document.getElementById("repFrame")); };
 function setReportFull(on) {
   document.getElementById("reportModal").classList.toggle("full", on);
   const b = document.getElementById("reportFull");
@@ -5327,6 +5369,8 @@ function selectReport(f) {
   document.getElementById("repTitle").textContent = f.name;
   document.getElementById("repPath").textContent = f.dir ? "reports/" + f.dir : "reports";
   document.getElementById("repExpand").style.display = "";
+  document.getElementById("repPdf").style.display = isMdPath(f.path) ? "" : "none";
+  resetPdfBtn(document.getElementById("repPdf"));
   // Selection only moves a highlight, so nudge the two affected rows rather
   // than rebuilding several hundred of them (which would also fight scrolling).
   document.querySelectorAll("#repTree .repfile.on").forEach(el => el.classList.remove("on"));
