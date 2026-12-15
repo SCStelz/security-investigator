@@ -59,6 +59,7 @@ try {
     add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-1", displayName: "Sub One (sub-1)" }], { createdAt: daysAgo(8), quality: "complete", summary: "Subscription sub-1 holds 40 resources; 2 High paths.", summaryChecked: true }));
     const reconNew = add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-1", displayName: "Sub One (sub-1)" }], { createdAt: daysAgo(2), quality: "complete", summaryChecked: true }));
     add(sess("run-reconnaissance", [{ type: "azureSubscriptionId", value: "sub-2", displayName: "Sub Two (sub-2)" }], { createdAt: daysAgo(3), quality: "complete" }));
+    add(sess("proactive-protection", article("art-p", "Article P"), { quality: "complete" }));
     // Portal-only playbook still shows its sessions, with no run button.
     add(sess("detect-emerging-threats", article("art-c", "Article C"), { quality: "complete" }));
     // Active testing: read-only "Other", deduped per target.
@@ -110,7 +111,7 @@ try {
     ok(tri[0].portalUrl.endsWith("?tid=11111111-2222-3333-4444-555555555555"), "portal url carries tid");
     ok(tri[0].verdict && tri[0].verdict.kind === "FP" && tri[0].summary.includes("legitimate"), "triage verdict and reasoning surfaced");
 
-    ok(P.shown === 8, "shown = complete cards only (partial excluded): " + P.shown);
+    ok(P.shown === 9, "shown = complete cards only (partial excluded): " + P.shown);
     const blockedLane = P.lanes.flatMap((l) => l.playbooks).some((p) => p.id === "red-web-pentest");
     ok(!blockedLane, "active-testing playbook is not in a lane");
     const other = P.other.find((o) => o.id === "red-web-pentest");
@@ -121,6 +122,13 @@ try {
     const pull = inc[0].actions.pull;
     ok(pull.skill === "perception-investigate-attack" && pull.prompt.includes(inc[0].sessionId) && pull.prompt.includes("Do NOT start a new"), "pull prompt reuses exact session");
     ok(inc[0].actions.pivots.map((p) => p.skill).includes("incident-investigation"), "investigation pivots");
+    // Threat-intel-campaign is offered on every card whose session carries a Threat Intelligence report.
+    for (const pbId of ["analyze-article", "proactive-protection", "detect-emerging-threats"]) {
+        const card = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === pbId).items[0];
+        const camp = card.actions.pivots.find((p) => p.skill === "threat-intel-campaign");
+        ok(camp && camp.prompt.includes(card.sessionId) && /threat_intelligence_report\.md/.test(camp.prompt), pbId + " card offers threat-intel-campaign with its session context");
+    }
+    ok(!inc[0].actions.pivots.some((p) => p.skill === "threat-intel-campaign"), "incident cards do not offer threat-intel-campaign");
     ok(inc[0].actions.newRun.prompt.includes("explicitly confirm"), "new run is confirm-first");
     ok(P.refreshAction.skill === "perception-session-cache" && /read-only/i.test(P.refreshAction.prompt), "refresh action prompt");
     ok(P.refreshAction.label === "Sync" && /new Perception sessions and validate the newest 25/.test(P.refreshAction.reason) && /mode: refresh/.test(P.refreshAction.prompt), "global Sync wording keeps mode: refresh");

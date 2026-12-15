@@ -300,11 +300,16 @@ function actionsFor(item, meta) {
 
     const P = [];
     const piv = (skill, entity, reason, prompt) => P.push({ skill, entity, reason, prompt });
+    // Shared by the Extract threat intelligence card and the Protect / Detect emerging cards: every one of those
+    // sessions carries a threat_intelligence_report.md from the same Threat Intelligence Agent.
+    const campaignPivot = () => piv("threat-intel-campaign", item.title, "Turn the article into a tested hunting campaign",
+        `Ingest the threat intelligence for ${thing} and build a hunting campaign. ${ctx} Use the Threat Intelligence report from that session (its threat_intelligence_report.md) as the source, test the hunts in Advanced Hunting and publish them to queries/threat-intelligence/.`);
     const tiPivots = () => {
         piv("perception-tune-detection", item.title, "Replay and tune the detections this session proposed, then re-encode a Detection Wizard link",
             `Tune detections from an existing Perception session for ${thing}. ${ctx} Use exactly this session (do not start a run): read its detection_report.md, list the candidates with readiness and measured volume, replay the ones that require tuning against our data, and hand back a Detection Wizard link without deploying anything.`);
         piv("perception-extract-threat-intel", item.title, "Read the Threat Intelligence report: TTPs, indicators, hunting queries",
             `Search existing Perception threat intel for ${thing} and present the Threat Intelligence report from this exact session. ${ctx} Verify its hunting queries and an IOC sweep against our tenant (bounded, read-only), then list what is worth turning into detections.`);
+        campaignPivot();
         piv("detection-authoring", item.title, "Author custom detections from this session's detection report (author-only; no deploy)",
             `Create custom detections for ${thing} from the detection report of Perception session ${item.sessionId}. ${ctx} Author-only: validate each query, write the manifest and give me the Detection Wizard link. Do not deploy anything.`);
         piv("perception-identify-attack-paths", "", "Map attack paths in the Azure subscription from config.json",
@@ -314,8 +319,7 @@ function actionsFor(item, meta) {
     };
     if (pb === "proactive-protection" || pb === "detect-emerging-threats") tiPivots();
     if (pb === "analyze-article") {
-        piv("threat-intel-campaign", item.title, "Turn the article into a tested hunting campaign",
-            `Ingest the threat intelligence for ${thing} and build a hunting campaign. ${ctx} Use the Threat Intelligence report from that session as the source, test the hunts in Advanced Hunting and publish them to queries/threat-intelligence/.`);
+        campaignPivot();
         piv("ioc-investigation", item.title, "Sweep the article's indicators in this tenant",
             `Investigate the indicators from the Perception Threat Intelligence report for ${thing}. ${ctx} Read the report's indicator table and check each IP, domain, URL and hash against our tenant (bounded, read-only).`);
         piv("perception-protect-against-threat", item.title, "Go deeper: detections, attack paths and posture (new run is confirm-first and paid)",
