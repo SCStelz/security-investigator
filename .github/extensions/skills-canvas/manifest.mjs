@@ -17,7 +17,7 @@ export const DOMAIN_ICONS = {
     admin: "🔑",
     cloud: "☁️",
     exposure: "🛡️",
-    perception: "🧠",
+    perception: '<span class="pico"></span>', // the Microsoft Perception icon (.pico in ui.mjs)
 };
 
 // Per-skill card UI metadata: an entity placeholder matching what the skill

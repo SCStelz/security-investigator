@@ -8,6 +8,7 @@
 // changes on every extension load.
 
 import { memoryPromptTemplate, recordPromptTemplate, compactPromptTemplate, DEFAULT_MEMORY_PROMPT, DEFAULT_RECORD_PROMPT, DEFAULT_COMPACT_PROMPT } from "./prefs.mjs";
+import { PERCEPTION_ICON } from "./perception-icon.mjs";
 
 export function renderPage(prefs = {}) {
     return `<!doctype html>
@@ -171,7 +172,7 @@ export function renderPage(prefs = {}) {
     border-radius: 6px; padding: 2px 6px; font-size: 10px; color: var(--muted); white-space: nowrap;
     font-variant-numeric: tabular-nums; cursor: default; }
   .cavg b { color: var(--text); font-weight: 620; }
-  .cper { background: rgba(139,92,246,.12); border: 1px solid #5b4a8a; color: #d6c8ff; border-radius: 6px;
+  .cper { background: rgba(47,140,255,.12); border: 1px solid #2a5a99; color: #bfe0ff; border-radius: 6px;
     padding: 2px 7px; font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default; }
   .cellcost { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
   .cellcost .cavg, .cellcost .cper { margin-left: 0; }
@@ -520,6 +521,7 @@ export function renderPage(prefs = {}) {
   .phead .pcache { font-size: 11.5px; color: var(--muted); flex: 1 1 260px; min-width: 200px; line-height: 1.5; }
   .phead .pcache b { color: var(--hl); font-weight: 600; }
   .phead .pcache.stale { color: #e3b341; }
+  .phead .pguide { text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
   .phead .psearch { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
     color: var(--text); font-size: 12.5px; font-family: inherit; flex: 0 1 220px; min-width: 120px; outline: none; }
   .phead .psearch:focus { border-color: var(--accent2); }
@@ -592,6 +594,10 @@ export function renderPage(prefs = {}) {
   .selbar .grow { flex: 1; }
   .p-empty { color: var(--muted); font-size: 12px; padding: 8px 2px 10px; }
   .p-empty .lnk { margin-left: 6px; }
+  /* The Microsoft Perception icon, used wherever the Perception skills / tab are shown. */
+  .pico { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none;
+    background: url("${PERCEPTION_ICON}") center / contain no-repeat; }
+  .empty-find .em .pico { width: 40px; height: 40px; }
   .p-foot { color: var(--soft); font-size: 11px; margin: 14px 2px 4px; line-height: 1.5; }
   .p-foot a { color: var(--muted); }
   .plane.other .pcard { border-left-color: var(--border); opacity: .92; }
@@ -705,12 +711,12 @@ export function renderPage(prefs = {}) {
   /* Collapsible skill group (Perception). Card view: a group card plus a full-width drawer that
      animates open via grid-template-rows 0fr -> 1fr. List view: member rows animate the same way
      through a wrapper inside each cell. Closed content is inert, so nothing invisible takes focus. */
-  .gcard { cursor: pointer; border-color: #5b4a8a; background: linear-gradient(180deg, rgba(139,92,246,.10), transparent 70%), var(--panel); transition: border-color .15s, box-shadow .15s; }
-  .gcard:hover { border-color: #8b5cf6; }
+  .gcard { cursor: pointer; border-color: #2a5a99; background: linear-gradient(180deg, rgba(47,140,255,.10), transparent 70%), var(--panel); transition: border-color .15s, box-shadow .15s; }
+  .gcard:hover { border-color: #3b9bff; }
   .gcard:focus-visible, tr.grp-row:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
-  .gcard.open { border-color: #8b5cf6; box-shadow: 0 0 0 1px rgba(139,92,246,.35); }
+  .gcard.open { border-color: #3b9bff; box-shadow: 0 0 0 1px rgba(47,140,255,.35); }
   .gcard.forced { cursor: default; }
-  .gcount { background: rgba(139,92,246,.18); border: 1px solid #5b4a8a; color: #d6c8ff; border-radius: 999px; padding: 0 7px; font-size: 10.5px; line-height: 17px; font-variant-numeric: tabular-nums; align-self: flex-start; }
+  .gcount { background: rgba(47,140,255,.18); border: 1px solid #2a5a99; color: #bfe0ff; border-radius: 999px; padding: 0 7px; font-size: 10.5px; line-height: 17px; font-variant-numeric: tabular-nums; align-self: flex-start; }
   .gchev { display: inline-block; font-size: 11px; color: var(--muted); transition: transform .22s ease; align-self: flex-start; margin-top: 3px; }
   .open > .top .gchev, tr.grp-row.open .gchev { transform: rotate(90deg); }
   .gcard .gnames { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -719,17 +725,17 @@ export function renderPage(prefs = {}) {
     transition: grid-template-rows .24s ease, margin-top .24s ease, visibility 0s linear .24s; }
   .gdrawer.open { grid-template-rows: 1fr; margin-top: 0; visibility: visible; transition-delay: 0s; }
   .gdin { overflow: hidden; min-height: 0; }
-  .gdrawer .gsub { border-left: 2px solid #5b4a8a; margin-left: 5px; padding: 2px 0 2px 12px; }
+  .gdrawer .gsub { border-left: 2px solid #2a5a99; margin-left: 5px; padding: 2px 0 2px 12px; }
   .gdrawer .gsub > .card { opacity: 0; transform: translateY(-6px); transition: opacity .18s ease, transform .18s ease; }
   .gdrawer.open .gsub > .card { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 28ms); }
-  tr.grp-row { cursor: pointer; background: linear-gradient(90deg, rgba(139,92,246,.10), transparent 60%); }
+  tr.grp-row { cursor: pointer; background: linear-gradient(90deg, rgba(47,140,255,.10), transparent 60%); }
   tr.grp-row.forced { cursor: default; }
-  tr.grp-row td.nm { color: #d6c8ff; }
+  tr.grp-row td.nm { color: #bfe0ff; }
   tr.grp-row .gcount { margin-left: 6px; }
   tr.grp-child td { padding-top: 0; padding-bottom: 0; border-bottom-width: 0; border-left: 0;
     transition: padding .22s ease, border-bottom-width .22s ease; }
   tr.grp-child.open td { padding-top: 8px; padding-bottom: 8px; border-bottom-width: 1px; }
-  tr.grp-child td:first-child { box-shadow: inset 2px 0 0 #5b4a8a; }
+  tr.grp-child td:first-child { box-shadow: inset 2px 0 0 #2a5a99; }
   tr.grp-child .cw { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .22s ease, opacity .18s ease; }
   tr.grp-child.open .cw { grid-template-rows: 1fr; opacity: 1; transition-delay: 0s, calc(var(--i, 0) * 28ms); }
   tr.grp-child .cx { overflow: hidden; min-height: 0; text-overflow: ellipsis; white-space: nowrap; }
@@ -833,7 +839,7 @@ export function renderPage(prefs = {}) {
         <div class="tab" id="tab-findings" data-view="findings">📌 Findings <span class="badge zero" id="findCount">0</span></div>
         <div class="tab" id="tab-costing" data-view="costing">💰 Costing</div>
         <div class="tab" id="tab-reports" data-view="reports">📄 Reports <span class="badge zero" id="reportCount">0</span></div>
-        <div class="tab" id="tab-perception" data-view="perception">🧠 Perception <span class="badge zero" id="perceptionCount">0</span></div>
+        <div class="tab" id="tab-perception" data-view="perception"><span class="pico"></span> Perception <span class="badge zero" id="perceptionCount">0</span></div>
         <div class="tabtools" id="memTools">
           <button class="btn ghost" id="memSet" title="Set the tenant context-memory filename">⚙️</button>
           <button class="btn ghost" id="memOpen" title="Open the tenant context-memory file in markdown preview">📖</button>
@@ -947,6 +953,7 @@ export function renderPage(prefs = {}) {
       <div id="perceptionView" style="display:none">
         <div class="phead">
           <span class="pcache" id="pCache">Loading Perception cache…</span>
+          <a class="btn ghost pguide" id="pGuide" href="https://aka.ms/perceptionOpsGuide" target="_blank" rel="noopener" title="From first alert to verified outcome: how to operationalize Microsoft Perception (opens the Operations Guide)">📖 Operations guide ↗</a>
           <input class="psearch" id="pSearch" placeholder="Search sessions…" />
           <button class="btn ghost" id="pMine" title="Only sessions you started (your initiator id is guessed from sessions your skills indexed on this machine)">👤 Mine</button>
           <button class="btn ghost" id="pPartial" title="Also show sessions that finished but are missing reports or carry coverage warnings">◐ Partial</button>
@@ -1513,8 +1520,8 @@ function perceptionBadge(s, compact) {
   if (!p) return '';
   const range = perceptionRange(p);
   // Compact (list view): the range only, so it fits the cost column; the note moves into the tooltip.
-  const text = "\uD83E\uDDE0 " + (p.approx ? "~" : "") + range + (costUnit === "aic" ? " AIC" : "") + (compact ? "" : " \u00b7 " + p.note);
-  return '<span class="cper" title="' + esc((compact ? p.note[0].toUpperCase() + p.note.slice(1) + ". " : "") + p.tip) + '">' + esc(text) + '</span>';
+  const text = (p.approx ? "~" : "") + range + (costUnit === "aic" ? " AIC" : "") + (compact ? "" : " \u00b7 " + p.note);
+  return '<span class="cper" title="' + esc((compact ? p.note[0].toUpperCase() + p.note.slice(1) + ". " : "") + p.tip) + '"><span class="pico"></span> ' + esc(text) + '</span>';
 }
 
 // ── Collapsible skill groups ────────────────────────────────────────────────
@@ -1524,7 +1531,7 @@ function perceptionBadge(s, compact) {
 // and a full re-render builds the final state directly (no animation replay on a poll).
 const SKILL_GROUPS = {
   perception: {
-    icon: "\uD83E\uDDE0", title: "Perception skills",
+    icon: '<span class="pico"></span>', title: "Perception skills",
     blurb: "Microsoft Perception playbooks through the Perception MCP. Reusing a finished session is free; a new run is billed by Perception and always asks first.",
     strip: "perception-",
   },
@@ -1543,7 +1550,7 @@ function groupCostBadge(members, short) {
   const ps = members.filter(s => s.perceptionCost);
   if (!ps.length) return "";
   const tip = ps.map(s => s.name.replace(/^perception-/, "") + ": " + (s.perceptionCost.high > 0 ? perceptionRange(s.perceptionCost) : "no Perception charge") + " \u00b7 " + s.perceptionCost.note).join("\\n");
-  return '<span class="cper" title="' + esc("Reusing a session is free; a new run is billed by Perception (separate from the Copilot AI credits) and needs an explicit yes.\\n" + tip) + '">\uD83E\uDDE0 ' + (short ? "reuse free" : "reuse free \u00b7 new runs opt-in") + '</span>';
+  return '<span class="cper" title="' + esc("Reusing a session is free; a new run is billed by Perception (separate from the Copilot AI credits) and needs an explicit yes.\\n" + tip) + '"><span class="pico"></span> ' + (short ? "reuse free" : "reuse free \u00b7 new runs opt-in") + '</span>';
 }
 function toggleGroup(id) {
   if (groupFiltering()) return;
@@ -5065,7 +5072,7 @@ function renderPerception() {
   const host = document.getElementById("pBody");
   const P = PERC;
   if (!P || !P.hasCache) {
-    host.innerHTML = '<div class="empty-find"><div class="em">\uD83E\uDDE0</div><p>No Perception session cache found on this machine.</p>' +
+    host.innerHTML = '<div class="empty-find"><div class="em"><span class="pico"></span></div><p>No Perception session cache found on this machine.</p>' +
       '<p style="font-size:12px">Click <b>Sync</b>: the agent reads your Perception sessions through the Perception MCP, keeps only the newest and best per input, and validates them. It is read-only and starts nothing.</p></div>';
     return;
   }
@@ -5106,7 +5113,8 @@ function renderPerception() {
   f.innerHTML = "One card per input: the best finished session (quality, then agents completed, then newest). Duplicate, failed, stopped and in-progress runs are hidden. " +
     "The cache holds what the Perception MCP list returned (it sees roughly the last 7 days of activity), back to " + esc(pDay(P.cache.floor)) + ": older runs can exist, " +
     '<a href="' + esc((P.portal && P.portal.sessions) || "#") + '" target="_blank" rel="noopener">open the Perception sessions page \u2197</a>. ' +
-    "\uD83D\uDCE5 and \u25B6 reuse the cached session and start nothing; \uFF0B New run asks first and is billed by Perception.";
+    "\uD83D\uDCE5 and \u25B6 reuse the cached session and start nothing; \uFF0B New run asks first and is billed by Perception. " +
+    'How the playbooks fit together: <a href="https://aka.ms/perceptionOpsGuide" target="_blank" rel="noopener">Perception Operations Guide \u2197</a>.';
   host.appendChild(f);
   renderPercSelBar();
   syncPercSelAll();
@@ -5517,6 +5525,6 @@ load();</script>
 function domainIconsForClient() {
     return {
         incidents: "🔴", identity: "🔐", spn: "🤖", endpoint: "🖥️",
-        email: "📧", admin: "🔑", cloud: "☁️", exposure: "🛡️", perception: "🧠",
+        email: "📧", admin: "🔑", cloud: "☁️", exposure: "🛡️", perception: '<span class="pico"></span>',
     };
 }
