@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-15T04:09:38Z'
+generated: '2026-12-15T18:40:40Z'
 valid_domains:
 - admin
 - cloud
@@ -1604,6 +1604,18 @@ queries:
   - T1090.002
   - T1071.001
   - T1567
+- title: Storm-1229 (Akira) — Ransomware Ecosystem Threat Hunts
+  path: queries/threat-intelligence/2026-12/storm_1229_akira_ransomware_hunts.md
+  domains:
+  - endpoint
+  mitre:
+  - T1486
+  - T1490
+  - T1090
+  - T1583
+  - T1587.001
+  - T1102
+  - T1657
 - title: Storm-2838 — ClickFix, ModeloRAT and Ransomware Affiliate Tradecraft Hunts
   path: queries/threat-intelligence/2026-12/storm_2838_clickfix_modelorat_ransomware_affiliate.md
   domains:
