@@ -420,7 +420,7 @@ python .github/manifests/build_manifest.py
 | **PowerShell 7.0+** | Required for `sentinel-ingestion-report` skill (parallel query execution via `ForEach-Object -Parallel`). [Install](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell). Verify: `$PSVersionTable.PSVersion`. |
 | **Node.js 18+** | Required for KQL Search MCP (`npx`) and building local MCP Apps. [Download](https://nodejs.org/) or install via `winget install OpenJS.NodeJS.LTS` (Windows) / `brew install node` (macOS). |
 | **Microsoft Sentinel** | Log Analytics workspace with data. You'll need the workspace GUID and tenant ID. |
-| **Entra ID Permissions** | If you can query Sentinel in the Azure Portal, you likely have sufficient access. The **Graph MCP server** needs a per-tenant Entra app registration with admin-consented delegated permissions, done once by an admin (Cloud Application Administrator or Application Administrator). See [Graph MCP](#2-graph-mcp-microsoft-graph) and [MCP Server Setup](#-mcp-server-setup) for per-server requirements. |
+| **Entra ID Permissions** | If you can query Sentinel in the Azure Portal, you likely have sufficient access. The **Graph MCP server** needs a per-tenant Entra app registration with admin-consented delegated permissions, done once by an admin (Cloud Application Administrator or Application Administrator). See [Graph MCP](#2-graph-mcp-microsofts-mcp-server-for-it-admins) and [MCP Server Setup](#-mcp-server-setup) for per-server requirements. |
 | **Microsoft.Graph PowerShell** | Required for `detection-authoring` skill (`CustomDetection.ReadWrite.All` — create/update/delete custom detection rules via Graph API). Also used by `sentinel-ingestion-report` skill for rule inventory (`CustomDetection.Read.All` — read-only, degrades gracefully if not installed). `Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`. |
 | **GitHub PAT** | `public_repo` scope — [Create one here](https://github.com/settings/tokens/new). Used by KQL Search MCP. |
 
@@ -519,7 +519,7 @@ cp .copilot/mcp-config.json.template ~/.copilot/mcp-config.json
 
 Then set a `GITHUB_TOKEN` environment variable ([GitHub PAT](https://github.com/settings/tokens/new), `public_repo` scope) for the KQL Search MCP, and sign in interactively on first use:
 - **Entra ID login** — browser-based auth for Sentinel Data Lake and Triage servers
-- **Graph MCP — register your own app first.** Replace `<GRAPH_MCP_CLIENT_ID>` in the `Graph-mcp-server` entry with the client ID of your own app registration ([setup](#2-graph-mcp-microsoft-graph)). Until you do, Graph sign-in fails by design; the other servers are unaffected.
+- **Graph MCP — register your own app first.** Replace `<GRAPH_MCP_CLIENT_ID>` in the `Graph-mcp-server` entry with the client ID of your own app registration ([setup](#2-graph-mcp-microsofts-mcp-server-for-it-admins)). Until you do, Graph sign-in fails by design; the other servers are unaffected.
 - **Entra ID login for Perception (optional)** — only if you use the `perception-*` skills. The template includes the `perception-mcp` server; delete the entry if your tenant doesn't have Perception.
 
 See [MCP config for the app](#mcp-config-for-the-app) for the full steps, optional MCP Apps and tenant pinning.
@@ -700,7 +700,7 @@ The system uses several Model Context Protocol (MCP) servers (the Perception ser
 | # | Server | MCP URL / Transport | Setup Guide | Key Permissions |
 |---|--------|---------------------|-------------|-----------------|
 | 1 | **Sentinel Data Lake** | `https://sentinel.microsoft.com/mcp/data-exploration` | [Setup](https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-get-started) | Log Analytics Reader |
-| 2 | **Microsoft Graph** | `https://mcp.svc.cloud.microsoft/admin` | [Setup](https://learn.microsoft.com/en-us/graph/mcp-server/get-started) | Your own app registration + admin-consented delegated read scopes (see the [permission table](#2-graph-mcp-microsoft-graph)) |
+| 2 | **Microsoft Graph** | `https://mcp.svc.cloud.microsoft/admin` | [Setup](https://learn.microsoft.com/en-us/graph/mcp-server/get-started) | Your own app registration + admin-consented delegated read scopes (see the [permission table](#2-graph-mcp-microsofts-mcp-server-for-it-admins)) |
 | 3 | **Sentinel Triage** | `https://sentinel.microsoft.com/mcp/triage` | [Setup](https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-triage-tool) | SecurityReader |
 | 4 | **KQL Search** | `npx -y kql-search-mcp` (stdio) | [Setup](https://www.npmjs.com/package/kql-search-mcp) | [GitHub PAT](https://github.com/settings/tokens/new) (`public_repo`) |
 | 5 | **Microsoft Learn** | `https://learn.microsoft.com/api/mcp` | [Setup](https://github.com/MicrosoftDocs/mcp) | None (free) |
@@ -720,11 +720,11 @@ The system uses several Model Context Protocol (MCP) servers (the Perception ser
 - **Sentinel Reader** (recommended) — full investigation capabilities
 - **Sentinel Contributor** — watchlist management (optional)
 
-### 2. Graph MCP (Microsoft Graph)
+### 2. Graph MCP (Microsoft's MCP Server for IT Admins)
 
 **📖 [Overview](https://learn.microsoft.com/en-us/graph/mcp-server/overview) · [Get started](https://learn.microsoft.com/en-us/graph/mcp-server/get-started)**
 
-Graph MCP (Microsoft's *MCP Server for IT Admins*) is the `Graph-mcp-server` entry in the templates, pointing at `https://mcp.svc.cloud.microsoft/admin`. The older `/enterprise` endpoint is deprecated. Every call runs as the **signed-in user**, limited to the delegated scopes consented on your own app registration.
+Graph MCP is the `Graph-mcp-server` entry in the templates, pointing at `https://mcp.svc.cloud.microsoft/admin`. The older `/enterprise` endpoint is deprecated. Every call runs as the **signed-in user**, limited to the delegated scopes consented on your own app registration.
 
 **Tools (read-only allow-list in the templates):** `microsoft_graph_get`, `microsoft_graph_suggest_queries`, `microsoft_graph_list_properties`, `request_access`. The server also has write tools (`_post`, `_put`, `_patch`, `_delete`); they are deliberately not allow-listed, per the repo's read-only remediation policy. Mail APIs return `501` here (use Work IQ).
 

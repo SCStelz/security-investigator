@@ -68,7 +68,7 @@ foreach ($f in 'settings.json','keybindings.json') {
 
 > The folders are created for you by the script above, but the **`mcp-config.json` must be copied in**. A fresh `COPILOT_HOME` starts with no user MCP servers, only the built-ins. Leave the new `~/.azure-<tenant>` folder **empty**: do not copy your existing `~/.azure` into it, because that would copy another tenant's cached sign-in.
 
-> **Graph MCP needs a client ID per tenant.** The Graph server signs in through your own single-tenant Entra app registration (see [README, Graph MCP](../README.md#2-graph-mcp-microsoft-graph)), so a copied `mcp-config.json` still carries the other tenant's `oauthClientId`. After copying, open `~/.copilot-<tenant>/mcp-config.json` and set `Graph-mcp-server` > `oauthClientId` to the client ID of that tenant's app registration.
+> **Graph MCP needs a client ID per tenant.** The Graph server signs in through your own single-tenant Entra app registration (see [README, Graph MCP](../README.md#2-graph-mcp-microsofts-mcp-server-for-it-admins)), so a copied `mcp-config.json` still carries the other tenant's `oauthClientId`. After copying, open `~/.copilot-<tenant>/mcp-config.json` and set `Graph-mcp-server` > `oauthClientId` to the client ID of that tenant's app registration.
 
 For stable VS Code, use `Code` instead of `Code - Insiders` in the paths and the executable name.
 
