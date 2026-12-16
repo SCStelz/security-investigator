@@ -433,7 +433,7 @@ NRT (Continuous, `period: "0"`) rules have stricter requirements than scheduled 
 | **No `externaldata`** | Cannot use the `externaldata` operator |
 | **No comments** | Query text must not contain any comment lines (`//`) |
 | **Supported operators only** | Limited to [supported KQL features](https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/data-collection-transformations-structure#supported-kql-features). **`tostring()` on dynamic columns is rejected** — use native string columns instead (e.g., `Properties` instead of `tostring(Properties_d)`). See [Pitfall 11](#pitfall-11-tostring-on-dynamic-columns-rejected-in-nrt-mode). |
-| **No time filter needed** | NRT processes events as they stream in. The platform pre-filters automatically. `Timestamp > ago(1h)` is unnecessary but harmless. **However, `ingestion_time()` was rejected in our Graph API tests** (`400 Bad Request`, Apr 2026). **Learn's own sample uses `ingestion_time()` with `arg_max` and calls the query NRT-compatible**, so this is disputed and the portal may behave differently from the API; see [Pitfall 17](#pitfall-17-ingestion_time-rejected-in-nrt-rules) for the re-test status. Until it is settled, omit it for NRT. |
+| **No time filter needed** | NRT processes events as they stream in. The platform pre-filters automatically. `Timestamp > ago(1h)` is unnecessary but harmless. **However, `ingestion_time()` is rejected** when an NRT rule is enabled (`400 Bad Request`; a disabled create passes, which is a false pass). Learn's sample uses it but also uses `summarize`, which NRT rejects, so it is not a counter-example. See [Pitfall 17](#pitfall-17-ingestion_time-rejected-in-nrt-rules). |
 | **Generally available columns only** | Learn: only generally available columns support Continuous (NRT) frequency. |
 
 ### NRT-Supported Tables
@@ -674,7 +674,7 @@ The script reads a JSON file containing an array of rule definitions:
 # Later: read back rules that already exist (read-only; creates nothing; its own read-only sign-in)
 ```
 
-**Payload schema (`-Schema`).** Learn's `detectionRule` reference (Graph beta) now documents `isEnabled`, `schedule.period`, `schedule.nextRunDateTime`, `responseActions`, `detectorId` and `lastRunDetails` as **deprecated, with removal dated 2026-10-01**. Their replacements are `status` (`enabled`, `disabled`, `autoDisabled`), `schedule.frequency` and `schedule.lookback` (ISO 8601 durations such as `PT1H`, `P1D`), `detectionAction.automatedActions`, `detectionAction.incidentConfiguration` and `detectionAction.organizationalScope`. As of the last tenant run the legacy payload is still accepted, so `-Schema Legacy` (the default) keeps sending it. `-Schema Current` sends `status` and `schedule.frequency` instead (and no `responseActions`) and is **still being tested**: Learn does not say how NRT is expressed (the script sends `PT0S`), and the deprecated fields' real behaviour after the removal date is unknown. The read-back (post-create and `-VerifyOnly`) accepts either shape, so rules deployed either way verify. If a deploy starts failing with a `400` that names `isEnabled` or `period`, rerun with `-Schema Current`.
+**Payload schema (`-Schema`).** Learn's `detectionRule` reference (Graph beta) now documents `isEnabled`, `schedule.period`, `schedule.nextRunDateTime`, `responseActions`, `detectorId` and `lastRunDetails` as **deprecated, with removal dated 2026-10-01**. Their replacements are `status` (`enabled`, `disabled`, `autoDisabled`), `schedule.frequency` and `schedule.lookback` (ISO 8601 durations such as `PT1H`, `P1D`), `detectionAction.automatedActions`, `detectionAction.incidentConfiguration` and `detectionAction.organizationalScope`. As of the last tenant run the legacy payload is still accepted, so `-Schema Legacy` (the default) keeps sending it. `-Schema Current` sends `status` and `schedule.frequency` instead (and no `responseActions`). **Verified Dec 2026 (Graph):** `Current` creates 1H rules and NRT rules (`frequency` `PT0S`) and both read back OK. Learn still does not document `PT0S`, and the deprecated fields' behaviour after the removal date is unknown. The read-back (post-create and `-VerifyOnly`) accepts either shape, so rules deployed either way verify. If a deploy starts failing with a `400` that names `isEnabled` or `period`, rerun with `-Schema Current`.
 
 ```powershell
 # Test the documented replacement fields (creates real rules; delete them afterwards)
@@ -1160,7 +1160,16 @@ $x = @(... | Sort-Object -Unique)
 
 ### Pitfall 17: `ingestion_time()` Rejected in NRT Rules
 
-> **⚠️ Status: disputed, re-test pending (Dec 2026).** Learn's sample query (`DeviceEvents | where ingestion_time() > ago(1d) | ... summarize arg_max ...`) is described as compatible with Continuous (NRT) frequency. The Apr 2026 result below came from the Graph API only. Before treating either side as settled, re-run the A/B test **in the wizard (portal) and through Graph**, on the current schema (`-Schema Current`) as well as the legacy one, and record the result here. Until then keep omitting `ingestion_time()` from NRT rules; it is harmless to omit.
+> **Re-tested Dec 2026 (Graph, `-Schema Current` and Legacy): the pitfall holds, with one nuance.** The check runs when the rule is **enabled**, not when it is created.
+>
+> | Test | Result |
+> |---|---|
+> | NRT + `ingestion_time()`, created **disabled** | Accepted (false pass: the check is skipped) |
+> | NRT + `ingestion_time()`, created enabled, or PATCHed to enabled | ❌ `400`: `Runtime scalar function provider not found for function: ingestion_time` |
+> | Learn NRT sample (`ingestion_time()` + `summarize arg_max`), created enabled | ❌ `400`: `Multi events operators are not supported` (fails on `summarize` first, so it is **not** a valid counter-example) |
+> | NRT control without `ingestion_time()`, enabled | ✅ Accepted |
+>
+> Do not conclude `ingestion_time()` works in NRT from a disabled create. Learn's sample is described as NRT-compatible, but its `summarize` is rejected by the NRT pipeline too. Not tested: the Detection Wizard in the portal. `Deploy-CustomDetections.ps1` and `wizard_link.py validate` both reject NRT + `ingestion_time()` before deploy.
 
 **NRT rules (`schedule: "0"`) reject `ingestion_time()` with `400 Bad Request`.** The NRT Constraints table notes that `Timestamp > ago(...)` is "unnecessary but harmless" — however, `ingestion_time()` is NOT harmless in NRT mode. It is a function call (not a column filter), and the NRT streaming pipeline rejects it outright.
 

@@ -126,6 +126,12 @@ function Get-ExistingRules {
 function Build-RuleBody {
     param([PSCustomObject]$Rule)
 
+    # NRT rules fail at enable time on ingestion_time() (400 "Runtime scalar function provider not found").
+    # A rule created disabled passes, so the failure would only surface later. Reject here, as wizard_link.py does.
+    if ([string]$Rule.schedule -eq '0' -and [string]$Rule.queryText -match 'ingestion_time\s*\(') {
+        throw "NRT rules cannot use ingestion_time(): the API rejects it when the rule is enabled. Remove it (NRT needs no time filter) or use a 1H+ schedule."
+    }
+
     # Validate impactedAssets is non-empty (API rejects empty arrays with 400 BadRequest)
     if (-not $Rule.impactedAssets -or $Rule.impactedAssets.Count -eq 0) {
         throw "impactedAssets must contain at least 1 element. The API rejects empty arrays."
