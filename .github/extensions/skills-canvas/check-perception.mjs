@@ -140,6 +140,9 @@ try {
     ok(/mode: validate/.test(P.validateAction.prompt) && /Do not refresh the session list/.test(P.validateAction.prompt), "validate chip prompt is validate-only");
     const triPb = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "triage-security-copilot");
     ok(triPb.refreshAction.label.startsWith("Sync ") && /validate up to 50/.test(triPb.refreshAction.reason) && /--playbook triage-security-copilot --limit 50/.test(triPb.refreshAction.prompt), "per-playbook Sync wording and limit");
+    // The automatic-triage limitation note is on the Triage alert section only.
+    ok(triPb.note && /Automatic Triage Agent runs are not returned/.test(triPb.note), "triage section carries the automatic-run limitation note");
+    ok(P.lanes.flatMap((l) => l.playbooks).filter((p) => p.id !== "triage-security-copilot").every((p) => p.note === null), "no other playbook carries a note");
     ok(P.cache.unvalidatedCandidates === 3 && P.cache.newerRunsPending === 1, "pending = article B + article A newer run + recon sub-2 without a description: " + P.cache.unvalidatedCandidates + " / newer " + P.cache.newerRunsPending);
     const recon = P.lanes.flatMap((l) => l.playbooks).find((p) => p.id === "run-reconnaissance");
     const sub1 = recon.items.find((i) => i.inputValue === "sub-1");

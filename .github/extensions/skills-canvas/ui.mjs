@@ -539,6 +539,11 @@ export function renderPage(prefs = {}) {
   .pbook-h .pb-n { color: var(--muted); font-size: 11.5px; }
   .pbook-h .pb-acts { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
   .pbook-h .pb-portal { font-size: 11px; color: var(--soft); cursor: help; }
+  .pbook-h .pb-info { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--border); background: var(--chip); color: var(--muted); font: 700 10px/1 Georgia, "Times New Roman", serif; font-style: italic; cursor: help; }
+  .pbook-h .pb-info:hover { color: var(--accent); border-color: var(--accent); }
+  .pb-note { color: var(--muted); font-size: 11.5px; line-height: 1.45; margin: -2px 0 8px 2px; max-width: 860px; }
+  .pb-note a { color: var(--accent); text-decoration: none; }
+  .pb-note a:hover { text-decoration: underline; }
   .pagent { font-size: 10.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; background: var(--chip); }
   .pagent.done { color: #9be6ac; border-color: #2ea04366; background: #17251c; }
   .pcard { position: relative; background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent2);
@@ -4976,6 +4981,7 @@ function buildPercPlaybook(pb) {
   h.innerHTML = (items.length ? '<input type="checkbox" class="pb-selall" data-pb="' + esc(pb.id) + '" title="Select every session shown in ' + esc(pb.portalName) + ' for a bulk Pull full session" />' : "") +
     '<span class="pb-t">' + (folded ? "\u25B8 " : "\u25BE ") + esc(pb.portalName) + "</span>" +
     (pb.agents || []).map(function (a) { return '<span class="pagent" title="Agent in this playbook">' + esc(a.replace(/ Agent$/, "")) + "</span>"; }).join("") +
+    (pb.note ? '<span class="pb-info" title="' + esc(pb.note) + '">i</span>' : "") +
     '<span class="pb-n">' + items.length + (items.length !== (pb.items || []).length ? " of " + pb.items.length : "") + "</span>" +
     '<span class="pb-acts">' +
     (pb.refreshAction ? '<button class="btn ghost pb-sync" title="' + esc(pb.refreshAction.reason + (pb.awaiting ? " (" + pb.awaiting + " awaiting validation)" : "") + "\\n\\n" + pb.refreshAction.prompt) + '">\u27F3 Sync</button>' : "") +
@@ -5007,6 +5013,12 @@ function buildPercPlaybook(pb) {
   }
   wrap.appendChild(h);
   if (folded) return wrap;
+  if (pb.note) {
+    const n = document.createElement("div");
+    n.className = "pb-note";
+    n.innerHTML = esc(pb.note) + (PERC && PERC.portal && PERC.portal.sessions ? ' <a href="' + esc(PERC.portal.sessions) + '" target="_blank" rel="noopener">Open Sessions in the Defender portal \u2197</a>' : "");
+    wrap.appendChild(n);
+  }
   if (!items.length) {
     const e = document.createElement("div");
     e.className = "p-empty";
