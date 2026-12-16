@@ -15,7 +15,7 @@ This skill monitors and audits **Model Context Protocol (MCP) server usage** acr
 
 | MCP Server | Telemetry Source | Key Identifier |
 |------------|-----------------|----------------|
-| **Microsoft Graph MCP Server** | `MicrosoftGraphActivityLogs` | AppId = `e8c77dc2-69b3-43f4-bc51-3213c9d915b4` |
+| **Graph MCP** (`/admin`, plus deprecated `/enterprise`) | `MicrosoftGraphActivityLogs` | Graph-level calls: AppId = `e8c77dc2-69b3-43f4-bc51-3213c9d915b4` (both endpoints; `Scopes` contains `MCP.Server.Access` on `/admin`). Client-side transport rows: `RequestUri` starts with `https://mcp.svc.cloud.microsoft/` (the MCP client's own AppId, see Query 2b) |
 | **Sentinel Data Lake MCP** | `CloudAppEvents` | RecordType 403, Interface = `IMcpToolTemplate` |
 | **Sentinel Triage MCP** | `MicrosoftGraphActivityLogs` + `SigninLogs` | AppId = `7b7b3966-1961-47b5-b080-43ca5482e21c` ("Microsoft Defender Mcp") — **dedicated AppId** with full user attribution via delegated cert auth |
 | **Azure MCP Server** | `AzureActivity` | No dedicated AppId — uses `DefaultAzureCredential` |
@@ -81,7 +81,7 @@ This skill monitors and audits **Model Context Protocol (MCP) server usage** acr
 
 | AppId | Service | Telemetry Table | Notes |
 |-------|---------|----------------|-------|
-| `e8c77dc2-69b3-43f4-bc51-3213c9d915b4` | Microsoft Graph MCP Server for Enterprise | `MicrosoftGraphActivityLogs` | Read-only Graph API proxy |
+| `e8c77dc2-69b3-43f4-bc51-3213c9d915b4` | Graph MCP (`/admin`, plus deprecated `/enterprise`; Microsoft: *MCP Server for IT Admins*) | `MicrosoftGraphActivityLogs` | Graph proxy; read-only by repo allow-list (the `/admin` server also has write tools, so a non-GET `RequestMethod` from this AppId deserves a look). **Same AppId on both endpoints** — split with `Scopes has "MCP.Server.Access"` (= `/admin`; verify once `/enterprise` is retired). Not the same as the customer's own client app registration, which appears as a second AppId on transport rows (see Query 2b) |
 | `7b7b3966-1961-47b5-b080-43ca5482e21c` | Sentinel Triage MCP ("Microsoft Defender Mcp") | `MicrosoftGraphActivityLogs`, `SigninLogs`, `AADNonInteractiveUserSignInLogs` | Microsoft first-party AppId, same across all tenants. **Dedicated AppId** — visible in `MicrosoftGraphActivityLogs` (API calls to `/security/*` endpoints) and `SigninLogs`/`AADNonInteractiveUserSignInLogs` (`AppDisplayName = "Microsoft Defender Mcp"`). Delegated auth with certificate (ClientAuthMethod=2), full user attribution. Scopes: `SecurityAlert.Read.All`, `SecurityIncident.Read.All`, `ThreatHunting.Read.All`. Target resources: Microsoft Graph, WindowsDefenderATP. No local SPN — display name only visible in SigninLogs. 🔴 **Confirmed Feb 2026:** Empirical telemetry investigation identified `7b7b3966` as the Triage MCP AppId via MicrosoftGraphActivityLogs + SigninLogs correlation. |
 | `253895df-6bd8-4eaf-b101-1381ec4306eb` | Sentinel Platform Services App Reg | `SigninLogs` | Sentinel-hosted MCP platform |
 | `04b07795-8ddb-461a-bbee-02f9e1bf7b46` | Azure MCP Server (local stdio via DefaultAzureCredential → Azure CLI) | `SigninLogs`, `AADNonInteractiveUserSignInLogs`, `LAQueryLogs` | Shared AppId with Azure CLI. In LAQueryLogs, `RequestClientApp` is **empty** (not a unique fingerprint). Azure MCP appends `\n\| limit N` to query text — the only query-level differentiator. Read-only ARM ops don't appear in AzureActivity. 🔄 **Updated Feb 2026:** Previously documented as AppId `1950a258` (AzurePowerShellCredential) with `csharpsdk,LogAnalyticsPSClient` — that fingerprint is obsolete; only 1 occurrence found in 30-day lookback. |
@@ -396,7 +396,11 @@ Business hours: **08:00–18:00 local time** (derive from user's primary sign-in
 ### Phase 1: Graph MCP Server Analysis
 
 **Data source:** `MicrosoftGraphActivityLogs`  
-**Filter:** `AppId == "e8c77dc2-69b3-43f4-bc51-3213c9d915b4"`
+**Filter:** `AppId == "e8c77dc2-69b3-43f4-bc51-3213c9d915b4"` (covers both `/admin` and the deprecated `/enterprise`; do not widen it to client app IDs)
+
+> **Graph MCP session activity (client-side rows):** Separately from the Graph-level calls above, each MCP client app registration appears under its own AppId with `POST` to `https://mcp.svc.cloud.microsoft/<endpoint>` (observed in one lab tenant on `/admin`: about 127 rows per 4 minutes for roughly 25 tool calls; a second tenant showed the same shape on `/enterprise`). These are transport rows, **not Graph calls**: report them as "MCP session activity" with their own baseline (Query 2b) and never add them to Graph call counts. Discover client AppIds from the query instead of hard-coding them (one per tenant and client).
+>
+> **Log lag:** Graph-level rows lag. In one lab test only 4 of about 25 `/admin` tool calls had a Graph-level row after about 7 minutes. Recount after 30+ minutes before treating recent counts as complete.
 
 Collect:
 - **Execute Query 1** (Unified Daily MCP Activity Trend) via `RunAdvancedHuntingQuery` — returns daily `Server | Day | Calls | Errors | ErrorRate` for ALL 4 MCP servers in one pass. Run this ONCE here; do NOT re-run in Phases 2–4. Feeds the SVG dashboard Row 5 line chart and volume anomaly detection.
@@ -582,7 +586,7 @@ Collect:
 // Unified Daily MCP Activity Trend — all 4 MCP servers in one pass
 // Configurable: replace 30d with desired lookback (max 30d for AH)
 let lookback = 30d;
-// --- Graph MCP (AppId e8c77dc2) ---
+// --- Graph MCP (AppId e8c77dc2: both /admin and deprecated /enterprise; client-side transport rows excluded) ---
 let graph_mcp = MicrosoftGraphActivityLogs
 | where TimeGenerated >= ago(lookback)
 | where AppId == "e8c77dc2-69b3-43f4-bc51-3213c9d915b4"
@@ -636,7 +640,7 @@ union graph_mcp, triage_mcp, data_lake_mcp, azure_mcp
 
 **Replaces:** former Q2 (Top Endpoints), Q3 (Sensitive API Access), Q11 (Off-Hours Activity).  
 **Tool:** `RunAdvancedHuntingQuery`  
-**Report derivation:** Top endpoints = all rows by `CallCount desc`. Sensitive endpoints = `where IsSensitive`. Off-hours % = `sum(OffHoursCalls)` / `sum(CallCount)` across all rows.
+**Report derivation:** Top endpoints = all rows by `CallCount desc`. Sensitive endpoints = `where IsSensitive`. Off-hours % = `sum(OffHoursCalls)` / `sum(CallCount)` across all rows. **Methods:** the `/admin` server also exposes write tools, so any `Methods` entry other than `GET` for this AppId deserves a look (the repo's tool allow-list is read-only; Query 2b counts `NonGetCalls`).
 
 ```kql
 // Graph MCP — single-pass endpoint analysis with sensitivity + off-hours enrichment
@@ -672,6 +676,45 @@ MicrosoftGraphActivityLogs
 | order by CallCount desc
 | take 50
 ```
+
+### Query 2b: Graph MCP — Endpoint Split and Session Activity
+
+**Tool:** `RunAdvancedHuntingQuery`.  
+**Purpose:** (A) split Graph-level calls between `/admin` and `/enterprise`; (B) report client-side "MCP session activity" separately, and discover client AppIds instead of hard-coding them. Both parts were run in one lab tenant; part A's `/admin` branch had no rows there (only `/enterprise`), so re-check on live `/admin` data once log lag clears (30+ minutes) and `/enterprise` is retired.
+
+```kql
+// A) Graph-level calls from the Graph MCP server AppId, split by endpoint marker.
+// /admin tokens carry MCP.Server.Access; /enterprise rows do not.
+MicrosoftGraphActivityLogs
+| where TimeGenerated >= ago(30d)
+| where AppId == "e8c77dc2-69b3-43f4-bc51-3213c9d915b4"
+| extend Endpoint = iff(Scopes has "MCP.Server.Access", "/admin", "/enterprise (no MCP.Server.Access marker)")
+| summarize Calls = count(),
+    Errors = countif(ResponseStatusCode >= 400),
+    DistinctUsers = dcount(UserId),
+    NonGetCalls = countif(RequestMethod != "GET"),
+    LastSeen = max(TimeGenerated)
+    by Endpoint
+| order by Calls desc
+```
+
+```kql
+// B) MCP session activity: client-side transport rows (NOT Graph calls).
+// AppId here is the MCP client's own app registration (one per tenant and client), so it is discovered, not hard-coded.
+// Count these separately from Graph calls; they are chatty and need their own baseline.
+MicrosoftGraphActivityLogs
+| where TimeGenerated >= ago(7d)
+| where RequestUri startswith "https://mcp.svc.cloud.microsoft/" and RequestMethod == "POST"
+| summarize Rows = count(),
+    DistinctUsers = dcount(UserId),
+    UserAgents = make_set(UserAgent, 5),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+    by ClientAppId = AppId, McpPath = tostring(parse_url(RequestUri).Path)
+| order by Rows desc
+```
+
+**Interpretation:** `McpPath` is `/admin` or `/enterprise`. A `ClientAppId` that is not one of your registered client apps is worth identifying. These rows must not feed Jobs 2 or 4 or the Graph call totals.
 
 ### Query 3: Sentinel MCP — Authentication Events
 
@@ -949,7 +992,7 @@ CloudAppEvents
 |------|------------|-------------|-----------------|
 | **Analytics Tier** | `LAQueryLogs` | AH backend `fc780465` / `M365D_AdvancedHunting` *(captures AH queries from Triage MCP, Defender portal, Security Copilot that hit connected LA tables; shared surface, see Query 7)* | Sentinel Portal (`80ccca67`), Sentinel Engine analytics (`fc780465`, non-AH), Logic Apps (`de8c33bb`) |
 | **Data Lake Tier** | `CloudAppEvents` | Data Lake MCP (RecordType 403, `IMcpToolTemplate`) | Direct KQL (RecordType 379, `KqsService`) |
-| **Graph API** | `MicrosoftGraphActivityLogs` | Graph MCP (`e8c77dc2`) | — |
+| **Graph API** | `MicrosoftGraphActivityLogs` | Graph MCP (`e8c77dc2`, covers `/admin` and `/enterprise`; client-side transport rows use the client app's own AppId, see Query 2b) | — |
 | **Azure MCP** | `SigninLogs`, `AADNonInteractiveUserSignInLogs`, `LAQueryLogs` | Azure MCP Server (`04b07795`, empty `RequestClientApp`, query text `\n| limit N` suffix) | Azure CLI (same AppId, same empty `RequestClientApp`) |
 
 ### Query 11: Data Lake MCP — Interface Breakdown
@@ -1674,7 +1717,7 @@ For full query definitions, deployment checklist, and companion analytics rule t
 
 ### AppId Misclassification History (Field-Tested Feb 2026)
 
-**`80ccca67`** — Previously assumed to be a Graph MCP variant. Actually the **M365 Security & Compliance Center** (Sentinel Portal backend, `RequestClientApp` = `ASI_Portal`). Categorize as "Sentinel Portal (Non-MCP)". Graph MCP has only ONE AppId: `e8c77dc2`.
+**`80ccca67`** — Previously assumed to be a Graph MCP variant. Actually the **M365 Security & Compliance Center** (Sentinel Portal backend, `RequestClientApp` = `ASI_Portal`). Categorize as "Sentinel Portal (Non-MCP)". Graph-level MCP calls use AppId `e8c77dc2`; since the `/admin` endpoint, the customer's own client app registration also appears as a second AppId on client-side transport rows (`RequestUri` starts with `https://mcp.svc.cloud.microsoft/`, `POST`). Those are session activity, not Graph calls (see Query 2b).
 
 **`95a5d94c`** — Previously assumed to be "VS Code Copilot" (MCP Client). Actually the **Azure Portal — AppInsightsPortalExtension** blade, executing Usage dashboard/workbook queries in the browser. No SPN or app registration in tenant; not in merill/microsoft-info known apps list. Categorize as "Portal/Platform (Non-MCP)".
 
