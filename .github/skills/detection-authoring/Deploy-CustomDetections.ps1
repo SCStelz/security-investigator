@@ -40,6 +40,12 @@
 .PARAMETER DryRun
     List rules to deploy without creating them. Shows status (New/Exists), schedule, and severity for each rule.
 
+.PARAMETER Schema
+    Graph payload shape. `Legacy` (default) sends isEnabled, schedule.period and responseActions, which are documented
+    as deprecated but still accepted. `Current` sends status and schedule.frequency (ISO 8601), the documented
+    replacements; NRT is sent as PT0S, which Learn does not document, so treat `Current` as a test. Read-back
+    (-VerifyOnly and the post-create check) accepts either shape.
+
 .PARAMETER Force
     Deploy rules even if a rule with the same displayName already exists.
     Without -Force, existing rules are skipped automatically to prevent 409 errors.
@@ -81,6 +87,13 @@ param(
     [switch]$VerifyOnly,
 
     [switch]$Force,
+
+    # Graph payload shape. 'Legacy' (default) sends the fields proven to work: isEnabled, schedule.period, responseActions.
+    # 'Current' sends the fields Learn documents as their replacements (status, schedule.frequency as an ISO 8601 duration,
+    # no responseActions). The legacy fields are documented as deprecated, with removal dated 2026-10-01. 'Current' is for
+    # testing: NRT is sent as frequency PT0S, which Learn does not document. Read-back accepts either shape.
+    [ValidateSet('Legacy', 'Current')]
+    [string]$Schema = 'Legacy',
 
     # Target tenant GUID. Defaults to tenant_id in config.json; deployment aborts if Graph signs in to a different tenant.
     [string]$TenantId,
@@ -288,31 +301,79 @@ function Build-RuleBody {
     # the API rejects with 400 Bad Request.
     $respActions = @()
 
-    $body = @{
-        displayName    = $Rule.displayName
-        isEnabled      = $true
-        queryCondition = @{
-            queryText = $Rule.queryText
+    $alertTemplate = @{
+        title              = $alertTitle
+        description        = $Rule.description
+        severity           = $Rule.severity
+        category           = $Rule.category
+        recommendedActions = $recActions
+        mitreTechniques    = @($Rule.mitreTechniques)
+        impactedAssets     = $impactedAssets
+        entityMappings     = $entityMappings
+    }
+
+    if ($Schema -eq 'Current') {
+        # No responseActions and no automatedActions: automated response actions stay prohibited here.
+        $body = @{
+            displayName     = $Rule.displayName
+            status          = 'enabled'
+            queryCondition  = @{ queryText = $Rule.queryText }
+            schedule        = @{ frequency = (ConvertTo-ScheduleDuration $Rule.schedule) }
+            detectionAction = @{ alertTemplate = $alertTemplate }
         }
-        schedule = @{
-            period = $Rule.schedule
-        }
-        detectionAction = @{
-            alertTemplate = @{
-                title              = $alertTitle
-                description        = $Rule.description
-                severity           = $Rule.severity
-                category           = $Rule.category
-                recommendedActions = $recActions
-                mitreTechniques    = @($Rule.mitreTechniques)
-                impactedAssets     = $impactedAssets
-                entityMappings     = $entityMappings
+    }
+    else {
+        $body = @{
+            displayName    = $Rule.displayName
+            isEnabled      = $true
+            queryCondition = @{ queryText = $Rule.queryText }
+            schedule       = @{ period = $Rule.schedule }
+            detectionAction = @{
+                alertTemplate   = $alertTemplate
+                responseActions = $respActions
             }
-            responseActions     = $respActions
         }
     }
 
     return $body | ConvertTo-Json -Depth 10
+}
+
+function Get-Prop {
+    # Null-safe property read: StrictMode throws on a property the API no longer returns (deprecated fields).
+    param($Object, [string]$Name)
+    if ($null -eq $Object) { return $null }
+    if ($Object -is [System.Collections.IDictionary]) { if ($Object.Contains($Name)) { return $Object[$Name] } else { return $null } }
+    $p = $Object.PSObject.Properties[$Name]
+    if ($p) { return $p.Value } else { return $null }
+}
+
+function ConvertTo-ScheduleDuration {
+    # Manifest schedule token ('0', '1H', '3H', '12H', '24H') -> ISO 8601 duration for schedule.frequency.
+    param([string]$Period)
+    switch ($Period) {
+        '0'   { 'PT0S' }
+        '1H'  { 'PT1H' }
+        '3H'  { 'PT3H' }
+        '12H' { 'PT12H' }
+        '24H' { 'P1D' }
+        default { $Period }
+    }
+}
+
+function ConvertTo-SchedulePeriod {
+    # Schedule object (legacy period and/or current frequency) -> manifest token, so either shape can be compared.
+    param($Schedule)
+    $period = Get-Prop $Schedule 'period'
+    if ($period) { return [string]$period }
+    $freq = [string](Get-Prop $Schedule 'frequency')
+    switch ($freq) {
+        { $_ -in 'PT0S', 'P0D', 'PT0M' } { return '0' }
+        'PT1H'  { return '1H' }
+        'PT3H'  { return '3H' }
+        'PT12H' { return '12H' }
+        { $_ -in 'P1D', 'PT24H' } { return '24H' }
+        default { return $freq }
+    }
 }
 
 function Test-CreatedRule {
@@ -326,8 +387,14 @@ function Test-CreatedRule {
         $norm = { param($q) (([string]$q) -replace "`r`n", "`n").Trim() }
 
         if ($saved.displayName -ne $sent.displayName) { $problems += 'displayName differs' }
-        if (-not $saved.isEnabled) { $problems += 'rule is not enabled' }
-        if ([string]$saved.schedule.period -ne [string]$sent.schedule.period) { $problems += "schedule $($saved.schedule.period) (sent $($sent.schedule.period))" }
+        # isEnabled and schedule.period are deprecated in favor of status and schedule.frequency; accept either shape.
+        $isEnabledBack = Get-Prop $saved 'isEnabled'
+        $statusBack = Get-Prop $saved 'status'
+        $enabled = if ($null -ne $statusBack) { [string]$statusBack -eq 'enabled' } else { [bool]$isEnabledBack }
+        if (-not $enabled) { $problems += "rule is not enabled (status=$statusBack, isEnabled=$isEnabledBack)" }
+        $savedPeriod = ConvertTo-SchedulePeriod $saved.schedule
+        $sentPeriod = ConvertTo-SchedulePeriod $sent.schedule
+        if ($savedPeriod -ne $sentPeriod) { $problems += "schedule $savedPeriod (sent $sentPeriod; observed frequency=$(Get-Prop $saved.schedule 'frequency'), period=$(Get-Prop $saved.schedule 'period'))" }
         if ((& $norm $saved.queryCondition.queryText) -ne (& $norm $sent.queryCondition.queryText)) { $problems += 'query text differs' }
 
         $tpl = $saved.detectionAction.alertTemplate
@@ -355,7 +422,7 @@ function Test-CreatedRule {
         elseif ($assetsBack -lt @($sentTpl.impactedAssets).Count) {
             $problems += 'impactedAssets were dropped and entityMappings were not returned to confirm the binding'
         }
-        if (@($saved.detectionAction.responseActions).Count -gt 0) { $problems += 'responseActions are not empty' }
+        if (@(Get-Prop $saved.detectionAction 'responseActions').Count -gt 0) { $problems += 'responseActions are not empty' }
 
         if ($problems.Count) { return "MISMATCH: $($problems -join '; ') [observed: $observed]" }
         return 'OK'
@@ -441,6 +508,7 @@ function New-ManifestFromQueryFile {
 Write-Host "`n╔══════════════════════════════════════════════════╗" -ForegroundColor Cyan
 Write-Host   "║    Custom Detection Rule Deployment              ║" -ForegroundColor Cyan
 Write-Host   "╚══════════════════════════════════════════════════╝`n" -ForegroundColor Cyan
+if ($Schema -eq 'Current') { Write-Host "🧪 Payload schema: Current (status, schedule.frequency; NRT sent as PT0S, unverified)" -ForegroundColor Yellow }
 
 # -QueryFile: build the manifest from the query file's cd-metadata in one step, pre-flight it, then continue as usual
 if ($PSCmdlet.ParameterSetName -eq 'QueryFile') {
