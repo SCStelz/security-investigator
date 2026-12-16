@@ -6,9 +6,11 @@
       "url": "https://sentinel.microsoft.com/mcp/data-exploration"
     },
     "Graph-mcp-server": {
-      "tools": ["*"],
+      "tools": ["microsoft_graph_get", "microsoft_graph_suggest_queries", "microsoft_graph_list_properties", "request_access"],
       "type": "http",
-      "url": "https://mcp.svc.cloud.microsoft/enterprise"
+      "url": "https://mcp.svc.cloud.microsoft/admin",
+      "oauthClientId": "<GRAPH_MCP_CLIENT_ID>",
+      "oauthPublicClient": true
     },
     "sentinel-triage-mcp": {
       "tools": ["*"],

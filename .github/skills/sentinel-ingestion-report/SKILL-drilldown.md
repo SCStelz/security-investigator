@@ -177,7 +177,7 @@ Source: [ASIM parsers list](https://learn.microsoft.com/en-us/azure/sentinel/nor
 
 When the user asks to review Custom Detection (CD) rules — query text, schedules, last run status, or to cross-reference CD rules against specific tables/EventIDs.
 
-> ⚠️ **Graph MCP limitation:** The Graph MCP server returns **403 Forbidden** for the CD endpoint because `CustomDetection.Read.All` is not in its available scopes. **Always use PowerShell `Invoke-MgGraphRequest`** via the terminal instead.
+> ℹ️ **Graph MCP and custom detections:** Graph MCP returns **403 Forbidden** for the CD endpoint unless `CustomDetection.Read.All` is consented on your Graph MCP app registration (the 403 names the scope). With it, the read works (observed in one lab tenant); if you add the scope after first sign-in, call `request_access` once. **Default to PowerShell `Invoke-MgGraphRequest`** via the terminal, which remains the fallback.
 
 **Prerequisites:**
 - `Microsoft.Graph.Authentication` module installed (`Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`)

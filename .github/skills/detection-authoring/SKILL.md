@@ -79,7 +79,7 @@ State the confirmed tenant name, default domain and ID back to the user before d
 - **Device code lifetime:** Microsoft's code is valid for about **15 minutes**; the Graph SDK's own device-code mode gives up after 120 seconds, which is why the helper runs the flow itself. If a code lapses it requests a new one (up to `-MaxDeviceCodeAttempts`, default 3) and prints a new banner; ask the user again with the new code. The token from this flow is not refreshed, so re-run the sign-in for a session longer than about an hour.
 - **Extra scopes in the token are expected and are not a cache problem.** Entra returns every scope already consented to the *Microsoft Graph Command Line Tools* app for the user or tenant, so even a fresh Process-scope device-code session can carry many more than requested (observed: about 20, including `Application.ReadWrite.All` and `User.ReadWrite.All`). The helper reports them as a note. `-ContextScope` and a new process do not remove them; the fixes are to review or revoke the grants (Entra admin center → Enterprise applications → Microsoft Graph Command Line Tools → Permissions) or to use a dedicated app registration (`Connect-MgGraph -ClientId`). Treat broad existing grants as a finding to raise with the tenant owner, and still request only the scope the task needs.
 
-> **Why `Invoke-MgGraphRequest`?** The Graph MCP server and `az rest` both return 403 for custom detection endpoints — they lack the `CustomDetection.*` scopes. `Invoke-MgGraphRequest` uses interactive delegated auth with consent, which works.
+> **Why `Invoke-MgGraphRequest`?** `az rest` returns 403 for custom detection endpoints (no `CustomDetection.*` scopes). `Invoke-MgGraphRequest` uses interactive delegated auth with consent, which works. **Graph MCP reads:** with `CustomDetection.Read.All` consented on your Graph MCP app registration, reading custom detections through Graph MCP works (observed in one lab tenant: the same 68 rules as `Invoke-MgGraphRequest`); without it the call returns 403 naming the scope. If you add the scope after first sign-in, call `request_access` once so the token picks it up. Create, update and delete stay on `Invoke-MgGraphRequest` (Graph MCP is read-only here, and `CustomDetection.ReadWrite.All` should not be consented), and `Invoke-MgGraphRequest` remains the default route and fallback.
 
 ### Companion Script
 
@@ -859,7 +859,7 @@ Get-Content temp/analytic_rule_queries.json | Select-String -Pattern 'EventID\s*
 
 ### Search Custom Detection Rules (Graph API)
 
-**⚠️ Important:** The Graph MCP server returns 403 for the Custom Detection endpoint. Always use `Invoke-MgGraphRequest` via the terminal.
+**⚠️ Important:** Use `Invoke-MgGraphRequest` via the terminal (default route). Graph MCP can also read this endpoint, but only if `CustomDetection.Read.All` is consented on your Graph MCP app registration (otherwise 403 naming the scope; after adding it, call `request_access` once). Never use Graph MCP to create, update or delete rules.
 
 ```powershell
 Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
@@ -959,9 +959,9 @@ DeviceEvents
 
 This pattern counts by entity but still returns `Timestamp`, `ReportId`, and `DeviceId` per row — satisfying the requirement. Use this for threshold-based detections ("alert when count > N").
 
-### Pitfall 4: Graph MCP and `az rest` Cannot Access This API
+### Pitfall 4: `az rest` Cannot Access This API; Graph MCP Is Read-Only and Scope-Gated
 
-Both the Graph MCP server and `az rest` lack the `CustomDetection.ReadWrite.All` scope. Only `Invoke-MgGraphRequest` with interactive delegated auth works.
+`az rest` lacks the `CustomDetection.ReadWrite.All` scope. Only `Invoke-MgGraphRequest` with interactive delegated auth works for create/update/delete. Graph MCP can read rules when `CustomDetection.Read.All` is consented on your Graph MCP app registration (403 naming the scope otherwise; call `request_access` once after adding the scope), but its read-only allow-list means it never writes.
 
 ### Pitfall 5: `recommendedActions` Type
 

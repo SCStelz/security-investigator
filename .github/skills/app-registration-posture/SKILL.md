@@ -311,7 +311,7 @@ Apply these anchors BEFORE adjusting within bands. They set a floor for the dime
 
 ### Phase 0: Prerequisites
 
-1. Confirm Graph MCP (`mcp_graph-mcp-ser`) is available for posture queries
+1. Confirm Graph MCP (`Graph-mcp-server`) is available for posture queries
 2. Confirm `RunAdvancedHuntingQuery` is available for chain detection
 3. Ask user for output format (inline / markdown / both)
 4. Ask user for lookback period (default: 30 days for KQL queries)
@@ -465,6 +465,8 @@ GET /v1.0/servicePrincipals/{graph-sp-id}/appRoles
 **Returns:** Complete list of Microsoft Graph permission definitions with `id` (GUID), `value` (e.g., `Mail.ReadWrite`), and `displayName`.
 
 Save the response to `temp/p3_approles.json`. The PowerShell script from P2 loads this file to build the GUID→name lookup.
+
+> The `appRoles` response is large (about 296 KB, observed on `/admin`). The Graph MCP client saves oversized results to a temp file instead of returning them inline; read that file rather than re-running the call.
 
 ### Step P4: Filter to Dangerous Permissions
 

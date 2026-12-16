@@ -68,6 +68,8 @@ foreach ($f in 'settings.json','keybindings.json') {
 
 > The folders are created for you by the script above, but the **`mcp-config.json` must be copied in**. A fresh `COPILOT_HOME` starts with no user MCP servers, only the built-ins. Leave the new `~/.azure-<tenant>` folder **empty**: do not copy your existing `~/.azure` into it, because that would copy another tenant's cached sign-in.
 
+> **Graph MCP needs a client ID per tenant.** The Graph server signs in through your own single-tenant Entra app registration (see [README, Graph MCP](../README.md#2-graph-mcp-microsofts-mcp-server-for-it-admins)), so a copied `mcp-config.json` still carries the other tenant's `oauthClientId`. After copying, open `~/.copilot-<tenant>/mcp-config.json` and set `Graph-mcp-server` > `oauthClientId` to the client ID of that tenant's app registration.
+
 For stable VS Code, use `Code` instead of `Code - Insiders` in the paths and the executable name.
 
 ### 2. Create the desktop shortcut
@@ -431,7 +433,7 @@ Each wrapper starts the CLI with that tenant's MCP configuration, token cache an
 
 | Task | How |
 |------|-----|
-| Add an MCP server everywhere | Add it to `~/.copilot/mcp-config.json`, then copy that file into each `~/.copilot-<tenant>` folder |
+| Add an MCP server everywhere | Add it to `~/.copilot/mcp-config.json`, then copy that file into each `~/.copilot-<tenant>` folder. After copying, edit the Graph `oauthClientId` in each copy: it is per tenant |
 | Reset one tenant's sign-in | Close that profile's windows, delete `~/.copilot-<tenant>/mcp-oauth-config`, relaunch and sign in again. For the Azure CLI, run `az logout` in that window's terminal (or delete `~/.azure-<tenant>`) and `az login` again |
 | Remove a tenant | Delete the shortcut, `~/.copilot-<tenant>`, `~/.vscode-insiders-<tenant>` and `~/.azure-<tenant>`. If it has a worktree, [remove that too](#remove-a-worktree) |
 | Update shared extensions | Extensions are shared with your normal VS Code install, so no per-profile updates are needed |

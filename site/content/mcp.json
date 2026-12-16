@@ -34,11 +34,11 @@
       "kind": "Microsoft-hosted (remote)",
       "layer": "data",
       "summary": "Current-state Entra ID data: users, roles and PIM, devices, app registrations, risk detections. Complements log-based KQL with point-in-time truth.",
-      "auth": "Browser-based Entra ID sign-in",
-      "permissions": "User.Read.All, Device.Read.All, IdentityRiskEvent.Read.All (and others per skill)",
-      "docs": "https://learn.microsoft.com/en-us/graph/mcp-server/get-started",
-      "tools": ["microsoft_graph_suggest_queries", "microsoft_graph_get", "microsoft_graph_list_properties"],
-      "signals": ["microsoft_graph_get", "microsoft_graph_suggest_queries", "microsoft_graph_list_properties", "Graph MCP"],
+      "auth": "Browser-based Entra ID sign-in through your own app registration (single tenant, public client, admin-consented read scopes)",
+      "permissions": "Delegated Graph read scopes consented on your app, e.g. User.Read.All, Device.Read.All, IdentityRiskEvent.Read.All; see the README permission table. Runs as the signed-in user",
+      "docs": "https://learn.microsoft.com/en-us/graph/mcp-server/overview",
+      "tools": ["microsoft_graph_suggest_queries", "microsoft_graph_get", "microsoft_graph_list_properties", "request_access"],
+      "signals": ["microsoft_graph_get", "microsoft_graph_suggest_queries", "microsoft_graph_list_properties", "request_access", "Graph MCP"],
       "sources": ["entra"]
     },
     {

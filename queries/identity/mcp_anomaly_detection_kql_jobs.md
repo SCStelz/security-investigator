@@ -47,6 +47,8 @@ All jobs tested against real historical MCP telemetry. Results:
 
 These KQL queries are designed to run as **scheduled KQL jobs** in the Microsoft Sentinel Data Lake. They detect anomalous MCP server behavior, promote flagged events to the analytics tier (as `*_KQL_CL` tables), and enable standard analytics rules to fire alerts.
 
+> **Graph MCP endpoints (`/admin` and deprecated `/enterprise`):** The Graph-level calls of both servers share the server AppId `e8c77dc2-69b3-43f4-bc51-3213c9d915b4`, so the Graph MCP jobs below keep filtering on it. `Scopes has "MCP.Server.Access"` marks `/admin` rows (optional split; verify on live data once `/enterprise` is retired). The MCP client app registration additionally logs its own transport rows (`POST` to `https://mcp.svc.cloud.microsoft/...`, under the client's AppId). Those are session activity, not Graph calls, and the jobs must not be widened to them (Jobs 2 and 4 would be skewed). Log lag applies: recount after 30+ minutes. See `mcp-usage-monitoring` Query 2b.
+
 ### Architecture
 
 ```
@@ -150,6 +152,8 @@ let baselineWindow = 14d;
 let recentStart = endTime - recentWindow;
 let baselineStart = endTime - baselineWindow;
 let graphMcpAppId = "e8c77dc2-69b3-43f4-bc51-3213c9d915b4";
+// Covers /admin and deprecated /enterprise. Optional split: Scopes has "MCP.Server.Access" = /admin.
+// Client-side transport rows (client app's own AppId, RequestUri under mcp.svc.cloud.microsoft) are not matched here.
 // Define sensitive endpoint patterns (no leading / — matched against extracted API path)
 let sensitivePatterns = dynamic([
     "roleManagement", "identityGovernance", "identity/conditionalAccess",
@@ -233,6 +237,7 @@ let baselineWindow = 14d;
 let recentStart = endTime - recentWindow;
 let baselineStart = endTime - baselineWindow;
 let graphMcpAppId = "e8c77dc2-69b3-43f4-bc51-3213c9d915b4";
+// Keep this on the server AppId only. Do NOT widen to client app IDs: their transport rows (POST to mcp.svc.cloud.microsoft) are chatty and would inflate volume.
 let spikeThreshold = 3.0; // 3x daily average
 let minBaselineDays = 3;  // Require at least 3 days of history
 // Build per-user daily volume baseline (14 days, excluding last 1 day)
@@ -386,6 +391,7 @@ let baselineWindow = 14d;
 let recentStart = endTime - recentWindow;
 let baselineStart = endTime - baselineWindow;
 let graphMcpAppId = "e8c77dc2-69b3-43f4-bc51-3213c9d915b4";
+// Keep this on the server AppId only. Do NOT widen to client app IDs: transport rows would skew the error rate.
 let errorRateThreshold = 0.30; // 30% error rate triggers regardless
 let spikeMultiplier = 2.0;    // 2x baseline error rate triggers
 // Build error rate baseline
@@ -774,6 +780,7 @@ let endTime = now() - delay;
 let recentWindow = 1d;
 let recentStart = endTime - recentWindow;
 let graphMcpAppId = "e8c77dc2-69b3-43f4-bc51-3213c9d915b4";
+// Server AppId (covers /admin and /enterprise); client-side transport rows are intentionally excluded.
 let azureMcpAppId = "1950a258-227b-4e31-a9cf-717495945fc2";
 let triageMcpAppId = "6574a0f8-d39b-4090-abbe-6c64ec9003f0";
 // Graph MCP activity

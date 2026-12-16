@@ -616,11 +616,11 @@ graph_exposure_perimeter({ targetName: "azure-openai" })
 // Result: User "user@domain.com" has permissions
 
 // Step 2: Get full permission inventory
-microsoft_graph_get({ endpoint: "/v1.0/users/{userId}/memberOf" })
+microsoft_graph_get({ relativeUrl: "/v1.0/users/{userId}/memberOf" })
 
 // Step 3: Check for PIM eligibility
 microsoft_graph_get({ 
-  endpoint: "/v1.0/roleManagement/directory/roleEligibilityScheduleInstances?$filter=principalId eq '{userId}'"
+  relativeUrl: "/v1.0/roleManagement/directory/roleEligibilityScheduleInstances?$filter=principalId eq '{userId}'"
 })
 ```
 

@@ -577,12 +577,16 @@ Official Microsoft/Azure documentation search and code samples:
 - **Documentation**: https://learn.microsoft.com/en-us/training/support/mcp-get-started
 
 ### Microsoft Graph MCP
-Azure AD and Microsoft 365 API integration:
-- **mcp_microsoft_mcp_microsoft_graph_suggest_queries**: Find Graph API endpoints using natural language intent descriptions
-- **mcp_microsoft_mcp_microsoft_graph_get**: Execute Graph API calls (MUST call suggest_queries first to get correct endpoints)
-- **mcp_microsoft_mcp_microsoft_graph_list_properties**: Explore entity schemas when RAG examples are insufficient
+Azure AD and Microsoft 365 API integration through the `Graph-mcp-server` entry. Endpoint: `https://mcp.svc.cloud.microsoft/admin` (the older `/enterprise` endpoint is deprecated). Microsoft's own name for it is *MCP Server for IT Admins*; this repo keeps calling it Graph MCP.
+- **Graph-mcp-server-microsoft_graph_suggest_queries**: Find Graph API endpoints using natural language intent descriptions
+- **Graph-mcp-server-microsoft_graph_get**: Execute Graph API calls (MUST call suggest_queries first to get correct endpoints). The parameter is `relativeUrl`
+- **Graph-mcp-server-microsoft_graph_list_properties**: Explore entity schemas when RAG examples are insufficient
+- **Graph-mcp-server-request_access**: Ask for a delegated scope the token does not have yet. It prompts the user to sign in; it does not grant consent. Use it only after an admin has added and consented the scope on the app registration, then retry the read once (a fresh sign-in alone did not refresh the token scopes in one lab tenant). Never request scopes to widen access on your own
 - **Critical Workflow**: ALWAYS call `suggest_queries` before `get` - never construct URLs from memory. Resolve template variables before making final API calls
-- **Documentation**: Built-in Graph MCP integration
+- **Identity and scope**: runs as the signed-in user; only the delegated scopes consented on your own app registration apply (README, "Graph MCP"). A `403` names the missing scope or means the user lacks the role
+- **Read-only by allow-list**: the templates expose only the tools above. The server also has `post`/`put`/`patch`/`delete` tools; do not enable them, per the remediation policy
+- **Not supported**: mail APIs (for example `/me/messages`) return `501`; use Work IQ
+- **Documentation**: https://learn.microsoft.com/en-us/graph/mcp-server/overview
 
 ### Sentinel Heatmap MCP (Custom Visualization)
 Interactive heatmap visualization for Sentinel security data, rendered inline in VS Code chat:

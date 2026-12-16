@@ -154,7 +154,7 @@ The slicer prefers the `## PRERENDERED` copy when a section name also exists as 
 5. **ALWAYS use `create_file` for markdown reports** (never use terminal commands)
 6. **ALWAYS sanitize PII** from saved reports — use generic placeholders for real rule names, workspace names, and tenant GUIDs in committed files
 7. **Read scratchpad + SKILL-report.md** before rendering — the scratchpad is the sole data source
-8. **Custom Detections may be SKIPPED** — the Graph API requires `CustomDetection.Read.All` which needs admin consent. If skipped, the report notes this and shows AR-only analysis. Do NOT treat SKIPPED as an error — it's a graceful degradation
+8. **Custom Detections may be SKIPPED** — the Graph API requires `CustomDetection.Read.All` which needs admin consent. If skipped, the report notes this and shows AR-only analysis. Do NOT treat SKIPPED as an error — it's a graceful degradation. (The scan reads them with `Invoke-MgGraphRequest`. Graph MCP can also read them when `CustomDetection.Read.All` is consented on your Graph MCP app registration, observed in one lab tenant; without it that call returns 403 naming the scope. The pipeline's route is unchanged.)
 
 ### Prerequisites
 

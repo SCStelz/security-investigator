@@ -766,9 +766,9 @@ Use these when the user asks follow-up questions after a report is generated (e.
 | **3. CSL vendor/activity** | Which rules reference a CEF vendor, product, or activity? | `az rest` + JMESPath | "rules for Palo Alto TRAFFIC", "which rules use CommonSecurityLog" |
 | **4. Full rule query dump** | Export all enabled rule queries for manual analysis | `az rest` → JSON file | "export all rule queries", "build EventID dependency map" |
 | **5. ASIM parser verification** | Which ASIM parsers consume a table slated for migration? | `az rest` + regex match for `_Im_`/`_ASim_` patterns | "ASIM dependency", "do parsers use this table" |
-| **6. Custom Detection rules** | Inventory CD rules via Graph API (query text, schedule, last run) | PowerShell `Invoke-MgGraphRequest` (NOT Graph MCP — scope `CustomDetection.Read.All` unavailable via MCP) | "custom detection rules", "CD rules", "lookup custom detections" |
+| **6. Custom Detection rules** | Inventory CD rules via Graph API (query text, schedule, last run) | PowerShell `Invoke-MgGraphRequest` (default; Graph MCP works only with `CustomDetection.Read.All` consented) | "custom detection rules", "CD rules", "lookup custom detections" |
 
-> ⚠️ **Graph MCP limitation:** The Graph MCP server returns 403 for the Custom Detection endpoint (`/beta/security/rules/detectionRules`). Always use `Invoke-MgGraphRequest` via PowerShell terminal. See [SKILL-drilldown.md](SKILL-drilldown.md) and [Q9b-CustomDetectionRules.yaml](queries/phase3/Q9b-CustomDetectionRules.yaml) for the exact endpoint and select fields.
+> ℹ️ **Graph MCP and custom detections:** With `CustomDetection.Read.All` consented on your Graph MCP app registration, reading `/beta/security/rules/detectionRules` through Graph MCP works (observed in one lab tenant: the same 68 rules as `Invoke-MgGraphRequest`). Without it the call returns 403 naming the scope; if you add the scope after first sign-in, call `request_access` once so the token picks it up. The default route stays PowerShell `Invoke-MgGraphRequest` via the terminal, which is also the fallback. See [SKILL-drilldown.md](SKILL-drilldown.md) and [Q9b-CustomDetectionRules.yaml](queries/phase3/Q9b-CustomDetectionRules.yaml) for the exact endpoint and select fields.
 
 ### Also in SKILL-drilldown.md
 
