@@ -724,7 +724,7 @@ The system uses several Model Context Protocol (MCP) servers (the Perception ser
 
 **📖 [Overview](https://learn.microsoft.com/en-us/graph/mcp-server/overview) · [Get started](https://learn.microsoft.com/en-us/graph/mcp-server/get-started)**
 
-Graph MCP is the `Graph-mcp-server` entry in the templates, pointing at `https://mcp.svc.cloud.microsoft/admin` (Microsoft's *MCP Server for IT Admins*). The older `/enterprise` endpoint is deprecated. Every call runs as the **signed-in user**, limited to the delegated scopes consented on your own app registration.
+Graph MCP (Microsoft's *MCP Server for IT Admins*) is the `Graph-mcp-server` entry in the templates, pointing at `https://mcp.svc.cloud.microsoft/admin`. The older `/enterprise` endpoint is deprecated. Every call runs as the **signed-in user**, limited to the delegated scopes consented on your own app registration.
 
 **Tools (read-only allow-list in the templates):** `microsoft_graph_get`, `microsoft_graph_suggest_queries`, `microsoft_graph_list_properties`, `request_access`. The server also has write tools (`_post`, `_put`, `_patch`, `_delete`); they are deliberately not allow-listed, per the repo's read-only remediation policy. Mail APIs return `501` here (use Work IQ).
 
