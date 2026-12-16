@@ -41,7 +41,9 @@ const PLAYBOOK_REFRESH_LIMIT = 50; // per-playbook Sync validates more than the 
 // agents: static, used for chips and for ranking equally good sessions.
 // startable: false = portal-only (the MCP cannot start it), so the tab offers no run button.
 const PLAYBOOKS = {
-    "triage-security-copilot": { portal: "Triage alert", skill: "perception-triage-alert", agents: ["Triage Agent"], kind: "alert", startable: true, hint: "a Defender alert ID" },
+    "triage-security-copilot": { portal: "Triage alert", skill: "perception-triage-alert", agents: ["Triage Agent"], kind: "alert", startable: true, hint: "a Defender alert ID",
+        // Observed limitation (REFERENCE section 3 step 7): automatic Triage Agent runs are not returned by list_sessions, so they can never be cards here.
+        note: "Shows the runs the Perception MCP returns. Automatic Triage Agent runs are not returned by the API, so an alert can be triaged without a card here: its verdict is on the alert itself, and the agent\u2019s reasoning is only in the Defender portal." },
     "investigate-incident": { portal: "Investigate attack", skill: "perception-investigate-attack", agents: ["Attack Investigation Agent"], kind: "incident", startable: true, hint: "a Defender incident number" },
     "analyze-article": { portal: "Extract threat intelligence", skill: "perception-extract-threat-intel", agents: ["Threat Intelligence Agent"], kind: "article", startable: true, hint: "a threat article (title, ID or URL)" },
     "detect-emerging-threats": { portal: "Detect emerging threats", skill: "perception-extract-threat-intel", agents: ["Threat Intelligence Agent", "Detection Authoring Agent"], kind: "article", startable: false, hint: "" },
@@ -562,6 +564,7 @@ export async function loadPerception(repoRoot, { refresh = false, prefs = {} } =
                 skill: meta.skill,
                 agents: meta.agents,
                 startable: meta.startable,
+                note: meta.note || null,
                 newRun: newRunFor(meta),
                 refreshAction: {
                     skill: "perception-session-cache",
