@@ -15,9 +15,11 @@
   //     using the braced form ${NAME} (not ${env:NAME}).
   //   - No ${workspaceFolder}. Local servers start in the workspace root, so use relative paths.
   //   - "tools": ["*"] exposes all of a server's tools. Tool approvals still apply.
+  //     (Graph uses an explicit read-only list instead; see server 2.)
   //
   // Authentication:
-  //   - Sentinel Data Lake, Graph, Triage, Perception: browser sign-in on first use
+  //   - Sentinel Data Lake, Triage, Perception: browser sign-in on first use
+  //   - Graph: browser sign-in through your own app registration (oauthClientId, see server 2)
   //   - KQL Search: GITHUB_TOKEN environment variable (GitHub PAT, public_repo scope)
   //   - Azure MCP Server: Azure CLI sign-in (az login --tenant <tenant_id>)
   //   - Microsoft Learn: none
@@ -48,12 +50,20 @@
     },
 
     // 2. Microsoft Graph — Entra ID identity, devices, risk detections
-    //    Permissions: User.Read.All, Device.Read.All, IdentityRiskEvent.Read.All
+    //    Endpoint: /admin (the older /enterprise endpoint is deprecated).
+    //    Requires YOUR OWN Entra app registration (public client, admin-consented delegated
+    //    read scopes). Replace <GRAPH_MCP_CLIENT_ID> with its Application (client) ID; the
+    //    placeholder fails sign-in until you do. Setup and scope list: README.md, "Graph MCP".
+    //    "tools" is a read-only allow-list on purpose: the server also exposes
+    //    microsoft_graph_post/put/patch/delete, which this repo's remediation policy forbids.
+    //    request_access stays listed because it is how a newly consented scope reaches the token.
     //    Docs: https://learn.microsoft.com/en-us/graph/mcp-server/get-started
     "Graph-mcp-server": {
-      "tools": ["*"],
+      "tools": ["microsoft_graph_get", "microsoft_graph_suggest_queries", "microsoft_graph_list_properties", "request_access"],
       "type": "http",
-      "url": "https://mcp.svc.cloud.microsoft/enterprise"
+      "url": "https://mcp.svc.cloud.microsoft/admin",
+      "oauthClientId": "<GRAPH_MCP_CLIENT_ID>",
+      "oauthPublicClient": true
     },
 
     // 3. Sentinel Triage — Advanced Hunting, Defender XDR incidents/alerts/entities

@@ -420,7 +420,7 @@ python .github/manifests/build_manifest.py
 | **PowerShell 7.0+** | Required for `sentinel-ingestion-report` skill (parallel query execution via `ForEach-Object -Parallel`). [Install](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell). Verify: `$PSVersionTable.PSVersion`. |
 | **Node.js 18+** | Required for KQL Search MCP (`npx`) and building local MCP Apps. [Download](https://nodejs.org/) or install via `winget install OpenJS.NodeJS.LTS` (Windows) / `brew install node` (macOS). |
 | **Microsoft Sentinel** | Log Analytics workspace with data. You'll need the workspace GUID and tenant ID. |
-| **Entra ID Permissions** | If you can query Sentinel in the Azure Portal, you likely have sufficient access. The **Graph MCP server** requires a [one-time tenant provisioning](https://learn.microsoft.com/en-us/graph/mcp-server/get-started?tabs=http%2Cvscode) by an admin. See [MCP Server Setup](#-mcp-server-setup) for detailed per-server requirements. |
+| **Entra ID Permissions** | If you can query Sentinel in the Azure Portal, you likely have sufficient access. The **Graph MCP server** needs a per-tenant Entra app registration with admin-consented delegated permissions, done once by an admin (Cloud Application Administrator or Application Administrator). See [Graph MCP](#2-graph-mcp-microsoft-graph) and [MCP Server Setup](#-mcp-server-setup) for per-server requirements. |
 | **Microsoft.Graph PowerShell** | Required for `detection-authoring` skill (`CustomDetection.ReadWrite.All` — create/update/delete custom detection rules via Graph API). Also used by `sentinel-ingestion-report` skill for rule inventory (`CustomDetection.Read.All` — read-only, degrades gracefully if not installed). `Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`. |
 | **GitHub PAT** | `public_repo` scope — [Create one here](https://github.com/settings/tokens/new). Used by KQL Search MCP. |
 
@@ -518,7 +518,8 @@ cp .copilot/mcp-config.json.template ~/.copilot/mcp-config.json
 ```
 
 Then set a `GITHUB_TOKEN` environment variable ([GitHub PAT](https://github.com/settings/tokens/new), `public_repo` scope) for the KQL Search MCP, and sign in interactively on first use:
-- **Entra ID login** — browser-based auth for Sentinel Data Lake, Graph, and Triage servers
+- **Entra ID login** — browser-based auth for Sentinel Data Lake and Triage servers
+- **Graph MCP — register your own app first.** Replace `<GRAPH_MCP_CLIENT_ID>` in the `Graph-mcp-server` entry with the client ID of your own app registration ([setup](#2-graph-mcp-microsoft-graph)). Until you do, Graph sign-in fails by design; the other servers are unaffected.
 - **Entra ID login for Perception (optional)** — only if you use the `perception-*` skills. The template includes the `perception-mcp` server; delete the entry if your tenant doesn't have Perception.
 
 See [MCP config for the app](#mcp-config-for-the-app) for the full steps, optional MCP Apps and tenant pinning.
@@ -643,7 +644,7 @@ Then:
 2. Run `az login --tenant <tenant_id>` for `azure-mcp-server` (uses `AzureCliCredential`).
 3. Restart the app / CLI and sign in once interactively so OAuth tokens cache for scheduled runs.
 
-**Multi-tenant (optional):** If your account has access to multiple tenants (e.g., guest/B2B or CSP), pin the Sentinel and Graph servers to a specific tenant by adding a header to `sentinel-data-mcp`, `sentinel-triage-mcp`, and `Graph-mcp-server`:
+**Multi-tenant (optional):** If your account has access to multiple tenants (e.g., guest/B2B or CSP), pin the Sentinel servers to a specific tenant by adding a header to `sentinel-data-mcp` and `sentinel-triage-mcp`:
 
 ```json
 "headers": {
@@ -651,7 +652,7 @@ Then:
 }
 ```
 
-Without it, sign-in uses your account's home tenant.
+Without it, sign-in uses your account's home tenant. The header is not documented for the Graph MCP `/admin` endpoint (untested here): Graph is pinned by its single-tenant app registration instead, so each tenant profile needs its own `oauthClientId`.
 
 **Switching between tenants with separate accounts:** the cached OAuth sign-in decides which tenant the hosted servers answer as, so changing `config.json` alone does not switch tenants. To keep one profile per tenant and switch without signing out, see the [Multi-Tenant Setup Guide](docs/multi-tenant-setup.md).
 
@@ -699,7 +700,7 @@ The system uses several Model Context Protocol (MCP) servers (the Perception ser
 | # | Server | MCP URL / Transport | Setup Guide | Key Permissions |
 |---|--------|---------------------|-------------|-----------------|
 | 1 | **Sentinel Data Lake** | `https://sentinel.microsoft.com/mcp/data-exploration` | [Setup](https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-get-started) | Log Analytics Reader |
-| 2 | **Microsoft Graph** | `https://mcp.svc.cloud.microsoft/enterprise` | [Setup](https://learn.microsoft.com/en-us/graph/mcp-server/get-started?tabs=http%2Cvscode) | User.Read.All, Device.Read.All |
+| 2 | **Microsoft Graph** | `https://mcp.svc.cloud.microsoft/admin` | [Setup](https://learn.microsoft.com/en-us/graph/mcp-server/get-started) | Your own app registration + admin-consented delegated read scopes (see the [permission table](#2-graph-mcp-microsoft-graph)) |
 | 3 | **Sentinel Triage** | `https://sentinel.microsoft.com/mcp/triage` | [Setup](https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-triage-tool) | SecurityReader |
 | 4 | **KQL Search** | `npx -y kql-search-mcp` (stdio) | [Setup](https://www.npmjs.com/package/kql-search-mcp) | [GitHub PAT](https://github.com/settings/tokens/new) (`public_repo`) |
 | 5 | **Microsoft Learn** | `https://learn.microsoft.com/api/mcp` | [Setup](https://github.com/MicrosoftDocs/mcp) | None (free) |
@@ -719,32 +720,131 @@ The system uses several Model Context Protocol (MCP) servers (the Perception ser
 - **Sentinel Reader** (recommended) — full investigation capabilities
 - **Sentinel Contributor** — watchlist management (optional)
 
-### 2. MCP Server for Microsoft Graph
+### 2. Graph MCP (Microsoft Graph)
 
-**📖 [Installation Guide](https://learn.microsoft.com/en-us/graph/mcp-server/get-started?tabs=http%2Cvscode)**
+**📖 [Overview](https://learn.microsoft.com/en-us/graph/mcp-server/overview) · [Get started](https://learn.microsoft.com/en-us/graph/mcp-server/get-started)**
 
-**Tools:** `microsoft_graph_suggest_queries`, `microsoft_graph_get`, `microsoft_graph_list_properties`
+Graph MCP is the `Graph-mcp-server` entry in the templates. It now points at `https://mcp.svc.cloud.microsoft/admin`, which Microsoft calls *MCP Server for IT Admins*. The older `/enterprise` endpoint is deprecated and keeps working only for a few months. The server runs every call as the **signed-in user**, limited to the delegated scopes consented on your app registration.
 
-**⚡ One-time tenant provisioning** (requires **Application Administrator** or **Cloud Application Administrator** role):
+**Tools (read-only allow-list in the templates):** `microsoft_graph_get`, `microsoft_graph_suggest_queries`, `microsoft_graph_list_properties`, `request_access`.
+
+The server also exposes write tools (`microsoft_graph_post`, `_put`, `_patch`, `_delete`). They are **deliberately not allow-listed** here: the repo's remediation policy never changes tenant state. `request_access` stays listed because it is how a newly consented scope reaches your token (see [Adding a scope later](#adding-a-scope-later)).
+
+#### Register the Graph MCP app (once per tenant)
+
+An admin (**Cloud Application Administrator** or **Application Administrator**) does this once per tenant and per client app. Every tenant, and every tenant profile in [`docs/multi-tenant-setup.md`](docs/multi-tenant-setup.md), has its own client ID.
+
+1. In the Entra admin center, register an app: **Accounts in this organizational directory only** (single tenant).
+2. Under **Authentication**, add redirect URIs under **Mobile and desktop applications**, never under **Web** (Web makes it a confidential client and sign-in fails with `AADSTS7000218`): `http://localhost` for VS Code and `http://127.0.0.1` for Copilot CLI and the Copilot app. The portal box rejects `http://127.0.0.1`; add it in the app's **Manifest** under `publicClient.redirectUris`, keeping existing entries. One app can hold both.
+3. Under **API permissions**, add the **delegated** Microsoft Graph permissions from the table below, then select **Grant admin consent**. Consent on the app registration page, not at first sign-in: the client only requests `MCP.Server.Access` and `User.Read` when you sign in.
+4. Optional: in **Enterprise applications**, set **Assignment required?** to **Yes** and assign only your investigators.
+5. Put the **Application (client) ID** in your MCP config (`<GRAPH_MCP_CLIENT_ID>`). Keep it out of tracked files.
+
+**Delegated permission baseline (read-only starting point)**
+
+Observed in one lab tenant (Global Administrator, Copilot CLI, 2026-12-16): every Graph call the investigation skills make worked with the 21 core scopes plus `CustomDetection.Read.All`. A less privileged user gets fewer results because the server runs with that user's own roles.
+
+| Group | Scopes | Needed for |
+|---|---|---|
+| **Core (21)** | `MCP.Server.Access`, `User.Read`, `User.Read.All`, `Group.Read.All`, `GroupMember.Read.All`, `Application.Read.All`, `AuditLog.Read.All`, `Policy.Read.All`, `Policy.Read.ConditionalAccess`, `RoleManagement.Read.Directory`, `RoleAssignmentSchedule.Read.Directory`, `RoleEligibilitySchedule.Read.Directory`, `IdentityRiskEvent.Read.All`, `IdentityRiskyUser.Read.All`, `IdentityRiskyServicePrincipal.Read.All`, `SecurityAlert.Read.All`, `SecurityIncident.Read.All`, `UserAuthenticationMethod.Read.All`, `DelegatedPermissionGrant.Read.All`, `Reports.Read.All`, `Device.Read.All` | user, device, app-registration, CA and role investigations |
+| **Recommended** | `CustomDetection.Read.All` | reading custom detections through Graph MCP (`sentinel-ingestion-report`, `mitre-coverage-report`, `detection-authoring` reads). Without it the call returns `403` naming the scope |
+| **Optional, off by default** | `DeviceManagementManagedDevices.Read.All` | Intune `managedDevices` in `computer-investigation`; add only if you use Intune |
+| **Not recommended** | `BitlockerKey.ReadBasic.All`, `Perception.Read.All`, any `*.ReadWrite.*` (including `CustomDetection.ReadWrite.All` and the old `MCP.*ReadWrite` scopes) | recovery-key metadata is better left out by policy; `Perception.Read.All` only returned the caller's own sessions in the lab; write scopes conflict with the read-only policy |
+
+**Create the registration with PowerShell (optional)**
+
+> Reviewed against Microsoft Learn and the cmdlet parameter sets, **not executed against any tenant**. It changes tenant state, so read it and run it deliberately as an admin. It resolves permission IDs by scope value from the Microsoft Graph service principal, so no GUIDs are hard-coded.
 
 ```powershell
-# 1. Install the Entra Beta PowerShell module (v1.0.13+)
-Install-Module Microsoft.Entra.Beta -Force -AllowClobber
+Connect-MgGraph -TenantId '<TENANT_ID>' -Scopes 'Application.ReadWrite.All', 'DelegatedPermissionGrant.ReadWrite.All'
 
-# 2. Authenticate to your tenant
-Connect-Entra -Scopes 'Application.ReadWrite.All', 'Directory.Read.All', 'DelegatedPermissionGrant.ReadWrite.All'
+# Core (21) + CustomDetection.Read.All. Add or remove scopes per the table above.
+$scopes = @(
+  'MCP.Server.Access','User.Read','User.Read.All','Group.Read.All','GroupMember.Read.All',
+  'Application.Read.All','AuditLog.Read.All','Policy.Read.All','Policy.Read.ConditionalAccess',
+  'RoleManagement.Read.Directory','RoleAssignmentSchedule.Read.Directory','RoleEligibilitySchedule.Read.Directory',
+  'IdentityRiskEvent.Read.All','IdentityRiskyUser.Read.All','IdentityRiskyServicePrincipal.Read.All',
+  'SecurityAlert.Read.All','SecurityIncident.Read.All','UserAuthenticationMethod.Read.All',
+  'DelegatedPermissionGrant.Read.All','Reports.Read.All','Device.Read.All','CustomDetection.Read.All'
+)
 
-# 3. Register the MCP Server and grant permissions to VS Code
-Grant-EntraBetaMCPServerPermission -ApplicationName VisualStudioCode
+# Microsoft Graph service principal (well-known appId); look up each scope by value
+$graph = Get-MgServicePrincipal -Filter "appId eq '00000003-0000-0000-c000-000000000000'" -Property 'id,appId,oauth2PermissionScopes'
+$access = foreach ($s in $scopes) {
+  $p = $graph.Oauth2PermissionScopes | Where-Object Value -eq $s
+  if (-not $p) { throw "Delegated scope not found on Microsoft Graph: $s" }
+  @{ Id = $p.Id; Type = 'Scope' }
+}
+
+# Single-tenant public client with both redirect URIs (Mobile and desktop, not Web)
+$app = New-MgApplication -DisplayName 'Graph MCP (investigator)' -SignInAudience 'AzureADMyOrg' `
+  -PublicClient @{ RedirectUris = @('http://localhost', 'http://127.0.0.1') } `
+  -RequiredResourceAccess @(@{ ResourceAppId = $graph.AppId; ResourceAccess = @($access) })
+
+# Service principal + tenant-wide (AllPrincipals) admin consent for the same scopes
+$sp = New-MgServicePrincipal -AppId $app.AppId
+New-MgOauth2PermissionGrant -ClientId $sp.Id -ConsentType 'AllPrincipals' -ResourceId $graph.Id -Scope ($scopes -join ' ')
+
+$app.AppId   # your <GRAPH_MCP_CLIENT_ID>
 ```
 
-> This only needs to be done **once per tenant**. After provisioning, all users in the tenant can use the Graph MCP server by signing in with their own account.
+#### Client configuration
 
-**Permissions (delegated, per-user):**
-- **User.Read.All** — user profiles and authentication methods
-- **UserAuthenticationMethod.Read.All** — MFA methods
-- **Device.Read.All** — device compliance and enrollment
-- **IdentityRiskEvent.Read.All** — Identity Protection risk detections
+Replace `<GRAPH_MCP_CLIENT_ID>` with your Application (client) ID. A placeholder fails sign-in on purpose.
+
+- **Copilot CLI and the GitHub Copilot app (Copilot harness):** use the shipped templates ([`.copilot/mcp-config.json.template`](.copilot/mcp-config.json.template) or [`.mcp.json.template`](.mcp.json.template)). The entry is:
+
+  ```json
+  "Graph-mcp-server": {
+    "tools": ["microsoft_graph_get", "microsoft_graph_suggest_queries", "microsoft_graph_list_properties", "request_access"],
+    "type": "http",
+    "url": "https://mcp.svc.cloud.microsoft/admin",
+    "oauthClientId": "<GRAPH_MCP_CLIENT_ID>",
+    "oauthPublicClient": true
+  }
+  ```
+
+  The user-level `~/.copilot/mcp-config.json` form was tested; a project-level `.mcp.json` honoring `oauthClientId` is untested. In the Copilot app you can instead use **Customize > MCP > Add server** (HTTP, name `Graph-mcp-server`, the URL above, **OAuth Client ID**) and then apply the same `tools` allow-list.
+- **VS Code local agent (aside):** the local harness uses `servers` and a nested `oauth` object: `"Graph-mcp-server": { "type": "http", "url": "https://mcp.svc.cloud.microsoft/admin", "oauth": { "clientId": "<GRAPH_MCP_CLIENT_ID>" } }`. VS Code's own sign-in flow was not tested here.
+
+Keeping the server key `Graph-mcp-server` means tool names stay `Graph-mcp-server-microsoft_graph_*` and no skill changes.
+
+#### Adding a scope later
+
+A fresh sign-in alone did **not** change the token scopes the server reported (observed in one lab tenant). The sequence that worked:
+
+1. Add the delegated scope to the app registration.
+2. Grant admin consent.
+3. Have the agent call the server's `request_access` tool naming that scope. It shows an interactive sign-in prompt that refreshes the token.
+4. Retry the read once.
+
+Keep consent decisions with an admin and never consent blindly: `request_access` can ask for any delegated scope.
+
+#### Not supported
+
+Mail APIs (for example `/me/messages`) return `501` on this server; use Work IQ for mail. No skill in this repo calls mail through Graph MCP.
+
+#### Migrating from `/enterprise`
+
+1. Register the app (above). If you reuse an existing custom app, its redirect URIs must match the table in Learn; the VS Code default app is not supported.
+2. For each `MCP.<permission>` you used before, add Graph delegated `<permission>` (for example `MCP.User.Read.All` becomes `User.Read.All`), plus `MCP.Server.Access` and `User.Read`, then grant admin consent.
+3. Change the `Graph-mcp-server` entry to the `/admin` URL, add `oauthClientId` and `oauthPublicClient`, and sign in again.
+4. Verify with a read question, such as how many users are in the tenant.
+5. After every client is migrated, remove the old `MCP.*` grants. Learn's *Migrate* section has a Microsoft Graph PowerShell script that deletes only the grants on the old server: [Migrate from Microsoft MCP Server for Enterprise](https://learn.microsoft.com/en-us/graph/mcp-server/get-started#migrate-from-microsoft-mcp-server-for-enterprise). The legacy `Grant-EntraBetaMCPServerPermission` provisioning (Microsoft.Entra.Beta) is no longer used.
+
+Monitoring changed too: see [`mcp-usage-monitoring`](.github/skills/mcp-usage-monitoring/SKILL.md) for the new `Scopes` marker and the client-side transport rows.
+
+#### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Invalid scope error | The client still has the `/enterprise` setup. Remove the server entry, add it again with the `/admin` URL, and sign in again. |
+| `AADSTS50011` redirect URI mismatch | Add the client's redirect URI under **Mobile and desktop applications** (`http://127.0.0.1` through the manifest). |
+| `AADSTS7000218` client secret required | A redirect URI is under **Web**. Move it to **Mobile and desktop applications**. |
+| `AADSTS65001` consent required | Grant admin consent on the app's **API permissions** page. |
+| `AADSTS650057` invalid resource | The client is not using your own client ID, or the app lacks `MCP.Server.Access` and `User.Read`. |
+| `403` naming a scope after you consented it | Run the [`request_access` sequence](#adding-a-scope-later), then retry once. |
+| `403` and no scope named | The signed-in user lacks the Entra role for that call. |
 
 ### 3. Microsoft Sentinel Triage MCP Server
 

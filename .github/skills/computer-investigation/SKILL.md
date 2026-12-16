@@ -214,7 +214,7 @@ When a user requests a computer security investigation:
 2. **Run Parallel Queries:**
    - Batch 1: 8 Sentinel/Advanced Hunting queries (device sign-ins, alerts, process events, network, files, incidents)
    - Batch 2: 5 Defender API queries (machine details, logged-on users, alerts, vulnerabilities, recommendations)
-   - Batch 3: 3 Graph queries (device details, compliance, BitLocker keys if needed)
+   - Batch 3: 3 Graph queries (device details, compliance, BitLocker keys if needed). BitLocker keys and Intune `managedDevices` need extra consented scopes that are not in the baseline; fall back to Defender/TVM when they return `403`
 
 3. **Export & Report (Mode-Dependent):**
    - **Mode 1 (Inline):** Render analysis directly in chat using the [Markdown Report Template](#markdown-report-template) as a guide
@@ -798,12 +798,13 @@ mcp_microsoft_mcp_microsoft_graph_get("/v1.0/devices/<DEVICE_OBJECT_ID>/register
 ```
 mcp_microsoft_mcp_microsoft_graph_get("/v1.0/informationProtection/bitlocker/recoveryKeys?$filter=deviceId eq '<DEVICE_ID>'")
 ```
-**NOTE**: Requires `BitLockerKey.Read.All` permission
+**NOTE**: Requires `BitlockerKey.ReadBasic.All` (metadata only), which is **not** in the recommended Graph MCP scope baseline. Without it the call returns `403`; skip this step and rely on Defender/TVM context.
 
 ### Step 5: Get Intune Device Details (if MDM enrolled)
 ```
 mcp_microsoft_mcp_microsoft_graph_get("/v1.0/deviceManagement/managedDevices?$filter=deviceName eq '<DEVICE_NAME>'&$select=id,deviceName,managedDeviceOwnerType,complianceState,managementAgent,lastSyncDateTime,osVersion,azureADRegistered,azureADDeviceId,deviceEnrollmentType,deviceCategoryDisplayName,serialNumber,userPrincipalName")
 ```
+**NOTE**: Requires `DeviceManagementManagedDevices.Read.All`, which is optional and off by default in the Graph MCP scope baseline (observed `403` in one lab tenant). If it is not consented, fall back to Defender (`DeviceInfo`, TVM) for compliance and enrollment context and state that the Intune view was unavailable.
 
 ---
 
