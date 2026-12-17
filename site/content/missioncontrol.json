@@ -96,7 +96,7 @@
       "caption": "Perception tab: one card per input, grouped by lane and playbook, with verdicts and one-click drill-downs.",
       "points": [
         "Sync your Perception findings through the Perception MCP: one card per incident, alert, article or identity, showing the best finished session with duplicates, failed and in-progress runs hidden.",
-        "Sessions are grouped by playbook into SOC, Threat-led and Exposure lanes, with verdict filters for triage results.",
+        "Sessions are grouped by playbook into SOC, Threat-led and Exposure lanes, with verdict filters for triage results and a Reports toggle that keeps only sessions with a saved report.",
         "Open saved reports, pull the full session, or drill into the next skill with one click. Cached sessions start nothing and cost nothing.",
         "New runs are always confirm-first and show the Perception cost. Active-testing playbooks are read-only."
       ]
