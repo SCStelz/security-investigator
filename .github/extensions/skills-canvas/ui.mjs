@@ -4688,7 +4688,7 @@ let percCollapsed = new Set();   // "lane:<id>" and "pb:<id>" the analyst folded
 try {
   percMine = localStorage.getItem("mc.perception.mine") === "1";
   percPartial = localStorage.getItem("mc.perception.partial") === "1";
-    percReports = localStorage.getItem("mc.perception.reports") === "1";
+  percReports = localStorage.getItem("mc.perception.reports") === "1";
   const pvl = JSON.parse(localStorage.getItem("mc.perception.verdicts") || "[]");
   if (Array.isArray(pvl)) percVerdicts = new Set(pvl.map(String).filter(function (k) { return ["tp", "fp", "benign", "inc"].indexOf(k) >= 0; }));
   const pcl = JSON.parse(localStorage.getItem("mc.perception.collapsed") || "[]");
