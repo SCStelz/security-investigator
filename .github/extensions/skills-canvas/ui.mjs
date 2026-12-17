@@ -962,6 +962,7 @@ export function renderPage(prefs = {}) {
           <input class="psearch" id="pSearch" placeholder="Search sessions…" />
           <button class="btn ghost" id="pMine" title="Only sessions you started (your initiator id is guessed from sessions your skills indexed on this machine)">👤 Mine</button>
           <button class="btn ghost" id="pPartial" title="Also show sessions that finished but are missing reports or carry coverage warnings">◐ Partial</button>
+          <button class="btn ghost" id="pReports" title="Only sessions with a saved report (full session data pulled into reports/perception)">📄 Reports</button>
           <button class="btn ghost pending" id="pPending" style="display:none" title=""></button>
           <button class="btn" id="pSync" title="Fetch new Perception sessions and validate the newest 25 (read-only, no Perception charge)">⟳ Sync</button>
         </div>
@@ -4678,6 +4679,7 @@ let percSig = "";
 let percLoading = false;
 let percMine = false;
 let percPartial = false;
+let percReports = false;
 let percSearch = "";
 let percVerdicts = new Set();    // active verdict filters: "tp" | "fp" | "benign" | "inc" (triage cards only)
 let percSelected = new Set();    // session ids ticked for a bulk Pull full session
@@ -4686,6 +4688,7 @@ let percCollapsed = new Set();   // "lane:<id>" and "pb:<id>" the analyst folded
 try {
   percMine = localStorage.getItem("mc.perception.mine") === "1";
   percPartial = localStorage.getItem("mc.perception.partial") === "1";
+  percReports = localStorage.getItem("mc.perception.reports") === "1";
   const pvl = JSON.parse(localStorage.getItem("mc.perception.verdicts") || "[]");
   if (Array.isArray(pvl)) percVerdicts = new Set(pvl.map(String).filter(function (k) { return ["tp", "fp", "benign", "inc"].indexOf(k) >= 0; }));
   const pcl = JSON.parse(localStorage.getItem("mc.perception.collapsed") || "[]");
@@ -4745,6 +4748,7 @@ function percVisible(it) { return percMatch(it, false); }
 function percMatch(it, ignoreVerdict) {
   if (it.quality === "partial" && !percPartial) return false;
   if (percMine && !it.mine) return false;
+  if (percReports && !(it.reports && it.reports.length > 0)) return false;
   if (!ignoreVerdict && percVerdicts.size && VERDICT_PLAYBOOKS.indexOf(it.playbook) >= 0 && !percVerdicts.has(percVerdictKey(it))) return false;
   if (percSearch) {
     const hay = [it.title, it.subtitle, it.inputValue, it.playbookName, it.initiator, it.sessionId, it.summary, it.verdict && it.verdict.classification].join(" ").toLowerCase();
@@ -4839,6 +4843,7 @@ function renderPercHead() {
   const vb = document.getElementById("pPending");
   document.getElementById("pMine").classList.toggle("on", percMine);
   document.getElementById("pPartial").classList.toggle("on", percPartial);
+  document.getElementById("pReports").classList.toggle("on", percReports);
   if (!P || !P.hasCache) {
     el.className = "pcache";
     el.innerHTML = "No Perception session cache yet. Click <b>Sync</b> to build it through the Perception MCP (read-only, no Perception charge).";
@@ -5049,6 +5054,7 @@ function buildPercOther(other) {
   lane.appendChild(h);
   if (folded) return lane;
   other.forEach(function (pb) {
+    if (percReports) return;
     const items = (pb.items || []).filter(function (it) {
       if (percMine && !it.mine) return false;
       if (percSearch && [it.title, it.playbookName, it.initiator, it.sessionId].join(" ").toLowerCase().indexOf(percSearch) < 0) return false;
@@ -5078,7 +5084,7 @@ function buildPercOther(other) {
 function buildPercVerdictPills(lane) {
   const el = document.createElement("div");
   el.className = "vpills";
-  // Counts honor Mine / Partial / search but not the verdict filter itself, so every pill shows what it would reveal.
+  // Counts honor Mine / Partial / Reports / search but not the verdict filter itself, so every pill shows what it would reveal.
   const counts = { tp: 0, fp: 0, inc: 0, benign: 0 };
   let any = 0;
   (lane.playbooks || []).forEach(function (pb) {
@@ -5186,6 +5192,11 @@ document.getElementById("pMine").onclick = function () {
 document.getElementById("pPartial").onclick = function () {
   percPartial = !percPartial;
   try { localStorage.setItem("mc.perception.partial", percPartial ? "1" : "0"); } catch (e) {}
+  renderPerception();
+};
+document.getElementById("pReports").onclick = function () {
+  percReports = !percReports;
+  try { localStorage.setItem("mc.perception.reports", percReports ? "1" : "0"); } catch (e) {}
   renderPerception();
 };
 document.getElementById("pSearch").addEventListener("input", function (e) { percSearch = e.target.value.trim().toLowerCase(); renderPerception(); });
