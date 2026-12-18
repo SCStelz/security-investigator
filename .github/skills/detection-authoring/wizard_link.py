@@ -297,7 +297,7 @@ KQL_FENCE = re.compile(r"^[ \t]*```kql[ \t]*\r?\n(.*?)^[ \t]*```", re.S | re.I |
 # (message, character offset) or None. Add a rule here only for a defect verified against real telemetry.
 _XML_TOKENS = re.compile(r"<\s*/?\s*(?:Exec|Command|Arguments|Actions|LogonTrigger|RegistrationInfo)\b|\bparse_xml\s*\(", re.I)
 _JSON_ACCESS = re.compile(r"\b(?:parse_json|todynamic)\s*\([^)]*TaskContent|\bActions\s*\.|\.\s*Exec\b|\[\s*['\"]Actions['\"]", re.I)
-_RUN_TAIL = r"\\+software\\+microsoft\\+windows\\+currentversion\\+run"
+_RUN_TAIL = r"\\+software\\+(?:\(\?:wow6432node\\+\)\?|wow6432node\\+)?microsoft\\+windows\\+currentversion\\+run"
 # HKCU anchored directly to ...\Run, either literally or as one alternative of a group that closes right before it
 _HKCU_NO_SID = re.compile(r"(?:hkey_current_user|hkcu)" + _RUN_TAIL
                           + r"|\((?:[^()]*\|)?(?:hkey_current_user|hkcu)(?:\|[^()]*)?\)" + _RUN_TAIL, re.I)
@@ -757,6 +757,15 @@ def _selftest_lint() -> None:
     hk_alt_sid = r'DeviceRegistryEvents | where RegistryKey matches regex @"(?i)^(?:hkey_current_user|hkcu)(\\s-[0-9-]+)?\\software\\microsoft\\windows\\currentversion\\run$"'
     assert [x["rule"] for x in lint_kql(hk_alt)] == ["hkcu-run-key-no-sid"] and lint_kql(hk_alt_sid) == [], (lint_kql(hk_alt), lint_kql(hk_alt_sid))
     assert lint_kql('DeviceProcessEvents | where ProcessCommandLine has_any ("HKLM", "HKCU", "HKEY_CURRENT_USER")') == []
+    # grouped alternation where only HKEY_USERS carries the SID, with an optional Wow6432Node and RunOnce tail
+    hk_grp = r'DeviceRegistryEvents | where RegistryKey matches regex @"(?i)^(?:HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER|HKEY_USERS\\[^\\]+)\\software\\(?:wow6432node\\)?microsoft\\windows\\currentversion\\run(?:once)?$"'
+    assert [x["rule"] for x in lint_kql(hk_grp)] == ["hkcu-run-key-no-sid"], lint_kql(hk_grp)
+    hk_grp_ok = r'DeviceRegistryEvents | where RegistryKey matches regex @"(?i)^(?:HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER\\[^\\]+|HKEY_USERS\\[^\\]+)\\software\\(?:wow6432node\\)?microsoft\\windows\\currentversion\\run(?:once)?$"'
+    assert lint_kql(hk_grp_ok) == [], lint_kql(hk_grp_ok)
+    hk_wow = r'DeviceRegistryEvents | where RegistryKey matches regex @"(?i)^hkcu\\software\\wow6432node\\microsoft\\windows\\currentversion\\run$"'
+    assert [x["rule"] for x in lint_kql(hk_wow)] == ["hkcu-run-key-no-sid"], lint_kql(hk_wow)
+    hk_hklm = r'DeviceRegistryEvents | where RegistryKey matches regex @"(?i)^(?:HKEY_LOCAL_MACHINE|HKEY_USERS\\[^\\]+)\\software\\microsoft\\windows\\currentversion\\run$"'
+    assert lint_kql(hk_hklm) == [], lint_kql(hk_hklm)  # no HKCU branch, nothing to say
 
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
