@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-18T00:24:16Z'
+generated: '2026-12-18T17:22:37Z'
 valid_domains:
 - admin
 - cloud
@@ -1377,6 +1377,20 @@ queries:
   - T1016
   - T1102.001
   - T1105
+- title: NIK C2 — AI-Enabled Windows Command-and-Control Framework Threat Hunts
+  path: queries/threat-intelligence/2026-10/nik_c2_ai_enabled_c2_framework_hunts.md
+  domains:
+  - endpoint
+  mitre:
+  - T1036.005
+  - T1547.001
+  - T1113
+  - T1115
+  - T1563.002
+  - T1496.004
+  - T1071.001
+  - T1573
+  - T1008
 - title: Storm-3285 — Entra ID to AWS Federation Abuse Hunts
   path: queries/threat-intelligence/2026-10/storm_3285_entra_to_aws_federation_abuse.md
   domains:
@@ -1505,6 +1519,16 @@ queries:
   - T1649
   - T1567.004
   - T1041
+- title: Email Threat Landscape, November 2026 — Phishing Exposure Hunts
+  path: queries/threat-intelligence/2026-12/email_threat_landscape_november_2026_hunts.md
+  domains:
+  - email
+  mitre:
+  - T1566.001
+  - T1566.002
+  - T1684.002
+  - T1056.003
+  - T1497.002
 - title: Obsidian Sandstorm — Spoofed GitHub Repositories and the requireObject.js JavaScript Backdoor Hunts
   path: queries/threat-intelligence/2026-12/obsidian_sandstorm_github_requireobject_backdoor.md
   domains:
@@ -1611,6 +1635,19 @@ queries:
   - T1105
   - T1048.002
   - T1030
+- title: ShadowWraith (Storm-2453) — In-Memory .NET Backdoor Threat Hunts
+  path: queries/threat-intelligence/2026-12/shadowwraith_storm_2453_dotnet_backdoor_hunts.md
+  domains:
+  - endpoint
+  mitre:
+  - T1071.001
+  - T1027.004
+  - T1027.008
+  - T1027.013
+  - T1140
+  - T1132
+  - T1573.001
+  - T1573.002
 - title: Storm-0940 (ORB07) — Password Spraying, OAuth Persistence and Credential-Theft Threat Hunts
   path: queries/threat-intelligence/2026-12/storm_0940_orb07_spray_oauth_persistence_credential_theft.md
   domains:
