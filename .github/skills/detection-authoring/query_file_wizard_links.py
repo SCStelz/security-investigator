@@ -21,6 +21,8 @@ IDs look like `identity/aitm_threat_detection.md#3` (file relative to queries/, 
 --emit-json writes every converted query (id, schedule, final KQL, and test_kql = the same query widened to ago(30d) for a
 real execution test) so it can be executed in Advanced Hunting before the
 links are applied; --exclude-file takes a text file of IDs (one per line) to leave out.
+Queries that already carry a valid link are skipped, so they are NOT in the emitted list (it can be empty): to emit
+them for a test run without touching the file, use `--dry-run --refresh --emit-json <file>`.
 --check verifies instead of writing: every cd_ready query must carry a link that decodes.
 """
 from __future__ import annotations
@@ -878,6 +880,11 @@ def main() -> int:
                  "columns": [a.get("column") or a["identifier"][:1].upper() + a["identifier"][1:] for a in r["rule"]["impactedAssets"]]}
                 for r in all_results if r["status"] == "ok"]
         Path(args.emit_json).write_text(json.dumps(emit), encoding="utf-8")
+        skipped_existing = sum(1 for r in all_results if r["status"] == "existing")
+        if skipped_existing:
+            print(f"note: {skipped_existing} quer{'y' if skipped_existing == 1 else 'ies'} already carry a valid link and "
+                  f"{'was' if skipped_existing == 1 else 'were'} not emitted; use --dry-run --refresh --emit-json <file> "
+                  f"to emit them (nothing is written to the query file)")
         if args.chunk:
             stem = Path(args.emit_json)
             parts: list[list[dict]] = [[]]
