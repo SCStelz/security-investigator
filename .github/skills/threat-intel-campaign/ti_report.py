@@ -282,10 +282,36 @@ def profile_title(text: str) -> tuple[str | None, str | None]:
     if not m:
         return None, None
     title = re.sub(r"[*_`]", "", m.group(1)).strip()
-    mm = re.match(r"((?:Actor|Tool|Activity|Vulnerability|Threat|Technique|Malware) (?:Profile|Report|Analysis))\s*[:\-–—]\s*(.+)$", title, re.I)
+    mm = re.match(r"((?:Actor|Tool|Activity|Vulnerability|OSINT|Threat Intelligence|Threat|Technique|Malware) (?:Profile|Report|Analysis))\s*[:\-–—]\s*(.+)$", title, re.I)
     if mm:
         return mm.group(1), mm.group(2).strip()
     return None, title
+
+
+def normalize_url(url: str) -> str:
+    u = re.sub(r"^https?://(www\.)?", "", url.strip().strip("<>()[]\"'.,;").lower())
+    return re.split(r"[?#]", u)[0].rstrip("/")
+
+
+def source_urls(text: str, region: int = 3000) -> set[str]:
+    """Normalized URLs of the report's own source (Input URL / Source Reports header lines)."""
+    out = set()
+    for ln in text[:region].splitlines():
+        if re.match(r"\*\*(?:input url|source reports?|source url|source)\b", ln, re.I):
+            out.update(normalize_url(u) for u in re.findall(r"https?://[^\s)>\]\"']+", ln))
+    return {u for u in out if "/" in u}
+
+
+def dominant_names(text: str, names: list[str], *, min_mentions: int = 8, ratio: float = 2.0) -> list[str]:
+    """The one name that the report is clearly about: mentioned at least `min_mentions` times and `ratio` times more
+    often than the next candidate. Reports that list several tools in similar proportion have none."""
+    counts = sorted(((len(re.findall(r"(?<![A-Za-z0-9])" + re.escape(n) + r"(?![A-Za-z0-9])", text, re.I)), n)
+                     for n in names if not is_generic(n) and not ACTOR.fullmatch(n)), reverse=True)
+    if not counts or counts[0][0] < min_mentions:
+        return []
+    if len(counts) == 1 or counts[0][0] >= ratio * counts[1][0]:
+        return [counts[0][1]]
+    return []
 
 
 ALIAS_PATTERN = re.compile(r"(?:also known as|a\.?k\.?a\.?|tracked as|overlaps? with|aliases?:?|formerly (?:known as|tracked as))\s*:?\s*([^.\n;]{2,120})", re.I)
@@ -370,6 +396,8 @@ def parse_report(text: str, *, max_header_bytes: int = HEADER_BYTES, extra_names
         "cves": sorted(extract_cves(text)),
         "mitre": sorted(extract_mitre(text)),
         "names": extract_names(text, extra_names),
+        "dominantNames": dominant_names(text, extract_names(text, extra_names)["other"]),
+        "sourceUrls": sorted(source_urls(text)),
     }
 
 
@@ -380,7 +408,10 @@ HEADER_FIELD = re.compile(r"^\*\*([A-Za-z ]+):\*\*\s*(.*?)\s*$")
 
 
 def parse_campaign_file(path: str | Path) -> dict:
-    text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+    return parse_campaign_text(Path(path).read_text(encoding="utf-8-sig", errors="replace"), str(path))
+
+
+def parse_campaign_text(text: str, path: str) -> dict:
     head = {}
     title = None
     for ln in text.splitlines()[:30]:
@@ -399,6 +430,7 @@ def parse_campaign_file(path: str | Path) -> dict:
         "title": title or "",
         "keywords": head.get("keywords", ""),
         "source": head.get("source", ""),
+        "sourceUrls": sorted({normalize_url(u) for u in re.findall(r"https?://[^\s)>\]\"']+", head.get("source", ""))} - {""}),
         "tables": head.get("tables", ""),
         "mitre": sorted(extract_mitre(head.get("mitre", ""))),
         "iocs": whole,

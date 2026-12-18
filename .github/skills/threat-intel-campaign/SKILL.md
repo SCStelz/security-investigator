@@ -270,16 +270,16 @@ python .github/skills/threat-intel-campaign/ti_source_date.py resolve --from-rep
 - **Dedup:** the URL is usually absent, so run the deterministic helper on the TI report (it matches the **threat/actor/tool names, CVEs, IOCs and MITRE techniques**, not the URL) against every campaign in `queries/**`, plus campaigns written earlier in this run:
 
   ```powershell
-  python .github/skills/threat-intel-campaign/dedup_check.py <TI report> [--batch-state temp/ti_batch_state.json] [--extra-file <path> ...] [--name <tool or campaign name> ...] [--extend]
+  python .github/skills/threat-intel-campaign/dedup_check.py <TI report> [--batch-state temp/ti_batch_state.json] [--include-branches] [--extra-file <path> ...] [--name <tool or campaign name> ...] [--extend]
   ```
 
   | Verdict (exit) | Meaning | Action |
   |---|---|---|
   | `none` (0) | Nothing in common | Build |
-  | `partial` (10) | Companions only: the same actor, a few shared IOCs, similar techniques | Build, and cite the listed files under *References → Companion files* |
-  | `overlaps` (20) | A tool/campaign/vulnerability name from the report is in an existing file's title or Keywords, a CVE is in its header, or ≥ 2 IOCs and ≥ 30% of the report's IOCs are shared | `overlap_action`: skip (record `reason: "overlaps <file>"`) or extend that file |
+  | `partial` (10) | Companions only: tools or an actor mentioned in Keywords, a few shared IOCs, similar techniques | Build, and cite the listed files under *References → Companion files* |
+  | `overlaps` (20) | The **same input or subject** is already covered: the report's source URL or profile title is in an existing file's `**Source:**`; the profile's subject name (or the actor of an *Actor Profile*) is in that file's **title**; one tool mentioned far more than any other (≥ 8 times, ≥ 2× the next) is in a title; a CVE is in the file's header; or ≥ 2 IOCs and ≥ 30% of the report's IOCs are shared | `overlap_action`: skip (record `reason: "overlaps <file>"`) or extend that file |
 
-  An **actor name alone is never an overlap**: one actor commonly has several distinct campaigns (the corpus has three Sapphire Sleet files). Dual-use tools and techniques (`AnyDesk`, `PowerShell`, `ClickFix`, ...) are ignored by design; pass a name with `--name` when it really identifies the family. Unmerged campaigns from earlier runs are passed with `--extra-file`/`--batch-state` (the script reads files only and never calls git). `dedup_check.py corpus-check` re-runs the helper over the committed files for calibration.
+  Incidental names never overlap: the tools listed in a report's Tools section, an actor merely mentioned, or a dual-use tool (`AnyDesk`, `PowerShell`, `curl`, ...) only make a file a companion. An article that names several tools in similar proportion (for example a survey of AI-assisted attacks) therefore comes out `partial` even when one of them has its own campaign file. Pass `--name` when a name really identifies the family. The helper reads files: `--batch-state` resolves the run's `slug` entries (and any `.md` paths) to files; `--include-branches` (opt-in, read-only `git for-each-ref`/`merge-base`/`diff --name-only`/`show`, nothing is checked out, written or fetched) also reads campaign files that exist only on other local `ti-campaign/*` branches; `--extra-file` takes explicit paths. `dedup_check.py corpus-check` re-runs the helper over the committed files for calibration.
 - **Gate:** apply the Huntability Rubric to the TI report. G1 is normally PASS (Perception only drafts detections for observed behavior); **G2 still needs verification** against ingested tables (see C5). Record `reason` as usual.
 
 ### C5 — Convert Perception detections into hunts (replaces the *input* half of Phase 4)
@@ -562,7 +562,7 @@ After the structured JSON, emit a **per-article findings summary** that reports 
 | **Parallel Advanced Hunting bursts** | Tenant limit is 45 calls/min; batch ≤ 10 or run sequentially. |
 | Putting real findings/entities in the committed file, OR omitting them from chat | Two separate outputs: campaign file = PII-free reusable hunt; In-Chat Hunt Findings Summary = real hits/FPs/follow-ups (chat only). Don't merge them. |
 | **Using a catalog `createdAt` as the source date** | It can be a bulk-import stamp: a profile created years ago can show a fresh catalog date. Resolve the date with `ti_source_date.py` (C3b); a catalog date is last-resort evidence and never used on an import day. |
-| **Treating an actor-name match as "already covered"** | One actor has several distinct campaigns. `dedup_check.py` makes actor-only matches `partial` (companion), and only a shared tool/campaign/CVE name or IOCs `overlap`. |
+| **Treating an actor-name match as "already covered"** | One actor has several distinct campaigns. `dedup_check.py` makes an actor mentioned in Keywords, or a tool named in a Tools section, a `partial` companion; only the same input/subject (source URL, profile title, subject name or an Actor Profile's actor in a file title), a header CVE or shared IOCs `overlap`. |
 | **Keeping a "requires tuning" or measured-hit rule without re-testing it** | Re-run it in Advanced Hunting, inspect the top hit groups, record keep/tune/defer in `adaptation_notes` (C5 step 2b). |
 | **A rule that parses a JSON field as XML (or the reverse)** | Returns 0 forever. Run `wizard_link.py lint`, then baseline the field shape (C5 step 3). |
 

@@ -47,7 +47,12 @@ def _session_cache():
 
 sc = _session_cache()
 
-DETECTION_COUNT = re.compile(r"(\d+)\s+(?:custom\s+)?(?:detections?|detection rules?|detection proposals?|proposals?|candidates?)\b", re.I)
+NUMBER_WORDS = {w: i for i, w in enumerate(
+    ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+     "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"])}
+DETECTION_COUNT = re.compile(
+    r"\b(\d+|%s)\s+(?:(?:validated|proposed|custom|new|delivered)\s+)*(?:detections?|detection rules?|detection proposals?|proposals?|candidates?)\b"
+    % "|".join(NUMBER_WORDS), re.I)
 
 
 def compact_header(text: str) -> dict:
@@ -62,7 +67,9 @@ def compact_header(text: str) -> dict:
 
 
 def detections_from(summary: str | None) -> int | None:
-    nums = [int(n) for n in DETECTION_COUNT.findall(summary or "")]
+    nums = []
+    for n in DETECTION_COUNT.findall(summary or ""):
+        nums.append(int(n) if n.isdigit() else NUMBER_WORDS[n.lower()])
     return max(nums) if nums else None
 
 
@@ -75,22 +82,36 @@ def best_member(members: list[dict]) -> dict:
 
 def prescreen(title: str | None, files: list[dict]) -> tuple[str, str | None]:
     """Cheap title-only dedup. ('covered?', file) when a tool/campaign-like name of the title is in a campaign's
-    title/Keywords, ('actor-seen', file) for an actor-only match, else ('', None). Final verdict: dedup_check.py."""
+    title/Keywords, ('slug-match?', file) when two words of an external URL's slug are, ('actor-seen', file) for an
+    actor-only match, else ('', None). Only 'covered?' ranks a candidate down; the final verdict is dedup_check.py."""
     if not title:
         return "", None
     ptype, subject = ti_report.profile_title("# " + title)
     subject = subject or title
+    url = re.match(r"https?://[^/\s]+/(\S*)", subject)
+    if url:
+        # An external URL names no tool: only its slug words can, and one shared word proves nothing (two are required).
+        words = {w.lower() for w in re.split(r"[^A-Za-z0-9]+", url.group(1)) if len(w) >= 4 and not w.isdigit()}
+        words = {w for w in words if not ti_report.is_generic(w) and w not in {"blog", "news", "security", "https", "html"}}
+        best = None
+        for pc in files:
+            ident = " | ".join([pc["title"], pc["keywords"]])
+            hits = [w for w in words if dedup_check.word_in(w, ident)]
+            if len(hits) >= 2 and (best is None or len(hits) > best[0]):
+                best = (len(hits), Path(pc["path"]).name)
+        return ("slug-match?", best[1]) if best else ("", None)
     if ti_report.ACTOR.search(subject):
         needles = ti_report.ACTOR.findall(subject)
         kind = "actor-seen"
     else:
         needles = ti_report.distinctive_tokens(subject, strict=len(subject.split()) > 3)
         kind = "covered?"
-    for pc in files:
-        ident = " | ".join([pc["title"], pc["keywords"]])
-        if any(dedup_check.word_in(n, ident) for n in needles):
-            return kind, Path(pc["path"]).name
-    return "", None
+    matches = [pc for pc in files if any(dedup_check.word_in(n, " | ".join([pc["title"], pc["keywords"]])) for n in needles)]
+    if not matches:
+        return "", None
+    # the file that names it in its title is the most informative one to show
+    matches.sort(key=lambda pc: not any(dedup_check.word_in(n, pc["title"]) for n in needles))
+    return kind, Path(matches[0]["path"]).name
 
 
 def rank(cache: dict, *, playbook: str, since: date | None, today: date, max_age_days: int,
@@ -199,6 +220,8 @@ def cmd_selftest(_: argparse.Namespace) -> int:
             ]
             sessions.append({**sess(7, "Actor Profile: Storm-9005", quality="complete"), "id": "00000007-0000-0000-0000-00000000000a"})
             sessions[-1]["articleId"] = "art-5"  # a re-run of article 5: grouped, best member wins
+            sessions.append(sess(8, "https://example.invalid/blog/glowworm-lanternloader-wave", quality="complete"))
+            sessions.append(sess(9, "https://example.invalid/", quality="complete"))
             cache = {"version": 1, "updatedAt": None, "floor": "2026-12-01T00:00:00Z", "newest": None, "run": {},
                      "sessions": {s["id"]: s for s in sessions}}
             sc.save_cache(cache)
@@ -206,11 +229,15 @@ def cmd_selftest(_: argparse.Namespace) -> int:
             q.mkdir(parents=True)
             (q / "glow.md").write_text("# GlowWorm Python RAT Hunts\n\n**Keywords:** GlowWorm, RAT  \n**MITRE:** T1059  \n", encoding="utf-8")
             (q / "s9003.md").write_text("# Earlier Storm-9003 Hunts\n\n**Keywords:** Storm-9003  \n**MITRE:** T1059  \n", encoding="utf-8")
+            (q / "lantern.md").write_text("# GlowWorm Lanternloader Campaign\n\n**Keywords:** GlowWorm, Lanternloader  \n**MITRE:** T1059  \n", encoding="utf-8")
             files = [ti_report.parse_campaign_file(f) for f in sorted(q.rglob("*.md"))]
             rows = rank(cache, playbook="proactive-protection", since=None, today=date(2026, 12, 17), max_age_days=60,
                         files=files, import_days=set())
             by = {r["id8"]: r for r in rows}
-            assert len(rows) == 6, rows  # article 5 collapses its two sessions
+            assert len(rows) == 8, rows  # article 5 collapses its two sessions
+            # URL titles: two slug words must match (and never rank the candidate down); a bare host matches nothing
+            assert by["00000008"]["dedup"].startswith("slug-match?") and by["00000008"]["tier"] == 1, by["00000008"]
+            assert by["00000009"]["dedup"] == "" and by["00000009"]["action"] == "read TI report header", by["00000009"]
             assert by["00000001"]["action"] == "skip-stale", by["00000001"]          # created 2023
             assert by["00000002"]["action"].startswith("skip-overlap?") and by["00000002"]["dedup"].startswith("covered?"), by["00000002"]
             assert by["00000003"]["action"] == "build candidate" and by["00000003"]["dedup"].startswith("actor-seen"), by["00000003"]
@@ -219,6 +246,7 @@ def cmd_selftest(_: argparse.Namespace) -> int:
             assert by["00000006"]["quality"] == "unvalidated" and by["00000006"]["action"] == "read TI report header"
             assert rows[0]["id8"] == "00000003" and rows[-1]["tier"] == 2, [(r["id8"], r["tier"]) for r in rows]
             assert detections_from("Authored 12 detections; 8 were validated") == 12 and detections_from("nothing") is None
+            assert detections_from("producing seven proposed detections and ten actions") == 7
 
             # header --store keeps the compact header on the session
             rep = td / "ti.json"
