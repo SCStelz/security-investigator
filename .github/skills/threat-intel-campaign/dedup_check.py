@@ -423,7 +423,7 @@ def main() -> int:
         return cmd_selftest(args)
     if args.report == "corpus-check":
         return cmd_corpus(args)
-    if not Path(args.report).is_file():
+    if args.report != "-" and not Path(args.report).is_file():
         print(f"error: {args.report} not found", file=sys.stderr)
         return 2
     return cmd_check(args)

@@ -32,6 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import dedup_check  # noqa: E402
+import ti_batch_state  # noqa: E402
 import ti_report  # noqa: E402
 import ti_source_date  # noqa: E402
 
@@ -115,8 +116,62 @@ def prescreen(title: str | None, files: list[dict]) -> tuple[str, str | None]:
     return kind, Path(matches[0]["path"]).name
 
 
+def git_added_slugs(repo: Path) -> list[str]:
+    """Slugs from `threat-intel: add <slug> ...` commit subjects on any local branch (read-only `git log`)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(repo), "log", "--all", "-n", "1000", "--format=%s", "--grep=threat-intel: add"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [m.group(1) for ln in r.stdout.splitlines() if (m := re.match(r"threat-intel: add (\S+)", ln))]
+
+
+SLUG_NOISE = {"hunts", "hunt", "hunting", "campaign", "threat", "threats", "profile", "actor", "tool", "activity"}
+
+
+def slug_matches_title(slug: str, title: str) -> bool:
+    """A campaign slug (file stem) resembles a candidate title: 3+ shared words, or one shared token with digits
+    (a storm number, a CVE number). Weak by design: it only raises a hint."""
+    sw = {w for w in re.split(r"[^a-z0-9]+", slug.lower()) if len(w) >= 4 and w not in SLUG_NOISE and not re.fullmatch(r"20\d\d", w)}
+    tw = {w for w in re.split(r"[^a-z0-9]+", title.lower()) if len(w) >= 4 and w not in SLUG_NOISE and not re.fullmatch(r"20\d\d", w)}
+    shared = sw & tw
+    return len(shared) >= 3 or any(re.search(r"\d", w) and len(w) >= 4 for w in shared)
+
+
+def built_hint(title: str | None, id8: str, files: list[dict], git_slugs: list[str], history: list[dict]) -> str:
+    """A hint that this subject was already built or decided, from free local evidence: the title in a campaign's
+    `**Source:**` text, a `threat-intel: add <slug>` commit whose slug resembles it, or this run's/earlier runs' batch
+    state. A hint only: a skip recorded as "overlaps" must come from dedup_check.py run on the TI report."""
+    if not title:
+        return ""
+    sq = dedup_check._squash(title)
+    if len(sq) >= 12:
+        for pc in files:
+            if sq in dedup_check._squash(pc["source"]):
+                return f"built? source:{Path(pc['path']).name}"
+    nu = ti_report.normalize_url(title) if re.match(r"https?://", title) else None
+    if nu and "/" in nu:
+        for pc in files:
+            if nu in pc["sourceUrls"]:
+                return f"built? source-url:{Path(pc['path']).name}"
+    for h in history:
+        if h.get("session") and h["session"] == id8:
+            return f"history:{h.get('decision')}"
+        if h.get("title") and len(dedup_check._squash(h["title"])) >= 12 and dedup_check._squash(h["title"]) == sq:
+            return f"history:{h.get('decision')}"
+    for slug in git_slugs:
+        if slug_matches_title(slug, title):
+            return f"built? commit:{slug[:40]}"
+    for h in history:
+        if h.get("decision") == "built" and h.get("slug") and slug_matches_title(h["slug"], title):
+            return f"built? history:{h['slug'][:40]}"
+    return ""
+
+
 def rank(cache: dict, *, playbook: str, since: date | None, today: date, max_age_days: int,
-         files: list[dict], import_days: set[date]) -> list[dict]:
+         files: list[dict], import_days: set[date], git_slugs: list[str] | None = None,
+         history: list[dict] | None = None) -> list[dict]:
     groups: dict[str, list[dict]] = {}
     for s in cache["sessions"].values():
         if s.get("playbook") != playbook or s.get("status") != "succeeded" or not sc._candidate(s):
@@ -135,6 +190,7 @@ def rank(cache: dict, *, playbook: str, since: date | None, today: date, max_age
             ev = {k: date.fromisoformat(v) for k, v in hdr["dates"].items()}
             stale = ti_source_date.resolve(ev, today, max_age_days=max_age_days, import_days=import_days)["verdict"]
         flag, covered_by = prescreen(title, files)
+        built = built_hint(title, s["id"][:8], files, git_slugs or [], history or [])
         quality = s.get("quality") or "unvalidated"
         if quality == "failed":
             action, tier = "skip: no usable report", 2
@@ -142,6 +198,8 @@ def rank(cache: dict, *, playbook: str, since: date | None, today: date, max_age
             action, tier = "skip-overlap? run dedup_check on the TI report", 2
         elif stale == "stale":
             action, tier = "skip-stale", 2
+        elif built:
+            action, tier = "already decided? run dedup_check on the TI report before skipping (else record not_attempted)", 1
         elif not hdr:
             action, tier = "read TI report header", 1
         else:
@@ -149,9 +207,9 @@ def rank(cache: dict, *, playbook: str, since: date | None, today: date, max_age
         rows.append({"id8": s["id"][:8], "title": str(title or "")[:70], "quality": quality, "thin": s.get("thin") or 0,
                      "sessions": len(members), "detections": detections_from(s.get("summary")),
                      "iocs": hdr.get("iocCount"), "stale": stale, "dedup": flag + (f" {covered_by}" if covered_by else ""),
-                     "action": action, "tier": tier, "created": (s.get("createdAt") or "")[:10]})
+                     "built": built, "action": action, "tier": tier, "created": (s.get("createdAt") or "")[:10]})
     rows.sort(key=lambda r: r["created"], reverse=True)
-    rows.sort(key=lambda r: (r["tier"], -(r["detections"] or 0), -(r["iocs"] or 0)))  # stable: newest first within ties
+    rows.sort(key=lambda r: (r["tier"], 1 if r["built"] else 0, -(r["detections"] or 0), -(r["iocs"] or 0)))  # stable: newest first within ties
     return rows
 
 
@@ -165,8 +223,11 @@ def cmd_rank(args: argparse.Namespace) -> int:
     qdir = Path(args.queries_dir) / "threat-intelligence"
     files = [ti_report.parse_campaign_file(f) for f in sorted(qdir.rglob("*.md"))] if qdir.is_dir() else []
     imports = set(ti_source_date.import_days_from(ti_source_date.load_ledger(ti_source_date.LEDGER_PATH)))
+    batch_path = Path(args.batch_state) if getattr(args, "batch_state", None) else ti_batch_state.DEFAULT_PATH
     rows = rank(cache, playbook=args.playbook, since=since, today=today, max_age_days=args.max_age_days,
-                files=files, import_days=imports)
+                files=files, import_days=imports,
+                git_slugs=git_added_slugs(ti_source_date._repo_root()) if not getattr(args, "no_git", False) else [],
+                history=ti_batch_state.history(batch_path))
     dropped = 0
     if args.exclude_covered:
         keep = [r for r in rows if not r["dedup"].startswith("covered?")]
@@ -180,7 +241,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
           + f"; stale = older than {args.max_age_days} d once the TI header is read")
     for r in rows[: args.limit]:
         print(f"- {r['id8']} | {r['quality']}{' thin' + str(r['thin']) if r['thin'] else ''} | det {r['detections'] if r['detections'] is not None else '?'}"
-              f" | ioc {r['iocs'] if r['iocs'] is not None else '?'} | age {r['stale']} | dedup {r['dedup'] or '-'}"
+              f" | ioc {r['iocs'] if r['iocs'] is not None else '?'} | age {r['stale']} | dedup {r['dedup'] or '-'} | built {r['built'] or '-'}"
               f" | {r['created']} | {r['title']} => {r['action']}")
     if len(rows) > args.limit:
         print(f"... {len(rows) - args.limit} more (raise --limit)")
@@ -249,6 +310,19 @@ def cmd_selftest(_: argparse.Namespace) -> int:
             assert detections_from("Authored 12 detections; 8 were validated") == 12 and detections_from("nothing") is None
             assert detections_from("producing seven proposed detections and ten actions") == 7
 
+            # built? hints from free local evidence (hints only, never a verdict)
+            pcs = [{"path": "x/glowfile.md", "source": "Microsoft Threat Intelligence \u2014 *Actor Profile: Storm-9777* (catalog entry)", "sourceUrls": ["example.invalid/blog/post-9"], "title": "", "keywords": ""}]
+            assert built_hint("Actor Profile: Storm-9777", "aaaaaaaa", pcs, [], []) == "built? source:glowfile.md"
+            assert built_hint("https://www.example.invalid/blog/post-9/?utm=1", "aaaaaaaa", pcs, [], []) == "built? source-url:glowfile.md"
+            assert built_hint("Actor Profile: Storm-9000", "aaaaaaaa", pcs, ["storm_9000_ransom_hunts"], []).startswith("built? commit:")
+            assert built_hint("Tool Profile: Quasar Lantern Loader Family", "aaaaaaaa", pcs, ["quasar_lantern_loader_hunts"], []).startswith("built? commit:")
+            # a shared year or two shared words are not enough; unrelated titles stay unflagged
+            assert built_hint("Vulnerability Profile: CVE-2026-100001 flaw", "aaaaaaaa", pcs, ["email_threat_landscape_november_2026_hunts"], []) == ""
+            assert built_hint("Activity Profile: Email threat landscape, December 2026", "aaaaaaaa", pcs, ["email_threat_landscape_november_2026_hunts"], []) == ""
+            hist = [{"slug": "x", "decision": "overlaps", "session": "bbbbbbbb"}, {"slug": "glow_hunts", "decision": "built", "title": "Tool Profile: Glow Quartz"}]
+            assert built_hint("Anything", "bbbbbbbb", pcs, [], hist) == "history:overlaps"
+            assert built_hint("Tool Profile: Glow Quartz", "cccccccc", pcs, [], hist) == "history:built"
+
             # header --store keeps the compact header on the session
             rep = td / "ti.json"
             rep.write_text(json.dumps({"text": ti_report.SAMPLE_REPORT}), encoding="utf-8")
@@ -285,6 +359,8 @@ def main() -> int:
     r.add_argument("--playbook", default="proactive-protection")
     r.add_argument("--queries-dir", default=str(ti_source_date._repo_root() / "queries"))
     r.add_argument("--today")
+    r.add_argument("--batch-state", help="batch-state file whose archived earlier batches are history (default temp/ti_batch_state.json)")
+    r.add_argument("--no-git", action="store_true", help="skip the read-only `git log` scan for `threat-intel: add <slug>` commits")
     r.add_argument("--json", action="store_true")
     r.set_defaults(fn=cmd_rank)
     h = sub.add_parser("header")

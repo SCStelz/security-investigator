@@ -98,8 +98,12 @@ ARTIFACT_NAME = re.compile(r"\.(exe|dll|json|lock|js|ps1|py|sh|dit|bat|cmd|vbs|l
 # loading
 
 def load_text(path: str | Path) -> str:
-    """A saved MCP read_output result ({"text": "..."}) or plain Markdown."""
-    raw = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+    """A saved MCP read_output result ({"text": "..."}), plain Markdown, or `-` for stdin (an inline read_output result
+    or a hand-made excerpt piped in)."""
+    if str(path) == "-":
+        raw = sys.stdin.read().lstrip("\ufeff")
+    else:
+        raw = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     try:
         wrapped = json.loads(raw)
         if isinstance(wrapped, dict) and isinstance(wrapped.get("text"), str):
@@ -331,7 +335,10 @@ def profile_title(text: str) -> tuple[str | None, str | None]:
     title = re.sub(r"[*_`]", "", m.group(1)).strip()
     mm = re.match(r"((?:Actor|Tool|Activity|Vulnerability|OSINT|Threat Intelligence|Threat|Technique|Malware) (?:Profile|Report|Analysis))\s*[:\-–—]\s*(.+)$", title, re.I)
     if mm:
-        return mm.group(1), mm.group(2).strip()
+        ptype, subject = mm.group(1), mm.group(2).strip()
+        # "Threat Intelligence Report: Actor Profile: X": the inner prefix is the profile type
+        inner = re.match(r"((?:Actor|Tool|Activity|Vulnerability|OSINT|Technique|Malware) Profile)\s*[:\-–—]\s*(.+)$", subject, re.I)
+        return (inner.group(1), inner.group(2).strip()) if inner else (ptype, subject)
     return None, title
 
 
@@ -411,7 +418,7 @@ def extract_names(text: str, extra: list[str] | None = None) -> dict[str, list[s
     for m in ALIAS_PATTERN.finditer(text[:8000]):
         for part in re.split(r",| and | or |/", m.group(1)):
             part = re.sub(r"[*_`()]", "", part).strip()
-            if 3 <= len(part) <= 40:
+            if 3 <= len(part) <= 40 and not re.match(r"(?:none|not\b|n/a|unknown|no known|nil)", part, re.I):
                 actors.add(part)  # aliases name groups, not tools: a weak signal
     for heading in (r"\btools?\b|\bmalware\b|\bimplants?\b|\bfamilies\b|\btooling\b",):
         sec = _section(text, heading, min_level=2)
@@ -583,6 +590,25 @@ def cmd_selftest(_: argparse.Namespace) -> int:
     assert [x["date"] for x in d4["profile_changelog_created"]] == ["2023-07-06"], d4
     assert [x["date"] for x in d4["profile_content_updated"]] == ["2026-02-13"], d4
     assert [x["date"] for x in d4["catalog_created"]] == ["2026-10-20"] and [x["date"] for x in d4["catalog_updated"]] == ["2026-12-10"], d4
+
+    # a minimal excerpt (header block + sections 1, 4 and 6), as hand-saved from a small inline read_output result,
+    # works in every helper, also through stdin ("-")
+    excerpt = ("# Threat Intelligence Report: Tool Profile: Lanternloader\n\n**Input:** Tool Profile: Lanternloader  \n"
+               "**Report Date:** 2026-12-17  \n**Source Reports:** Example profile; aliases: none listed; created 2026-12-16T23:40:26.796+00:00; "
+               "updated 2026-12-16T23:41:02.100+00:00.\n\n(Excerpt saved from the report read in chat; sections 1, 4 and 6 only.)\n\n"
+               "## 1. Threat Summary\n\nLanternloader is a loader.\n\n## 4. Malware and Tools\n\n| Name | Type |\n|---|---|\n| Lanternloader | loader |\n\n"
+               "## 6. Indicators\n\n| Type | Value |\n|---|---|\n| SHA-256 | `" + "b" * 64 + "` |\n")
+    pe = parse_report(excerpt)
+    assert pe["title"] == "Lanternloader" and pe["iocCount"] == 1 and "Lanternloader" in pe["names"]["other"], pe
+    assert "none listed" not in pe["names"]["actors"], pe["names"]
+    assert pe["dates"]["catalog_created"][0]["ts"] == "2026-12-16T23:40:26", pe["dates"]
+    import io as _io
+    _stdin = sys.stdin
+    sys.stdin = _io.StringIO(json.dumps({"text": excerpt}))
+    try:
+        assert load_text("-") == excerpt
+    finally:
+        sys.stdin = _stdin
 
     # defanged indicators and domain filtering (reference domains and file names are not IOCs)
     ioc = extract_iocs("## Indicators\nhxxps://bad-site[.]invalid/a.exe learn.microsoft.com lantern.exe 198.51.100.4\n")

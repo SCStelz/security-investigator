@@ -233,10 +233,12 @@ def generate_toc(lines: list, headings: list) -> str:
     return "\n".join(toc_lines)
 
 
-def process_file(filepath: Path) -> bool:
-    """Add TOC to a single file. Returns True if modified."""
+def process_file(filepath: Path) -> str:
+    """Add TOC to a single file. Returns "changed" (the file content differs and was written), "unchanged"
+    (regenerated TOC identical to what the file already has: nothing written) or "skipped" (no TOC possible)."""
     with open(filepath, "r", encoding="utf-8") as f:
         content = f.read()
+    original = content
     
     # Strip existing auto-generated TOC if present (for re-runs)
     # Preserves any manually-added "Investigation shortcuts:" content
@@ -286,11 +288,11 @@ def process_file(filepath: Path) -> bool:
             for i, l in enumerate(lines[:10]):
                 if l.startswith("## ") or l.startswith("### "):
                     print(f"    First heading at line {i}: {l[:60]}")
-        return False
+        return "skipped"
     
     toc = generate_toc(lines, headings)
     if not toc:
-        return False
+        return "skipped"
     
     insertion_point = find_insertion_point(lines)
     
@@ -303,32 +305,33 @@ def process_file(filepath: Path) -> bool:
     else:
         new_lines = lines[:insertion_point] + [toc, ""] + lines[insertion_point:]
     
+    new_content = "\n".join(new_lines)
+    if new_content == original:
+        print(f"  = {filepath.name}: TOC already up to date ({len(headings)} queries)")
+        return "unchanged"
+    
     with open(filepath, "w", encoding="utf-8") as f:
-        f.write("\n".join(new_lines))
+        f.write(new_content)
     
     print(f"  ✅ {filepath.name}: {len(headings)} queries indexed, inserted at line {insertion_point}")
-    return True
+    return "changed"
 
 
 def main():
     print("TOC Generator — Query Files")
     print("=" * 50)
     
-    modified = 0
-    skipped = 0
+    counts = {"changed": 0, "unchanged": 0, "skipped": 0}
     
     for md_file in sorted(QUERIES_DIR.rglob("*.md")):
         if md_file.name in SKIP_FILES:
             continue
         
         print(f"\nProcessing: {md_file.relative_to(QUERIES_DIR)}")
-        if process_file(md_file):
-            modified += 1
-        else:
-            skipped += 1
+        counts[process_file(md_file)] += 1
     
     print(f"\n{'=' * 50}")
-    print(f"Done: {modified} files modified, {skipped} skipped")
+    print(f"Done: {counts['changed']} files changed, {counts['unchanged']} already up to date, {counts['skipped']} skipped")
 
 
 if __name__ == "__main__":
