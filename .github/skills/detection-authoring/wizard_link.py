@@ -297,7 +297,10 @@ KQL_FENCE = re.compile(r"^[ \t]*```kql[ \t]*\r?\n(.*?)^[ \t]*```", re.S | re.I |
 # (message, character offset) or None. Add a rule here only for a defect verified against real telemetry.
 _XML_TOKENS = re.compile(r"<\s*/?\s*(?:Exec|Command|Arguments|Actions|LogonTrigger|RegistrationInfo)\b|\bparse_xml\s*\(", re.I)
 _JSON_ACCESS = re.compile(r"\b(?:parse_json|todynamic)\s*\([^)]*TaskContent|\bActions\s*\.|\.\s*Exec\b|\[\s*['\"]Actions['\"]", re.I)
-_HKCU_NO_SID = re.compile(r"HKEY_CURRENT_USER\\+Software\\+Microsoft\\+Windows\\+CurrentVersion\\+Run", re.I)
+_RUN_TAIL = r"\\+software\\+microsoft\\+windows\\+currentversion\\+run"
+# HKCU anchored directly to ...\Run, either literally or as one alternative of a group that closes right before it
+_HKCU_NO_SID = re.compile(r"(?:hkey_current_user|hkcu)" + _RUN_TAIL
+                          + r"|\((?:[^()]*\|)?(?:hkey_current_user|hkcu)(?:\|[^()]*)?\)" + _RUN_TAIL, re.I)
 
 
 def _taskcontent_xml(kql: str):
@@ -750,6 +753,10 @@ def _selftest_lint() -> None:
     hk = r'DeviceRegistryEvents | where RegistryKey matches regex @"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"'
     hk_sid = r'DeviceRegistryEvents | where RegistryKey matches regex @"HKEY_CURRENT_USER\\(S-1-[\d-]+\\)?Software\\Microsoft\\Windows\\CurrentVersion\\Run"'
     assert [x["rule"] for x in lint_kql(hk)] == ["hkcu-run-key-no-sid"] and lint_kql(hk_sid) == []
+    hk_alt = r'DeviceRegistryEvents | where RegistryKey matches regex @"(?i)^(?:hkey_current_user|hkcu|hkey_users\\s-[0-9-]+)\\software\\microsoft\\windows\\currentversion\\run\\?$"'
+    hk_alt_sid = r'DeviceRegistryEvents | where RegistryKey matches regex @"(?i)^(?:hkey_current_user|hkcu)(\\s-[0-9-]+)?\\software\\microsoft\\windows\\currentversion\\run$"'
+    assert [x["rule"] for x in lint_kql(hk_alt)] == ["hkcu-run-key-no-sid"] and lint_kql(hk_alt_sid) == [], (lint_kql(hk_alt), lint_kql(hk_alt_sid))
+    assert lint_kql('DeviceProcessEvents | where ProcessCommandLine has_any ("HKLM", "HKCU", "HKEY_CURRENT_USER")') == []
 
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
