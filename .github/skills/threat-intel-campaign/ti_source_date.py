@@ -13,7 +13,8 @@ Usage:
                                      [--narrative-end D] [--new-activity-documented] [--max-age-days 60]
                                      [--today D] [--import-day D ...] [--min-profiles 3] [--ledger FILE]
                                      [--allow-stale] [--stale-override-list a1b2c3d4,...] [--session ID]
-    python ti_source_date.py import-days --file batch.json [--min-profiles 3] [--ledger FILE] [--no-record]
+    python ti_source_date.py import-days (--file batch.json | --from-cache) [--min-profiles 3] [--window-minutes 10]
+                                         [--min-date-only 5] [--ledger FILE] [--no-record]
     python ti_source_date.py audit [--queries-dir queries]
     python ti_source_date.py selftest
 
@@ -51,6 +52,8 @@ LEDGER_PATH = _repo_root() / "temp" / "ti_import_days.json"
 BASES = ("article_published", "profile_changelog_created", "profile_content_updated", "catalog_created", "unknown")
 DEFAULT_MAX_AGE = 60
 DEFAULT_MIN_PROFILES = 3
+DEFAULT_WINDOW_MINUTES = 10
+DEFAULT_MIN_DATE_ONLY = 5
 DEFAULT_CONTRADICTION_DAYS = 14
 
 
@@ -191,25 +194,71 @@ def save_ledger(path: Path, ledger: dict) -> None:
     path.write_text(json.dumps(ledger, indent=1), encoding="utf-8")
 
 
+def _ts(value: str | None) -> datetime | None:
+    """A catalog stamp with a time of day (`2026-10-20T11:45:17.443+00:00`, `2026-12-04 17:07`), naive UTC; None for a bare date."""
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?", value or "")
+    if not m:
+        return None
+    try:
+        return datetime(*(int(g) for g in m.groups(default="0")))
+    except ValueError:
+        return None
+
+
 def record_profiles(ledger: dict, items: list[dict], today: date) -> None:
     for it in items:
         c = parse_day(it.get("created"))
         if not c or not it.get("title"):
             continue
-        ledger["profiles"][_key(it["title"])] = {"created": c.isoformat(),
-                                                 "updated": (parse_day(it.get("updated")) or c).isoformat(),
-                                                 "seen": today.isoformat()}
+        rec = {"created": c.isoformat(), "updated": (parse_day(it.get("updated")) or c).isoformat(),
+               "seen": today.isoformat()}
+        for field, key in (("created", "createdTs"), ("updated", "updatedTs")):
+            ts = _ts(it.get(field))
+            if ts:
+                rec[key] = ts.isoformat()
+        ledger["profiles"][_key(it["title"])] = rec
 
 
-def import_days_from(ledger: dict, min_profiles: int = DEFAULT_MIN_PROFILES) -> dict[date, int]:
-    """Calendar days on which at least `min_profiles` distinct profiles have a catalog createdAt **or updatedAt**.
-    A bulk import stamps whole batches (a profile created in the batch next to profiles merely touched by it), so
-    both stamps count, each profile once per day."""
-    by_day: dict[str, set[str]] = {}
+def import_days_from(ledger: dict, min_profiles: int = DEFAULT_MIN_PROFILES, window_minutes: int = DEFAULT_WINDOW_MINUTES,
+                     min_date_only: int = DEFAULT_MIN_DATE_ONLY) -> dict[date, int]:
+    """Days that look like a bulk import: {day: size of the cluster}.
+
+    A bulk import stamps a whole batch within seconds (a profile created in the batch next to profiles merely touched
+    by it), so both createdAt and updatedAt count, each profile once. A day is flagged when
+    - at least `min_profiles` distinct profiles have a stamp within `window_minutes` of each other (needs a time of
+      day; this is the strong signal: ordinary publishing days spread stamps over hours), or
+    - there is no usable time of day and at least `min_date_only` distinct profiles share the day (a higher bar,
+      because several unrelated profiles can legitimately be published or updated on the same day)."""
+    by_day: dict[str, dict[str, datetime | None]] = {}
     for key, p in ledger["profiles"].items():
-        for stamp in {p["created"], p.get("updated") or p["created"]}:
-            by_day.setdefault(stamp, set()).add(key)
-    return {parse_day(d): len(keys) for d, keys in by_day.items() if len(keys) >= min_profiles}
+        for day, tsv in ((p["created"], p.get("createdTs")), (p.get("updated") or p["created"], p.get("updatedTs"))):
+            slot = by_day.setdefault(day, {})
+            ts = _ts(tsv)
+            if key not in slot or (slot[key] is None and ts):
+                slot[key] = ts
+    out: dict[date, int] = {}
+    for day, entries in by_day.items():
+        timed = sorted((ts, k) for k, ts in entries.items() if ts)
+        best = 0
+        for i, (t0, _) in enumerate(timed):
+            best = max(best, len({k for t, k in timed[i:] if (t - t0).total_seconds() <= window_minutes * 60}))
+        if best >= min_profiles:
+            out[parse_day(day)] = best
+        elif len(entries) >= min_date_only:
+            out[parse_day(day)] = len(entries)
+    return out
+
+
+def stamps_from_extract(extracted: dict) -> dict[str, str]:
+    """Catalog createdAt/updatedAt with a time of day when the header has one (for the import-day ledger)."""
+    def pick(role: str, fn) -> str | None:
+        vals = extracted.get(role) or []
+        if not vals:
+            return None
+        best = fn(vals, key=lambda v: v["date"])
+        return best.get("ts") or best["date"]
+    out = {"created": pick("catalog_created", min), "updated": pick("catalog_updated", max)}
+    return {k: v for k, v in out.items() if v}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -219,7 +268,8 @@ def cmd_extract(args: argparse.Namespace) -> int:
     text = ti_report.load_text(args.file)
     extracted = ti_report.extract_dates(text, args.max_header_bytes)
     flat = evidence_from_extract(extracted)
-    print(json.dumps({"dates": extracted, "evidence": {k: v.isoformat() if v else None for k, v in flat.items()}},
+    print(json.dumps({"dates": extracted, "stamps": stamps_from_extract(extracted),
+                      "evidence": {k: v.isoformat() if v else None for k, v in flat.items()}},
                      indent=2, ensure_ascii=False))
     return 0
 
@@ -239,7 +289,8 @@ def cmd_resolve(args: argparse.Namespace) -> int:
             ev[key] = parse_day(val)
     imports = {parse_day(d) for d in args.import_day or []}
     ledger_path = Path(args.ledger) if args.ledger else LEDGER_PATH
-    imports |= set(import_days_from(load_ledger(ledger_path), args.min_profiles))
+    imports |= set(import_days_from(load_ledger(ledger_path), args.min_profiles, getattr(args, "window_minutes", DEFAULT_WINDOW_MINUTES),
+                                    getattr(args, "min_date_only", DEFAULT_MIN_DATE_ONLY)))
     out = resolve(ev, today, max_age_days=args.max_age_days, import_days=imports,
                   new_activity_documented=args.new_activity_documented, contradiction_days=args.contradiction_days,
                   allow_stale=args.allow_stale, session=args.session,
@@ -255,14 +306,26 @@ def cmd_import_days(args: argparse.Namespace) -> int:
     today = datetime.now(timezone.utc).date()
     ledger_path = Path(args.ledger) if args.ledger else LEDGER_PATH
     ledger = load_ledger(ledger_path)
-    items = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
+    if args.from_cache:
+        # headers stored by `ti_candidates.py header --store`: {title, stamps: {created, updated}}
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("session_cache", Path(__file__).resolve().parent.parent / "perception-shared" / "session_cache.py")
+        sc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sc)
+        items = [{"title": h["title"], **h["stamps"]} for s in sc.load_cache()["sessions"].values()
+                 if isinstance((h := s.get("tiHeader")), dict) and h.get("title") and (h.get("stamps") or {}).get("created")]
+    else:
+        if not args.file:
+            raise SystemExit("give --file <batch.json> or --from-cache")
+        items = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
     if not isinstance(items, list):
         raise SystemExit("expected a JSON array of {title, created, updated?}")
     record_profiles(ledger, items, today)
     if not args.no_record:
         save_ledger(ledger_path, ledger)
-    flagged = import_days_from(ledger, args.min_profiles)
-    print(json.dumps({"profilesInLedger": len(ledger["profiles"]), "minProfiles": args.min_profiles,
+    flagged = import_days_from(ledger, args.min_profiles, args.window_minutes, args.min_date_only)
+    print(json.dumps({"profilesInLedger": len(ledger["profiles"]), "recorded": len(items), "minProfiles": args.min_profiles,
+                      "windowMinutes": args.window_minutes, "minDateOnly": args.min_date_only,
                       "importDays": {d.isoformat(): n for d, n in sorted(flagged.items())}}, indent=2))
     return 0
 
@@ -352,27 +415,50 @@ def cmd_selftest(_: argparse.Namespace) -> int:
     assert resolve({"article_published": d("2026-10-17")}, today)["verdict"] == "stale"   # 61 days
     assert resolve({"article_published": d("2027-01-01")}, today)["verdict"] == "unknown"
 
-    # import-day ledger: three profiles share a creation day, hashed titles only
+    # import-day ledger: hashed titles and stamps only
+    def imp(file, ledger):
+        return argparse.Namespace(file=str(file), from_cache=False, min_profiles=3, window_minutes=10, min_date_only=5,
+                                  ledger=str(ledger), no_record=False)
     with tempfile.TemporaryDirectory() as td:
         led = Path(td) / "ledger.json"
         batch = Path(td) / "batch.json"
-        batch.write_text(json.dumps([{"title": f"Actor Profile: Storm-900{i}", "created": "2026-10-20"} for i in range(3)]
-                                    + [{"title": "Tool Profile: Other", "created": "2026-11-02"}]), encoding="utf-8")
-        ns = argparse.Namespace(file=str(batch), min_profiles=3, ledger=str(led), no_record=False)
-        assert quiet(cmd_import_days, ns) == 0
+        # a bulk import stamps a whole batch within seconds (two created, one only touched), unrelated to the other days
+        batch.write_text(json.dumps([
+            {"title": "Actor Profile: Storm-9001", "created": "2026-10-20T11:44:50.865+00:00", "updated": "2026-12-05T23:05:29"},
+            {"title": "Actor Profile: Storm-9002", "created": "2026-10-20T11:45:17.443+00:00"},
+            {"title": "Actor Profile: Storm-9003", "created": "2026-05-01", "updated": "2026-10-20T11:45:04.034+00:00"},
+            {"title": "Tool Profile: Other", "created": "2026-11-02"}]), encoding="utf-8")
+        assert quiet(cmd_import_days, imp(batch, led)) == 0
         saved = led.read_text(encoding="utf-8")
         assert "Storm-900" not in saved, "ledger must not store profile names"
-        flagged = import_days_from(load_ledger(led), 3)
+        flagged = import_days_from(load_ledger(led))
         assert list(flagged) == [d("2026-10-20")] and flagged[d("2026-10-20")] == 3, flagged
-        # a batch touches profiles it did not create: one created + two only updated on the same day is still a cluster
-        mixed = Path(td) / "mixed.json"
-        mixed.write_text(json.dumps([{"title": "Profile A", "created": "2026-09-01", "updated": "2026-10-05"},
-                                     {"title": "Profile B", "created": "2026-05-01", "updated": "2026-10-05"},
-                                     {"title": "Profile C", "created": "2026-10-05"},
-                                     {"title": "Profile D", "created": "2026-08-01", "updated": "2026-08-02"}]), encoding="utf-8")
+
+        # an ordinary publishing day: three unrelated profiles stamped hours apart are NOT a batch
+        spread = Path(td) / "spread.json"
+        spread.write_text(json.dumps([{"title": "Profile A", "created": "2026-12-11 02:23"},
+                                      {"title": "Profile B", "created": "2026-12-10 17:30", "updated": "2026-12-11 17:30"},
+                                      {"title": "Profile C", "created": "2026-12-11T23:04:00"}]), encoding="utf-8")
         led2 = Path(td) / "ledger2.json"
-        assert quiet(cmd_import_days, argparse.Namespace(file=str(mixed), min_profiles=3, ledger=str(led2), no_record=False)) == 0
-        assert list(import_days_from(load_ledger(led2), 3)) == [d("2026-10-05")], import_days_from(load_ledger(led2), 3)
+        assert quiet(cmd_import_days, imp(spread, led2)) == 0
+        assert import_days_from(load_ledger(led2)) == {}, import_days_from(load_ledger(led2))
+        # ... and a catalog-only date on that day still resolves fresh
+        assert resolve({"catalog_created": d("2026-12-11")}, today, import_days=set(import_days_from(load_ledger(led2))))["verdict"] == "fresh"
+
+        # no time of day: 3-4 profiles on one day is ordinary, 5 is flagged
+        led3 = Path(td) / "ledger3.json"
+        for n, expect in ((4, {}), (5, {d("2026-10-05"): 5})):
+            dateonly = Path(td) / f"dateonly{n}.json"
+            dateonly.write_text(json.dumps([{"title": f"Profile {i}", "created": "2026-10-05"} for i in range(n)]), encoding="utf-8")
+            led3.unlink(missing_ok=True)
+            assert quiet(cmd_import_days, imp(dateonly, led3)) == 0
+            assert import_days_from(load_ledger(led3)) == expect, (n, import_days_from(load_ledger(led3)))
+
+        # header stamps keep the time of day for the ledger
+        ex = ti_report.extract_dates("**Source dates:** Entry created 2026-12-15 22:47 UTC; catalog createdAt 2026-12-15T22:47:22.540+00:00; "
+                                     "updatedAt 2026-12-16T00:56:29.483+00:00.\n")
+        assert stamps_from_extract(ex) == {"created": "2026-12-15T22:47:00", "updated": "2026-12-16T00:56:29"}, stamps_from_extract(ex)
+        led = led  # the first ledger (10-20 batch) is reused below
         r = quiet(cmd_resolve, argparse.Namespace(
             from_report=None, article_published=None, changelog_created=None, content_updated=None,
             catalog_created="2026-10-20", catalog_updated=None, narrative_end=None, new_activity_documented=False,
@@ -413,6 +499,8 @@ def main() -> int:
     r.add_argument("--today")
     r.add_argument("--import-day", action="append")
     r.add_argument("--min-profiles", type=int, default=DEFAULT_MIN_PROFILES)
+    r.add_argument("--window-minutes", type=int, default=DEFAULT_WINDOW_MINUTES)
+    r.add_argument("--min-date-only", type=int, default=DEFAULT_MIN_DATE_ONLY)
     r.add_argument("--contradiction-days", type=int, default=DEFAULT_CONTRADICTION_DAYS)
     r.add_argument("--ledger")
     r.add_argument("--allow-stale", action="store_true")
@@ -420,9 +508,12 @@ def main() -> int:
     r.add_argument("--session")
     r.set_defaults(fn=cmd_resolve)
 
-    i = sub.add_parser("import-days")
-    i.add_argument("--file", required=True)
-    i.add_argument("--min-profiles", type=int, default=DEFAULT_MIN_PROFILES)
+    i = sub.add_parser("import-days", help="record candidates' catalog stamps in the local ledger and print the bulk-import days")
+    i.add_argument("--file", help="JSON array of {title, created, updated?} (stamps may carry a time of day)")
+    i.add_argument("--from-cache", action="store_true", help="read the tiHeader stamps stored on cached sessions instead of --file")
+    i.add_argument("--min-profiles", type=int, default=DEFAULT_MIN_PROFILES, help="profiles whose stamps fall within the window")
+    i.add_argument("--window-minutes", type=int, default=DEFAULT_WINDOW_MINUTES)
+    i.add_argument("--min-date-only", type=int, default=DEFAULT_MIN_DATE_ONLY, help="profiles on one day when no time of day is known")
     i.add_argument("--ledger")
     i.add_argument("--no-record", action="store_true")
     i.set_defaults(fn=cmd_import_days)

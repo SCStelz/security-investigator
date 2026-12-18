@@ -159,9 +159,12 @@ def extract_dates(text: str, max_header_bytes: int = HEADER_BYTES) -> dict:
     """
     out: dict[str, list[dict]] = {}
 
-    def add(role: str, d: date, line: str) -> None:
+    def add(role: str, d: date, line: str, ts: str | None = None) -> None:
         snippet = re.sub(r"\s+", " ", line).strip()[:160]
-        out.setdefault(role, []).append({"date": d.isoformat(), "line": snippet})
+        entry = {"date": d.isoformat(), "line": snippet}
+        if ts:
+            entry["ts"] = ts
+        out.setdefault(role, []).append(entry)
 
     header = text[:max_header_bytes]
     log = _changelog_region(text)
@@ -190,7 +193,9 @@ def extract_dates(text: str, max_header_bytes: int = HEADER_BYTES) -> dict:
         for start, end, d in _dates_with_pos(ln):
             role = classify_date_window(_label_window(ln, start))
             if role:
-                add(role, d, ln[max(0, start - 60): end + 20])
+                tm = re.match(r"[T ](\d{2}):(\d{2})(?::(\d{2}))?", ln[end:end + 12])
+                ts = f"{d.isoformat()}T{tm.group(1)}:{tm.group(2)}:{tm.group(3) or '00'}" if tm else None
+                add(role, d, ln[max(0, start - 60): end + 20], ts)
     return out
 
 

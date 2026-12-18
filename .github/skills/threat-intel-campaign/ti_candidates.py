@@ -62,6 +62,7 @@ def compact_header(text: str) -> dict:
         "title": parsed["title"], "profileType": parsed["profileType"], "iocCount": parsed["iocCount"],
         "cveCount": len(parsed["cves"]), "mitreCount": len(parsed["mitre"]),
         "dates": {k: v.isoformat() for k, v in flat.items() if v},
+        "stamps": ti_source_date.stamps_from_extract(parsed["dates"]),
         "actors": parsed["names"]["actors"][:5], "names": parsed["names"]["other"][:8],
     }
 
@@ -255,6 +256,7 @@ def cmd_selftest(_: argparse.Namespace) -> int:
                 assert cmd_header(argparse.Namespace(session="00000006", report=str(rep), store=True)) == 0
             h = sc.load_cache()["sessions"]["00000006-0000-0000-0000-000000000000"]["tiHeader"]
             assert h["iocCount"] == 3 and h["dates"]["profile_changelog_created"] == "2023-07-06" and h["storedAt"], h
+            assert h["stamps"] == {"created": "2026-12-03", "updated": "2026-12-03"} and h["title"] == "Storm-9999", h
 
             # CLI paths: limit message and exclude-covered
             buf = io.StringIO()
