@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-15T18:40:40Z'
+generated: '2026-12-18T00:24:16Z'
 valid_domains:
 - admin
 - cloud
@@ -1391,6 +1391,24 @@ queries:
   - T1098.003
   - T1578.002
   - T1485
+- title: Storm-2195 (Interlock) — Ransomware Intrusion Hunts
+  path: queries/threat-intelligence/2026-11/storm_2195_interlock_ransomware_hunts.md
+  domains:
+  - endpoint
+  mitre:
+  - T1204.004
+  - T1059.001
+  - T1027.010
+  - T1569.002
+  - T1219.002
+  - T1003.002
+  - T1003.003
+  - T1112
+  - T1685
+  - T1567.002
+  - T1053.005
+  - T1490
+  - T1486
 - title: Storm-3014 — Valid-Account Cloud Data Theft and Extortion Hunts
   path: queries/threat-intelligence/2026-11/storm_3014_valid_account_cloud_data_extortion.md
   domains:
@@ -1450,6 +1468,21 @@ queries:
   - T1505.003
   - T1105
   - T1068
+- title: Consumer Retail Sector Threats (Oct 2025 – Oct 2026) — Cloud Data Collection and Edge Exposure Hunts
+  path: queries/threat-intelligence/2026-12/consumer_retail_cloud_collection_edge_exposure_hunts.md
+  domains:
+  - endpoint
+  - identity
+  - cloud
+  - email
+  mitre:
+  - T1190
+  - T1671
+  - T1619
+  - T1213.002
+  - T1530
+  - T1114.002
+  - T1213.005
 - title: CyberStrikeAI-Linked Operation Against Linux Application Servers — Threat Hunts
   path: queries/threat-intelligence/2026-12/cyberstrikeai_linux_application_server_intrusion.md
   domains:
@@ -1644,3 +1677,14 @@ queries:
   - T1110.004
   - T1078
   - T1486
+- title: AI-Assisted Web-Shell Intrusions at Machine Speed — Threat Hunts
+  path: queries/threat-intelligence/2026-12/symantec_machine_speed_ai_assisted_web_shell_hunts.md
+  domains:
+  - endpoint
+  mitre:
+  - T1505.003
+  - T1059
+  - T1059.001
+  - T1027.004
+  - T1048
+  - T1020
