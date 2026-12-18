@@ -97,6 +97,10 @@ It does the *authoring* (parse → triage → relevance gate → write → test 
 | `max_queries_perception` | `15` | Mode C: soft cap on hunts per campaign. Perception has already drafted the detections, so more of them are kept than when hunts are written from an article, but each still has to be re-tested and tuned in Advanced Hunting |
 | `perception_session` | *(none)* | Mode C: a finished Perception session ID (full GUID or 8-character prefix resolvable via the session cache) |
 | `perception_lookback_days` | `7` | Mode C: when no session is given, how far back to look for candidate *Protect against a threat* sessions |
+| `max_threat_age_days` | `60` | Mode C: a threat whose [source date](#c3b--source-date-and-staleness-gate) is older than this is `stale` and is not built unless overridden |
+| `allow_stale` | `false` | Mode C: build stale candidates anyway (the basis and flags are still recorded) |
+| `stale_override_list` | *(empty)* | Mode C: 8-character session prefixes to build even though `stale` or `unknown`. **Runtime input only: never write session prefixes or IDs to a tracked file** |
+| `overlap_action` | `skip` | Mode C: what to do on a dedup `overlaps` verdict: `skip`, or `extend` the named file |
 
 ---
 
@@ -169,6 +173,7 @@ Run it with the `powershell` tool (`python script.py <feed_url> <lookback_hours>
 For each candidate URL, check whether it's already been turned into a campaign:
 - `grep` for the article URL (and a normalized form without trailing slash / query string) across `queries/threat-intelligence/**`.
 - Also grep the proposed slug. If a match exists → mark `decision: "skipped"`, `reason: "already published"`, and drop it from the work list.
+- For a candidate without a public URL (Mode C) or after the article body is fetched, also run `dedup_check.py` on the saved text/report (see [C4](#c4--gate-and-dedup-replaces-phases-23)); it matches names, CVEs and IOCs instead of the URL.
 
 ### Phase 3 — Relevance gate
 For each remaining candidate, fetch the full article body (`web_fetch`) and apply the [Huntability Rubric](#the-relevance-gate--huntability-rubric). Produce a decision (`campaign` / `skipped`) with a one-line reason. Rank `campaign` candidates by huntability confidence and keep the top `max_campaigns`.
@@ -197,13 +202,20 @@ Use when the input is a **finished Microsoft Perception *Protect against a threa
 
 - **Evidence tags.** Everything taken from Perception is `[perception: session <id8>]` until re-run by this skill in Advanced Hunting (then `[verified]`). Perception's "measured hits" are *asserted*; in a 20-detection package about half were measured and half only estimated. Never copy a Perception claim of "validated/zero hits" into the campaign file as a tested claim.
 - **Only the Threat Intelligence report and the Detection report feed the campaign file.** The Reconnaissance and Posture reports (and the session summary's tenant findings) describe **the tenant that ran the session** — resource names, subscriptions, exposed assets. They are PII-class: never put them in the committed file. They may inform the in-chat findings summary only.
-- **IOC provenance.** Rule 6 (every IOC traces to the article) becomes: every IOC must appear verbatim in the **Perception TI report's Indicators section** (itself derived from the source). If the TI report names the original article URL, also re-check against it; if not, say in the IOC Reference note that indicators were transcribed from the Perception TI report and not re-checked against the public page. Perception TI reports often have **no public URL or publication date** (the input is a TI catalog Activity/Actor/Tool/Vulnerability Profile): put the profile title + catalog version/activation date in `**Source:**`, state that the public URL was not supplied, and use the report/activation month for `YYYY-MM`. Never invent a URL; one web search for the public article is acceptable, and a hit may be cited only if the title matches exactly.
+- **IOC provenance.** Rule 6 (every IOC traces to the article) becomes: every IOC must appear verbatim in the **Perception TI report's Indicators section** (itself derived from the source). If the TI report names the original article URL, also re-check against it; if not, say in the IOC Reference note that indicators were transcribed from the Perception TI report and not re-checked against the public page. Perception TI reports often have **no public URL or publication date** (the input is a TI catalog Activity/Actor/Tool/Vulnerability Profile): put the profile title in `**Source:**`, state that the public URL was not supplied, record the date and its basis from [C3b](#c3b--source-date-and-staleness-gate) (`**Source date:**` plus the basis in the `**Source:**` text), and use the source date's month for `YYYY-MM`. A catalog `createdAt`/activation stamp is **not** a source date unless C3b says it is the only usable evidence (it can be a bulk-import timestamp). Never invent a URL; one web search for the public article is acceptable, and a hit may be cited only if the title matches exactly.
 - **Do not leak session identifiers into tracked files.** Session GUIDs, `tid` links, initiator IDs stay in chat/`reports/perception/`. The file may say "Derived from Microsoft Perception Detection Authoring proposals and re-tested in Advanced Hunting".
 
 ### C1 — Select the session
 
 1. **Explicit `perception_session`:** `get_session` → confirm `status=succeeded`, `playbook=proactive-protection`; resolve 8-char prefixes through `python .github/skills/perception-shared/session_cache.py` (`search`).
-2. **Candidate discovery (no session given):** refresh the cache (REFERENCE §3.7: `list_sessions(pageSize=100)` → `session_cache.py ingest <saved file> --depth-days <perception_lookback_days>`, follow `CONTINUE` tokens; pages can interleave dates, so keep going until the printed depth target is reached), then `search --playbook proactive-protection --since <date> --status succeeded --articles` — it groups duplicates (one topic was run 25 times in a week). Take **one session per article**, preferring the newest `succeeded` run that passes C2.
+2. **Candidate discovery (no session given):** refresh the cache (REFERENCE §3.7: `list_sessions(pageSize=100)` → `session_cache.py ingest <saved file> --depth-days <perception_lookback_days>`, follow `CONTINUE` tokens; pages can interleave dates, so keep going until the printed depth target is reached), then rank the candidates instead of reading them one by one:
+
+   ```powershell
+   $env:PYTHONUTF8='1'
+   python .github/skills/threat-intel-campaign/ti_candidates.py rank --since <date> --max-age-days <max_threat_age_days> --exclude-covered
+   ```
+
+   It groups re-runs of one article (one topic was run 25 times in a week), uses only the free cache (usability, `thin`, cached summary, a title-only pre-screen against `queries/threat-intelligence/**`) and prints a table with a next action per candidate (`read TI report header`, `build candidate`, `skip-stale`, `skip-overlap?`, `skip: no usable report`). It never calls Perception. `session_cache.py search --articles` remains available for ad-hoc lookups (it now prints how many articles it did not show). Take **one session per article**, best candidates first, and run [C2](#c2--validate-usability-free-list_outputs-only), C3 and [C3b](#c3b--source-date-and-staleness-gate) on it.
 3. State the scan depth honestly (REFERENCE §3 step 5).
 
 ### C2 — Validate usability (free, `list_outputs` only)
@@ -212,28 +224,95 @@ A session is usable only if `list_outputs` shows **`detection_report.md` and `th
 
 ### C3 — Pull the reports into `reports/perception/`
 
+**Order matters for cost.** Read the **TI report first** (`read_output`, 40–130 KB) and decide [C3b](#c3b--source-date-and-staleness-gate) and [C4](#c4--gate-and-dedup-replaces-phases-23) from it; read the **detection report** (up to ~220 KB) only if the candidate survived both. The saved tool-output file is parsed by scripts, never loaded into chat; store its compact header on the session so the ranking and later runs reuse it:
+
+```powershell
+python .github/skills/threat-intel-campaign/ti_candidates.py header <id8> <saved TI report file> --store
+```
+
 `read_output` returns the file wrapped as `{"text": "<markdown>"}` and, above ~20 KB, saves it to a temp file. Unwrap with PowerShell (`(Get-Content <temp> -Raw | ConvertFrom-Json).text` → UTF-8 file, no BOM) into `reports/perception/protect-against-threat/<slug>_<yyyymmdd>/{threat_intelligence_report.md,detection_report.md}` (gitignored, REFERENCE §7 layout). **Never `view` the whole detection report** — each "Open in Wizard" link is several KB of base64 (a 20-detection report is ~220 KB). Instead:
 
 ```powershell
 python .github/skills/detection-authoring/wizard_link.py list-report <detection_report.md> --out-dir <session folder>/candidates
 ```
 
-This prints the candidate table (readiness, severity, MITRE, frequency, **measured vs estimated** hits) and writes each candidate's `.kql` and `.rule.json`. Read the `.kql` files (0.6–3 KB each), the TI report sections 1, 3 (TTPs), 4, 6 (Indicators), 7 (source hunting queries) and the detection report's executive summary + "Rejected and Withheld" section.
+This prints the candidate table (readiness, severity, MITRE, frequency, **measured vs estimated** hits, plus `retest`/`retestReason` and `lint` fields, see C5 steps 2b and 3) and writes each candidate's `.kql` and `.rule.json`. Read the `.kql` files (0.6–3 KB each), the TI report sections 1, 3 (TTPs), 4, 6 (Indicators), 7 (source hunting queries) and the detection report's executive summary + "Rejected and Withheld" section.
+
+### C3b — Source date and staleness gate
+
+A Perception TI report usually has no public URL or publication date, and the catalog `createdAt` of a TI profile can be a **bulk-import timestamp** (many profiles share one day), so it is the weakest evidence of when a threat appeared. Resolve the source date with `ti_source_date.py` before building anything.
+
+**Source date precedence** (first available wins):
+
+| # | `source_date_basis` | Evidence |
+|---|---|---|
+| 1 | `article_published` | Publication date of the public article (one web search; cite only an exact title match; pass it with `--article-published`) |
+| 2 | `profile_changelog_created` | The profile's own change log says when it was created |
+| 3 | `profile_content_updated` | Profile content-created / last substantive update date from the TI report header |
+| 4 | `catalog_created` | Catalog `createdAt`, **only** when 1–3 are absent **and** the date is not a bulk-import day; always flagged low confidence |
+| 5 | `unknown` | None of the above |
+
+```powershell
+$env:PYTHONUTF8='1'
+python .github/skills/threat-intel-campaign/ti_source_date.py extract <TI report>      # dated evidence by role, no guessing
+python .github/skills/threat-intel-campaign/ti_source_date.py resolve --from-report <TI report> --max-age-days <max_threat_age_days> [--article-published D] [--catalog-created D --catalog-updated D] [--new-activity-documented] [--session <id8> --stale-override-list <a,b>] [--allow-stale]
+```
+
+- **Exit codes / `decision`:** `0` fresh (or stale but overridden) → `build`; `10` stale → `skip`; `20` unknown → `review`. Never build on `unknown` silently: in an unattended run skip it with `reason: "unknown source date"` unless the session is in `stale_override_list`; in an interactive run state the evidence and ask.
+- **Catalog date looks like an import** (`catalog_date_on_import_day` / `catalog_date_contradicted_by_profile_dates`): another profile in the batch shares the day (record the batch's catalog dates once per run with `ti_source_date.py import-days --file <batch.json>`; the local ledger `temp/ti_import_days.json` keeps hashed titles and dates only), or a higher-precedence date is more than 14 days older. Then the catalog date is not used as the source date.
+- **Old narrative, fresh stamp:** if the activity period described ended more than `max_threat_age_days` ago and the only fresh date is a catalog or profile-update stamp, the threat is `stale` unless the TI report documents **new, dated activity** inside the window (pass `--new-activity-documented` only then).
+- **Overrides:** `allow_stale` (all candidates) or `stale_override_list` (per 8-character session prefix; runtime input only). An override still records the basis and flags.
+- Put the result in the structured output (`source_date`, `source_date_basis`, `source_age_days`, `stale_verdict`), write `**Source date:**` in the campaign header and the basis in the `**Source:**` text, and use the source date's month for `YYYY-MM`.
+- `ti_source_date.py audit` is a read-only report of committed campaign files whose source date rests on a catalog stamp; it changes nothing.
 
 ### C4 — Gate and dedup (replaces Phases 2–3)
 
-- **Dedup:** the URL is usually absent, so grep `queries/threat-intelligence/**` and the rest of `queries/**` for the **threat/actor/tool name, distinctive tool names, IOC strings and TTP keywords** (not the URL). If an existing campaign already covers the threat, extend it or skip.
+- **Dedup:** the URL is usually absent, so run the deterministic helper on the TI report (it matches the **threat/actor/tool names, CVEs, IOCs and MITRE techniques**, not the URL) against every campaign in `queries/**`, plus campaigns written earlier in this run:
+
+  ```powershell
+  python .github/skills/threat-intel-campaign/dedup_check.py <TI report> [--batch-state temp/ti_batch_state.json] [--extra-file <path> ...] [--name <tool or campaign name> ...] [--extend]
+  ```
+
+  | Verdict (exit) | Meaning | Action |
+  |---|---|---|
+  | `none` (0) | Nothing in common | Build |
+  | `partial` (10) | Companions only: the same actor, a few shared IOCs, similar techniques | Build, and cite the listed files under *References → Companion files* |
+  | `overlaps` (20) | A tool/campaign/vulnerability name from the report is in an existing file's title or Keywords, a CVE is in its header, or ≥ 2 IOCs and ≥ 30% of the report's IOCs are shared | `overlap_action`: skip (record `reason: "overlaps <file>"`) or extend that file |
+
+  An **actor name alone is never an overlap**: one actor commonly has several distinct campaigns (the corpus has three Sapphire Sleet files). Dual-use tools and techniques (`AnyDesk`, `PowerShell`, `ClickFix`, ...) are ignored by design; pass a name with `--name` when it really identifies the family. Unmerged campaigns from earlier runs are passed with `--extra-file`/`--batch-state` (the script reads files only and never calls git). `dedup_check.py corpus-check` re-runs the helper over the committed files for calibration.
 - **Gate:** apply the Huntability Rubric to the TI report. G1 is normally PASS (Perception only drafts detections for observed behavior); **G2 still needs verification** against ingested tables (see C5). Record `reason` as usual.
 
 ### C5 — Convert Perception detections into hunts (replaces the *input* half of Phase 4)
 
 1. **Pick the hunts.** Perception can author up to 20 detections; the campaign cap is `max_queries_perception` (soft 15), so keep most of them. The filter is quality, not count: drop near-duplicates (variants of one behavior), anything needing telemetry we do not collect, and detections tied to tenant-specific facts; then order the remaining **distinct, observable, single-surface behaviors in kill-chain order**. If more than 15 survive, keep the 15 with the best signal (measured hits first, then highest severity) and list the rest in *General Tuning Notes* with a one-line reason so the file can be extended later. Never drop a distinct behavior silently, and say how many of Perception's detections were kept, dropped (and why) and deferred. Add an **IOC/artifact sweep** built from the TI report's Indicators (Perception rarely authors one), and a pivot for any source hunting queries in TI report §7 if not already covered. These two extras may take the file slightly past the cap.
-2. **Rewrite from detection form to hunting form.** Perception KQL is written for scheduled custom detections: `ingestion_time() > ago(1h)`, a `let ExcludedDevices = dynamic([])` placeholder, and a mandatory column set. For the campaign file: replace the time predicate with `Timestamp > ago(30d)` (first filter), drop the placeholder, keep `Timestamp, ReportId, DeviceId, DeviceName` in the projection (so the query stays `cd_ready`), add `| order by Timestamp desc`, and describe in Tuning Notes that the detection-style time predicate must be restored when promoting to a custom detection. Keep Perception's regex/ancestry logic unless a test shows a problem.
-3. **Baseline before trusting zero (mandatory).** Perception authored these rules against its own assumptions about field shapes and may be wrong for this tenant. Before running a hunt, run a **telemetry baseline** per table/field the hunt depends on (row counts of the relevant event types, share of rows with `ProcessVersionInfo*` populated, counts of the specific ActionTypes, sample of any JSON/XML field) and confirm the predicate *can* match. Real findings from this step: (a) `DeviceEvents` `ScheduledTaskCreated` `AdditionalFields.TaskContent` was **JSON**, not the XML the Perception rule parsed, so the rule would have returned 0 forever — the hunt was rewritten against `Triggers.LogonTrigger` / `Actions.Exec.Command` / `Arguments`; (b) there were **no** Startup-folder `.lnk` `FileCreated` events at all, so that hunt's sensor path could not be proven live and the file says so.
+2. **Rewrite from detection form to hunting form.** Perception KQL is written for scheduled custom detections: `ingestion_time() > ago(1h)`, a `let ExcludedDevices = dynamic([])` placeholder, and a mandatory column set. For the campaign file: replace the time predicate with `Timestamp > ago(30d)` (first filter), drop the placeholder, keep `Timestamp, ReportId, DeviceId, DeviceName` in the projection (so the query stays `cd_ready`), add `| order by Timestamp desc`, and describe in Tuning Notes that the detection-style time predicate must be restored when promoting to a custom detection. Keep Perception's regex/ancestry logic unless a test shows a problem (steps 2b and 3).
+2b. **Re-test every flagged candidate (mandatory).** A candidate that Perception itself labelled **requires tuning**, or that has **any measured hits** (`retest: true`, `retestReason` in the `list-report` output), is always re-run in Advanced Hunting before it is kept. Group the hits (by initiating process, parent process, folder path or whichever fields describe the actor) and inspect the top groups for benign, repeating activity such as management agents or automation, then record **keep / tune / defer** and the reason in the query's `adaptation_notes`, generically and without tenant entities (for example "anchored on the initiating process instead of the service-host parent to avoid a management-agent pattern"). A flagged candidate may not be `cd_ready: true` without that note. Tuning choices are precision trade-offs observed in one environment, not defects: say what was traded away. This does not replace step 3: a clean `retest: false` candidate still needs the baseline.
+3. **Baseline before trusting zero (mandatory).** Perception authored these rules against its own assumptions about field shapes and may be wrong for this tenant. Before running a hunt, run a **telemetry baseline** per table/field the hunt depends on (row counts of the relevant event types, share of rows with `ProcessVersionInfo*` populated, counts of the specific ActionTypes, sample of any JSON/XML field) and confirm the predicate *can* match. `wizard_link.py lint <hunt file or campaign file>` (and the `lint` field of `list-report`) catches the field-shape defects already known (see [Known field shapes](#known-field-shapes-and-perception-rule-issues)); it never replaces the baseline. Real findings from this step: (a) `DeviceEvents` `ScheduledTaskCreated` `AdditionalFields.TaskContent` was **JSON**, not the XML the Perception rule parsed, so the rule would have returned 0 forever — the hunt was rewritten against `Triggers.LogonTrigger` / `Actions.Exec.Command` / `Arguments`; (b) there were **no** Startup-folder `.lnk` `FileCreated` events at all, so that hunt's sensor path could not be proven live and the file says so.
 4. **Synthetic positive/negative proof for every query whose live result is 0.** Re-implement the predicate over a `datatable(...)` containing one row that must match and one or two that must not, run it in Advanced Hunting, and require exactly the intended row. For joins, put all events in one `datatable` and keep the join keys. Only after (3) and (4) may a query be called tested and `cd_ready: true`; state in *Tuning Notes* that false-positive rate against real activity was not measured.
 5. **Throttle.** Advanced Hunting enforces **45 calls/min per tenant**. Run test batches sequentially or in groups of ≤ 10; a 12-way parallel batch hit `API calls quota exceeded` and one query had to be retried.
 
-Then continue with Phase 4 step 5 (tune), 7 (CD metadata) and Phases 5–6. In the structured output add `"source": "perception"`, `"perception_session": "<id8>"` (chat/automation output only) and `"queries_deferred": <n>`.
+Then continue with Phase 4 step 5 (tune), 7 (CD metadata) and Phases 5–6. In the structured output add `"source": "perception"`, `"perception_session": "<id8>"` (chat/automation output only), `"queries_deferred": <n>`, and the C3b fields `"source_date"`, `"source_date_basis"`, `"source_age_days"`, `"stale_verdict"`.
+
+### Known field shapes and Perception rule issues
+
+Perception detections are AI-drafted proposals. Only defects verified against real telemetry are encoded as lint rules (`wizard_link.py lint`); everything else is tuning guidance. Confirm every shape on your own devices before trusting a zero.
+
+| Field | Shape in Advanced Hunting | Lint rule | Reusable pattern |
+|---|---|---|---|
+| `DeviceEvents` `ScheduledTaskCreated` `AdditionalFields.TaskContent` | A **JSON** document (`Triggers`, `Actions.Exec.Command` / `Arguments`); `Exec` can be an object **or an array**. A rule that applies `<Exec>`/`<Command>` XML regexes to it can never match | `taskcontent-xml` (error) | See below |
+| `DeviceRegistryEvents` per-user Run keys | Recorded as `HKEY_CURRENT_USER\<SID>\Software\...` (or `HKEY_USERS\<SID>\...`), so a regex anchoring `HKEY_CURRENT_USER` directly to `\Software\...\Run` matches nothing | `hkcu-run-key-no-sid` (warning) | Allow an optional SID segment, or match the key tail only |
+
+```kql
+// ScheduledTaskCreated: read TaskContent as JSON (object or array of Exec actions)
+| extend af = parse_json(tostring(AdditionalFields))
+| extend TaskName = tostring(af.TaskName), Content = parse_json(tostring(af.TaskContent))
+| extend Execs = Content.Actions.Exec
+| extend Execs = iff(gettype(Execs) == "array", Execs, pack_array(Execs))
+| mv-expand Exec = Execs
+| extend Command = tostring(Exec.Command), Arguments = tostring(Exec.Arguments)
+```
+
+Precision trade-offs seen when re-testing flagged candidates (guidance, not defects; record the choice in `adaptation_notes`): a parent-process list used to mean "PsExec" (for example a service host such as `services.exe`) also matches management agents running as services, so anchor on the initiating process or on the tool's own service binary; a Base64 decode token alone as a download trigger also matches legitimate automation, so pair it with a download or `Invoke-Expression` token; a user-path list for scheduled tasks also matches per-user updater launchers; a cloud-application entity bound to one constant value maps every alert to the same entity, so prefer a user or app-ID column where one exists.
 
 ---
 
@@ -306,6 +385,7 @@ Match the existing files in `queries/threat-intelligence/YYYY-MM/` exactly. Stru
 # <Threat / Actor / Campaign> — Threat Hunts
 
 **Created:** YYYY-MM-DD  
+**Source date:** YYYY-MM-DD | unknown  
 **Platform:** Microsoft Defender XDR | Microsoft Sentinel | Both  
 **Tables:** <exact KQL table names, comma-separated>  
 **Keywords:** <attack techniques, actor names, tooling, artifacts, field names>  
@@ -379,7 +459,7 @@ adaptation_notes: "<honest notes: tested how, tuning needed, caveats>"
 
 **cd-metadata schema:** the authoritative definition is the **CD Metadata Contract** in `.github/skills/detection-authoring/SKILL.md` — fields `schedule`, `category`, `title`, `impactedAssets`, `recommendedActions`, `adaptation_notes` (`responseActions` is prohibited). Do **not** use the older `cd_table` / `cd_frequency` / `cd_severity` / `cd_mitre` / `cd_entities` keys; nothing consumes them. For non-deployable queries use `cd_ready: false` with `adaptation_notes` only. Every `cd_ready: true` query must project `Timestamp`, `ReportId` (where the table has it) and the entity column(s) such as `DeviceId`/`DeviceName` (or the cloud resource/app column, for example `AmazonResourceId`).
 
-**Header field requirements (enforced by `build_manifest.py`):** `Tables`, `Keywords`, `MITRE`, and `Domains` are mandatory. `Domains` values must come from the valid set (`incidents, identity, spn, endpoint, email, admin, cloud, exposure`). A missing `Domains` is an error-level manifest warning.
+**Header field requirements (enforced by `build_manifest.py`):** `Tables`, `Keywords`, `MITRE`, and `Domains` are mandatory. `Domains` values must come from the valid set (`incidents, identity, spn, endpoint, email, admin, cloud, exposure`). A missing `Domains` is an error-level manifest warning. `**Source date:**` is recommended (not enforced; it is the resolved date from [C3b](#c3b--source-date-and-staleness-gate), or `unknown`) and the basis (`article_published`, `profile_changelog_created`, `profile_content_updated`, `catalog_created`) is stated in the `**Source:**` text.
 
 **Do NOT** pre-write a `## Quick Reference — Query Index` section — `generate_tocs.py` inserts it. Pre-creating it breaks the strip-and-reinsert logic.
 
@@ -401,7 +481,11 @@ At the end of every run, emit a JSON array (one object per article considered) s
     "queries_written": 9,
     "queries_tested": 9,
     "queries_cd_ready": 4,
-    "domains": ["endpoint", "identity"]
+    "domains": ["endpoint", "identity"],
+    "source_date": "2026-04-07",
+    "source_date_basis": "article_published",
+    "source_age_days": 12,
+    "stale_verdict": "fresh"
   },
   {
     "article_title": "Microsoft named a Leader in ...",
@@ -414,7 +498,7 @@ At the end of every run, emit a JSON array (one object per article considered) s
 ]
 ```
 
-`decision` ∈ `campaign | skipped`. For `skipped`, `file_path` is `null`. Follow the JSON block with a short human-readable summary (counts, what was built, what was skipped and why).
+`decision` ∈ `campaign | skipped`. For `skipped`, `file_path` is `null`. In Mode C every candidate (built or skipped) also carries `source_date` (ISO date or `null`), `source_date_basis` (`article_published | profile_changelog_created | profile_content_updated | catalog_created | unknown`), `source_age_days`, and `stale_verdict` (`fresh | stale | unknown`, plus `overridden: true` when `allow_stale`/`stale_override_list` applied); a skip for dedup records `reason: "overlaps <file>"` from `dedup_check.py`. Follow the JSON block with a short human-readable summary (counts, what was built, what was skipped and why).
 
 ---
 
@@ -477,6 +561,10 @@ After the structured JSON, emit a **per-article findings summary** that reports 
 | **Flooding context with a Perception detection report** | Wizard links make the file ~200 KB. Use `wizard_link.py list-report` to extract `.kql`/`.rule.json` and read those. |
 | **Parallel Advanced Hunting bursts** | Tenant limit is 45 calls/min; batch ≤ 10 or run sequentially. |
 | Putting real findings/entities in the committed file, OR omitting them from chat | Two separate outputs: campaign file = PII-free reusable hunt; In-Chat Hunt Findings Summary = real hits/FPs/follow-ups (chat only). Don't merge them. |
+| **Using a catalog `createdAt` as the source date** | It can be a bulk-import stamp: a profile created years ago can show a fresh catalog date. Resolve the date with `ti_source_date.py` (C3b); a catalog date is last-resort evidence and never used on an import day. |
+| **Treating an actor-name match as "already covered"** | One actor has several distinct campaigns. `dedup_check.py` makes actor-only matches `partial` (companion), and only a shared tool/campaign/CVE name or IOCs `overlap`. |
+| **Keeping a "requires tuning" or measured-hit rule without re-testing it** | Re-run it in Advanced Hunting, inspect the top hit groups, record keep/tune/defer in `adaptation_notes` (C5 step 2b). |
+| **A rule that parses a JSON field as XML (or the reverse)** | Returns 0 forever. Run `wizard_link.py lint`, then baseline the field shape (C5 step 3). |
 
 ---
 
@@ -490,6 +578,8 @@ Before emitting results, confirm:
 - [ ] Every query was tested in Advanced Hunting (or its non-execution is documented)
 - [ ] Zero-result queries were sanity-checked (desired vs broken): telemetry baseline + synthetic positive/negative for each
 - [ ] *(Mode C)* Only Perception TI + Detection reports used; no session IDs, tenant resources or `tid` links in the file; Perception "validated/measured" claims not repeated as tested claims; deferred behaviors listed in Tuning Notes
+- [ ] *(Mode C)* Source date resolved with `ti_source_date.py` (basis recorded; stale candidates skipped or explicitly overridden; `unknown` never built silently), and `dedup_check.py` run (verdict recorded; companions cited)
+- [ ] *(Mode C)* Every `retest: true` candidate was re-run and has a keep/tune/defer note in `adaptation_notes`; `wizard_link.py lint` is clean on the campaign file (exit 0)
 - [ ] No live tenant PII anywhere in the committed file
 - [ ] Every published IOC from the article is present verbatim (no placeholders/omissions) and every IOC in the file traces back to the article's IOC table (no invented/mis-transcribed indicators)
 - [ ] Every `cd_ready: true` query has a `**Detection Wizard:**` link (generated by `query_file_wizard_links.py`, `wizard_link.py verify` exit 0, no `tid=` in the file)

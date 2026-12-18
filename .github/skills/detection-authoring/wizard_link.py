@@ -16,6 +16,7 @@ Usage:
     python wizard_link.py encode --base <url-or-token-or-file> --query-file tuned.kql \
         [--name "..."] [--description "..."] [--tid <tenant-guid>] [--out link.txt]
     python wizard_link.py list-report <detection_report.md> [--out-dir DIR]
+    python wizard_link.py lint <file.kql | campaign.md>... [--quiet]
     python wizard_link.py insert <report.md> --link-file link.txt [--placeholder "{{WIZARD_LINK}}"] [--text "..."]
     python wizard_link.py verify <file> [--query-file tuned.kql] [--link-file link.txt]
     python wizard_link.py validate <manifest.json> [--index N | --name "..."]
@@ -28,6 +29,11 @@ prefilled wizard link per rule (the analyst reviews and clicks Save; nothing is 
 `encode` starts from an existing link (--base) so every field Perception set
 (frequency, severity, MITRE, entity mappings, ...) is preserved; only name,
 queryText and ruleDescription may change. The result is round-trip verified.
+
+`lint` flags KQL whose field-shape assumptions are known not to match Advanced Hunting telemetry (a rule that parses a
+JSON field as XML never matches and silently returns 0 rows). It reads fenced `kql` blocks of a Markdown file (prose is
+ignored) or a whole .kql file; exit 2 when an error-level finding exists. `list-report` runs the same rules on each
+candidate and adds `lint` plus `retest` / `retestReason` fields to every row (informational; its exit code is unchanged).
 """
 from __future__ import annotations
 
@@ -285,6 +291,87 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 2 if bad else 0
 
 
+KQL_FENCE = re.compile(r"^[ \t]*```kql[ \t]*\r?\n(.*?)^[ \t]*```", re.S | re.I | re.M)
+
+# Field-shape rules: (id, severity, check). Each check gets the KQL text with comments stripped and returns
+# (message, character offset) or None. Add a rule here only for a defect verified against real telemetry.
+_XML_TOKENS = re.compile(r"<\s*/?\s*(?:Exec|Command|Arguments|Actions|LogonTrigger|RegistrationInfo)\b|\bparse_xml\s*\(", re.I)
+_JSON_ACCESS = re.compile(r"\b(?:parse_json|todynamic)\s*\([^)]*TaskContent|\bActions\s*\.|\.\s*Exec\b|\[\s*['\"]Actions['\"]", re.I)
+_HKCU_NO_SID = re.compile(r"HKEY_CURRENT_USER\\+Software\\+Microsoft\\+Windows\\+CurrentVersion\\+Run", re.I)
+
+
+def _taskcontent_xml(kql: str):
+    if "taskcontent" not in kql.lower():
+        return None
+    m = _XML_TOKENS.search(kql)
+    if not m:
+        return None
+    if _JSON_ACCESS.search(kql):
+        return ("TaskContent is read with XML tokens and JSON accessors in the same query; Advanced Hunting emits it "
+                "as JSON, so remove the XML branch", m.start(), "warning")
+    return ("TaskContent is a JSON document in Advanced Hunting (Actions.Exec.Command / Arguments; Exec may be an object or "
+            "an array), not XML: an XML-token predicate can never match and returns 0 rows. Parse it with "
+            "parse_json(tostring(...)). Confirm the shape on your own devices before trusting a zero", m.start(), "error")
+
+
+def _hkcu_run_key_no_sid(kql: str):
+    m = _HKCU_NO_SID.search(kql)
+    if not m:
+        return None
+    return ("HKEY_CURRENT_USER is anchored directly to ...\\Run, but Defender records per-user keys as "
+            "HKEY_CURRENT_USER\\<SID>\\... (or HKEY_USERS\\<SID>\\...); allow an optional SID segment or match the tail only",
+            m.start(), "warning")
+
+
+FIELD_SHAPE_RULES = [
+    ("taskcontent-xml", _taskcontent_xml),
+    ("hkcu-run-key-no-sid", _hkcu_run_key_no_sid),
+]
+
+
+def _strip_kql_comments(kql: str) -> str:
+    # Blank (not delete) so character offsets and line numbers stay valid. A `//` inside a URL string is kept.
+    return re.sub(r"(^|\s)//[^\n]*", lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), kql)
+
+
+def lint_kql(kql: str) -> list[dict]:
+    """Findings for one KQL text: [{rule, severity, message, line}] (line is 1-based within the text)."""
+    clean = _strip_kql_comments(kql)
+    out = []
+    for rule_id, check in FIELD_SHAPE_RULES:
+        res = check(clean)
+        if res:
+            msg, pos, sev = res
+            out.append({"rule": rule_id, "severity": sev, "message": msg, "line": clean.count("\n", 0, pos) + 1})
+    return out
+
+
+def lint_file(path: str) -> list[dict]:
+    """A .kql file as one query, or the fenced kql blocks of a Markdown file (prose is never linted)."""
+    text = Path(path).read_text(encoding="utf-8-sig")
+    if not path.lower().endswith((".md", ".markdown")):
+        return lint_kql(text)
+    out = []
+    for m in KQL_FENCE.finditer(text):
+        base = text.count("\n", 0, m.start(1))
+        for f in lint_kql(m.group(1)):
+            out.append({**f, "line": base + f["line"]})
+    return out
+
+
+def cmd_lint(args: argparse.Namespace) -> int:
+    bad = 0
+    total = 0
+    for path in args.files:
+        for f in lint_file(path):
+            total += 1
+            bad += f["severity"] == "error"
+            print(f"{path}:{f['line']} [{f['severity']}] {f['rule']}: {f['message']}")
+    if not total and not args.quiet:
+        print(f"lint ok: no field-shape findings in {len(args.files)} file(s)")
+    return 2 if bad else 0
+
+
 def cmd_list_report(args: argparse.Namespace) -> int:
     """List detection candidates (and decode their wizard links) from a Perception detection report.
 
@@ -333,6 +420,16 @@ def cmd_list_report(args: argparse.Namespace) -> int:
             "measuredHits14d": int(hits.group(1)) if hits else None,
             "volumeEstimatedNotMeasured": bool(re.search(r"measurement_dry_run_unavailable|Estimated risk \(not measured\)", section)),
         }
+        # Perception's own "requires tuning" label and any measured hit both mean the rule must be re-run and its top
+        # hit groups inspected before it is kept (threat-intel-campaign SKILL.md, Mode C step C5).
+        reasons = []
+        if readiness == "requires tuning":
+            reasons.append("Perception marked it requires tuning")
+        if hits and int(hits.group(1)) > 0:
+            reasons.append(f"{hits.group(1)} measured hits in the report window")
+        row["retest"] = bool(reasons)
+        row["retestReason"] = "; ".join(reasons) or None
+        row["lint"] = [f"{f['rule']} ({f['severity']})" for f in lint_kql(rule["queryText"])]
         if out_dir:
             cid = m.group(1)
             (out_dir / f"{cid}.token.txt").write_text(t.group(1), encoding="utf-8")
@@ -633,6 +730,64 @@ def _selftest_manifest() -> None:
     assert p_nrt["frequencyInMinutes"] == 0 and p_nrt["intervalHours"] == 0, p_nrt
 
 
+def _selftest_lint() -> None:
+    import contextlib
+    import io
+    import tempfile
+    xml_q = ('DeviceEvents\n| where ActionType == "ScheduledTaskCreated"\n'
+             '| extend Cmd = extract(@"<Command>(.*?)</Command>", 1, tostring(parse_json(AdditionalFields).TaskContent))\n'
+             '| project Timestamp, DeviceId, Cmd')
+    json_q = ('DeviceEvents\n| where ActionType == "ScheduledTaskCreated"\n'
+              '| extend Content = parse_json(tostring(parse_json(AdditionalFields).TaskContent))\n'
+              '| extend Execs = Content.Actions.Exec\n| project Timestamp, DeviceId, Execs')
+    both_q = json_q + '\n| where tostring(AdditionalFields.TaskContent) has "<Exec>"'
+    f = lint_kql(xml_q)
+    assert [x["rule"] for x in f] == ["taskcontent-xml"] and f[0]["severity"] == "error", f
+    assert lint_kql(json_q) == [], lint_kql(json_q)
+    assert [x["severity"] for x in lint_kql(both_q)] == ["warning"]
+    assert lint_kql("// uses <Exec> in a comment only\nDeviceEvents | where TaskContent has 'x'") == []
+    assert lint_kql("DeviceProcessEvents | where FileName =~ 'a.exe'") == []  # no TaskContent, no XML rule
+    hk = r'DeviceRegistryEvents | where RegistryKey matches regex @"HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"'
+    hk_sid = r'DeviceRegistryEvents | where RegistryKey matches regex @"HKEY_CURRENT_USER\\(S-1-[\d-]+\\)?Software\\Microsoft\\Windows\\CurrentVersion\\Run"'
+    assert [x["rule"] for x in lint_kql(hk)] == ["hkcu-run-key-no-sid"] and lint_kql(hk_sid) == []
+
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        # prose that mentions <Exec> must not trigger; only the fenced kql block does, with a file line number
+        (td / "c.md").write_text("# Hunts\n\nThe XML <Exec> form never matches; see TaskContent.\n\n```kql\n" + xml_q + "\n```\n\n"
+                                 "```kql\n" + json_q + "\n```\n", encoding="utf-8")
+        (td / "ok.md").write_text("Prose about TaskContent <Command>.\n\n```kql\n" + json_q + "\n```\n", encoding="utf-8")
+        found = lint_file(str(td / "c.md"))
+        assert len(found) == 1 and found[0]["line"] == 8, found  # the extend/<Command> line is the 3rd line of a block that starts on file line 6
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert cmd_lint(argparse.Namespace(files=[str(td / "c.md")], quiet=False)) == 2
+            assert cmd_lint(argparse.Namespace(files=[str(td / "ok.md")], quiet=False)) == 0
+        assert "lint ok" in out.getvalue() and "[error] taskcontent-xml" in out.getvalue(), out.getvalue()
+
+        # list-report: lint + retest flags per candidate
+        def tok(name, q):
+            return encode_payload({"name": name, "queryText": q, "frequencyInMinutes": 60, "alertSeverity": "low",
+                                   "mitreTechniques": ["T1053.005"], "entityDefinitions": [{"entityType": "Machine"}]})
+        report = ("<details><summary><strong>Ready to deploy (1)</strong></summary>\n"
+                  '<a id="det-CAND-001"></a>\nRule one produced **0** hits.\n'
+                  f"[Open in Wizard]({WIZARD_URL}#customDetectionRule={tok('Rule one', json_q)})\n</details>\n"
+                  "<details><summary><strong>Requires tuning (2)</strong></summary>\n"
+                  '<a id="det-CAND-002"></a>\nRule two produced **4** hits.\n'
+                  f"[Open in Wizard]({WIZARD_URL}#customDetectionRule={tok('Rule two', xml_q)})\n"
+                  '<a id="det-CAND-003"></a>\nEstimated risk (not measured).\n'
+                  f"[Open in Wizard]({WIZARD_URL}#customDetectionRule={tok('Rule three', json_q)})\n</details>\n")
+        (td / "det.md").write_text(report, encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert cmd_list_report(argparse.Namespace(report=str(td / "det.md"), out_dir=None)) == 0
+        rows = {r["candidate"]: r for r in json.loads(out.getvalue())}
+        assert rows["CAND-001"]["retest"] is False and rows["CAND-001"]["lint"] == [], rows["CAND-001"]
+        assert rows["CAND-002"]["retest"] is True and "4 measured hits" in rows["CAND-002"]["retestReason"], rows["CAND-002"]
+        assert rows["CAND-002"]["lint"] == ["taskcontent-xml (error)"], rows["CAND-002"]
+        assert rows["CAND-003"]["retest"] is True and rows["CAND-003"]["retestReason"] == "Perception marked it requires tuning"
+
+
 def cmd_selftest(_: argparse.Namespace) -> int:
     base = {
         "name": "Example rule",
@@ -681,6 +836,7 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         else:
             raise AssertionError("expected missing-placeholder error")
     _selftest_manifest()
+    _selftest_lint()
     print("selftest ok")
     return 0
 
@@ -711,6 +867,11 @@ def main() -> int:
     lr.add_argument("report", help="detection_report.md (or the JSON wrapper saved from read_output)")
     lr.add_argument("--out-dir", help="write <candidate>.token.txt / .kql / .rule.json here")
     lr.set_defaults(fn=cmd_list_report)
+
+    li = sub.add_parser("lint", help="flag KQL with known-wrong field-shape assumptions (e.g. XML parsing of the JSON TaskContent)")
+    li.add_argument("files", nargs="+", help=".kql files or Markdown files (only fenced kql blocks are linted)")
+    li.add_argument("--quiet", action="store_true", help="print nothing when clean")
+    li.set_defaults(fn=cmd_lint)
 
     ins = sub.add_parser("insert", help="replace a placeholder in a Markdown file with a clickable link from a link file")
     ins.add_argument("report", help="Markdown file containing the placeholder")
