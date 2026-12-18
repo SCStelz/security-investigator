@@ -322,7 +322,7 @@ def _hkcu_run_key_no_sid(kql: str):
     if not m:
         return None
     return ("HKEY_CURRENT_USER is anchored directly to ...\\Run, but Defender records per-user keys as "
-            "HKEY_CURRENT_USER\\<SID>\\... (or HKEY_USERS\\<SID>\\...); allow an optional SID segment or match the tail only",
+            "HKEY_CURRENT_USER\\<SID or {GUID}>\\... (or HKEY_USERS\\<SID>\\...); give the HKCU branch an optional SID/GUID segment or match the tail only",
             m.start(), "warning")
 
 
