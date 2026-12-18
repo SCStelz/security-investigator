@@ -99,6 +99,12 @@ def resolve(evidence: dict[str, date | None], today: date, *, max_age_days: int 
     updated = evidence.get("catalog_updated")
     narrative = evidence.get("narrative_end")
 
+    # A content-update stamp equal to the catalog creation stamp is the same event (a profile that was never revised,
+    # or a bulk import that set both): it is not independent evidence, so the catalog rules (import check, low
+    # confidence) apply to it.
+    if content and catalog and content == catalog:
+        content = None
+        flags.append("content_date_equals_catalog_created")
     higher = [d for d in (pub, created, content) if d]
     catalog_import = False
     if catalog:
@@ -196,11 +202,14 @@ def record_profiles(ledger: dict, items: list[dict], today: date) -> None:
 
 
 def import_days_from(ledger: dict, min_profiles: int = DEFAULT_MIN_PROFILES) -> dict[date, int]:
-    """Calendar days on which at least `min_profiles` distinct profiles share the catalog createdAt."""
-    by_day: dict[str, int] = {}
-    for p in ledger["profiles"].values():
-        by_day[p["created"]] = by_day.get(p["created"], 0) + 1
-    return {parse_day(d): n for d, n in by_day.items() if n >= min_profiles}
+    """Calendar days on which at least `min_profiles` distinct profiles have a catalog createdAt **or updatedAt**.
+    A bulk import stamps whole batches (a profile created in the batch next to profiles merely touched by it), so
+    both stamps count, each profile once per day."""
+    by_day: dict[str, set[str]] = {}
+    for key, p in ledger["profiles"].items():
+        for stamp in {p["created"], p.get("updated") or p["created"]}:
+            by_day.setdefault(stamp, set()).add(key)
+    return {parse_day(d): len(keys) for d, keys in by_day.items() if len(keys) >= min_profiles}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -305,6 +314,13 @@ def cmd_selftest(_: argparse.Namespace) -> int:
     r = resolve({"catalog_created": d("2026-12-05")}, today)
     assert r["verdict"] == "fresh" and r["source_date_basis"] == "catalog_created" and "low_confidence_basis" in r["flags"], r
 
+    # a content-update stamp that equals the catalog creation stamp is not independent evidence
+    r = resolve({"profile_content_updated": d("2026-11-04"), "catalog_created": d("2026-11-04")}, today)
+    assert r["source_date_basis"] == "catalog_created" and "content_date_equals_catalog_created" in r["flags"], r
+    r = resolve({"profile_content_updated": d("2026-10-20"), "catalog_created": d("2026-10-20")}, today,
+                import_days={d("2026-10-20")})
+    assert r["verdict"] == "unknown", r
+
     # only a catalog stamp that falls on an import day: unknown, never guessed
     r = resolve({"catalog_created": d("2026-12-05")}, today, import_days={d("2026-12-05")})
     assert r["verdict"] == "unknown" and r["source_date_basis"] == "unknown" and r["decision"] == "review", r
@@ -348,6 +364,15 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         assert "Storm-900" not in saved, "ledger must not store profile names"
         flagged = import_days_from(load_ledger(led), 3)
         assert list(flagged) == [d("2026-10-20")] and flagged[d("2026-10-20")] == 3, flagged
+        # a batch touches profiles it did not create: one created + two only updated on the same day is still a cluster
+        mixed = Path(td) / "mixed.json"
+        mixed.write_text(json.dumps([{"title": "Profile A", "created": "2026-09-01", "updated": "2026-10-05"},
+                                     {"title": "Profile B", "created": "2026-05-01", "updated": "2026-10-05"},
+                                     {"title": "Profile C", "created": "2026-10-05"},
+                                     {"title": "Profile D", "created": "2026-08-01", "updated": "2026-08-02"}]), encoding="utf-8")
+        led2 = Path(td) / "ledger2.json"
+        assert quiet(cmd_import_days, argparse.Namespace(file=str(mixed), min_profiles=3, ledger=str(led2), no_record=False)) == 0
+        assert list(import_days_from(load_ledger(led2), 3)) == [d("2026-10-05")], import_days_from(load_ledger(led2), 3)
         r = quiet(cmd_resolve, argparse.Namespace(
             from_report=None, article_published=None, changelog_created=None, content_updated=None,
             catalog_created="2026-10-20", catalog_updated=None, narrative_end=None, new_activity_documented=False,

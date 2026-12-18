@@ -137,15 +137,6 @@ def find_dates(line: str) -> list[date]:
     return [d for _, d in sorted(found, key=lambda x: x[0])]
 
 
-# role -> regex over the line/row label. First match wins, so the order matters (most specific first).
-DATE_ROLES: list[tuple[str, re.Pattern]] = [
-    ("catalog_created", re.compile(r"catalog[^|\n]{0,40}(?:created|createdat|added|imported)|createdat\b", re.I)),
-    ("catalog_updated", re.compile(r"catalog[^|\n]{0,40}(?:updated|updatedat|modified)|updatedat\b", re.I)),
-    ("article_published", re.compile(r"(?:article|blog|post|advisory|source)[^|\n]{0,25}(?:publish|date)|publication date|published(?: on)?\b", re.I)),
-    ("profile_content_updated", re.compile(r"profile content[^|\n]{0,20}updat|content (?:last )?updated|last (?:substantive )?(?:content )?updat|substantive update", re.I)),
-    ("narrative_period", re.compile(r"activity period|observed (?:from|between|since)|campaign (?:ran|active|period)|active (?:from|since|between)|timeframe|time frame|reporting period|between .* and ", re.I)),
-    ("report_date", re.compile(r"report(?: generated| date|ed)?\b[^|\n]{0,15}(?:date|generated|created)|generated(?: on)?\b|analysis date", re.I)),
-]
 CREATED_ROW = re.compile(r"\b(created|creation|initial(?:ly)? (?:publish|release|version)|first (?:publish|release)|profile created|first version|v?1\.0\b)", re.I)
 CHANGELOG_HEADING = re.compile(r"^#{1,6}\s*.*(change ?log|revision|version history|update history|history)\b", re.I | re.M)
 
@@ -194,18 +185,69 @@ def extract_dates(text: str, max_header_bytes: int = HEADER_BYTES) -> dict:
         add("profile_changelog_last_update", d, ln)
 
     for ln in header.splitlines():
-        ds = find_dates(ln)
-        if not ds:
-            continue
-        for role, pat in DATE_ROLES:
-            if pat.search(ln):
-                if role == "narrative_period":
-                    add(role, max(ds), ln)
-                else:
-                    add(role, ds[0], ln)
-                break
-    # Narrative period often sits in the body ("activity from X to Y"); look in the first sections too.
+        if ln.lstrip().startswith("|"):
+            continue  # table rows (TTP tables, change logs) are not header statements
+        for start, end, d in _dates_with_pos(ln):
+            role = classify_date_window(_label_window(ln, start))
+            if role:
+                add(role, d, ln[max(0, start - 60): end + 20])
     return out
+
+
+# The words just before a date name its role. "Profile created: 2026-11-04", "catalog updatedAt 2026-10-20",
+# "Profile narrative update: 2026-02-13" and "Publication date: 2026-12-10" are all label-then-date; a date with no
+# such label (an activity period, a first-seen field) is not evidence of when the profile appeared.
+DATE_WINDOW_RULES: list[tuple[str, re.Pattern]] = [
+    ("profile_changelog_created", re.compile(r"change\s*-?\s*log\b.*\bcreat|\bhistory\b.*\bcreat", re.I)),
+    ("catalog_updated", re.compile(r"catalog\b.*\bupdat|catalog\b.*\bmodif", re.I)),
+    ("catalog_created", re.compile(r"catalog\b.*\b(?:creat|added|import)", re.I)),
+    ("profile_content_updated", re.compile(r"(?:content|narrative|substantive)\W*(?:\w+\W+){0,2}?updat", re.I)),
+    ("article_published", re.compile(r"\bpublication date\b|\bpublished(?: on| at)?\b|\bpublish date\b|\bdate published\b", re.I)),
+    ("catalog_created", re.compile(r"\b(?:profile|entry|record)\s+creat|^\W*creat\w*\W*$|\bcreatedat\b", re.I)),
+    ("catalog_updated", re.compile(r"^\W*(?:last\s+)?updat\w*(?:\s+at)?\W*$|\bupdatedat\b|\b(?:profile|entry|record)\s+updat", re.I)),
+    ("narrative_period", re.compile(r"activity period|observed (?:from|between|since)|campaign (?:ran|active|period)|reporting period", re.I)),
+    ("report_date", re.compile(r"\breport(?:\s+date|ed)?\b|\bgenerated\b|\banalysis date\b", re.I)),
+]
+
+
+def _dates_with_pos(line: str) -> list[tuple[int, int, date]]:
+    out = []
+    for m in ISO_DATE.finditer(line):
+        try:
+            out.append((m.start(), m.end(), date(int(m.group(1)), int(m.group(2)), int(m.group(3)))))
+        except ValueError:
+            pass
+    for m in TEXT_DATE_MDY.finditer(line):
+        mon = MONTHS.get(m.group(1).lower())
+        if mon:
+            try:
+                out.append((m.start(), m.end(), date(int(m.group(3)), mon, int(m.group(2)))))
+            except ValueError:
+                pass
+    for m in TEXT_DATE_DMY.finditer(line):
+        mon = MONTHS.get(m.group(2).lower())
+        if mon:
+            try:
+                out.append((m.start(), m.end(), date(int(m.group(3)), mon, int(m.group(1)))))
+            except ValueError:
+                pass
+    return sorted(out, key=lambda x: x[0])
+
+
+def _label_window(line: str, pos: int) -> str:
+    """The words immediately before a date: back to the previous statement boundary (`;`, `|`, sentence end, bracket,
+    another date), at most 60 characters."""
+    before = line[max(0, pos - 60): pos]
+    before = re.sub(r"\*+|`", "", before)
+    parts = re.split(r";|\||\. |[()\[\]]|\d{4}-\d{2}-\d{2}(?:T[\d:.+Z-]*)?(?:\s*UTC)?", before)
+    return parts[-1].strip()
+
+
+def classify_date_window(window: str) -> str | None:
+    for role, pat in DATE_WINDOW_RULES:
+        if pat.search(window):
+            return role
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -505,6 +547,37 @@ def cmd_selftest(_: argparse.Namespace) -> int:
     dt = extract_dates(t)
     assert dt.get("article_published", [{}])[0].get("date") == "2026-03-04" and "catalog_created" not in dt, dt
     assert find_dates("from 5 May 2026 to 9 June 2026") == [date(2026, 5, 5), date(2026, 6, 9)]
+
+    # header shapes seen in saved reports (synthetic values): label-then-date statements inside longer lines
+    real1 = ("# Threat Intelligence Report: Actor Profile: Storm-9999\n**Report Date:** 2026-12-17  \n"
+             "**Source Reports:** Example intel profile; display title: \u201cActor Profile: Storm-9999\u201d. Selected via: exact title; "
+             "1 published/latest candidate considered. Profile created: 2026-11-04T17:06:50.775+00:00; "
+             "updated: 2026-11-29T18:20:58.575+00:00; contentUpdatedAt: 2026-11-04T17:06:50.775+00:00.\n"
+             "Narrative reporting dates activity to September 2024; the structured `firstActive` field is 2024-10-02. "
+             "These are distinct source fields, not reconciled dates.\n")
+    d1 = extract_dates(real1)
+    assert [x["date"] for x in d1["catalog_created"]] == ["2026-11-04"] and [x["date"] for x in d1["catalog_updated"]] == ["2026-11-29"], d1
+    assert [x["date"] for x in d1["profile_content_updated"]] == ["2026-11-04"] and "article_published" not in d1, d1
+    real2 = ("**Source chronology:** Profile content update: 2025-08-27; catalog updatedAt: 2026-10-20T11:45:04.034+00:00. "
+             "These are different timestamps.\n")
+    d2 = extract_dates(real2)
+    assert [x["date"] for x in d2["profile_content_updated"]] == ["2025-08-27"] and [x["date"] for x in d2["catalog_updated"]] == ["2026-10-20"], d2
+    assert "catalog_created" not in d2, d2
+    real3 = ("**Source dates:** Entry created 2026-12-15 22:47 UTC; catalog createdAt 2026-12-15T22:47:22.540+00:00; "
+             "updatedAt 2026-12-16T00:56:29.483+00:00. The publication-date and article-URL fields were not populated.\n")
+    d3 = extract_dates(real3)
+    assert [x["date"] for x in d3["catalog_created"]] == ["2026-12-15", "2026-12-15"] and [x["date"] for x in d3["catalog_updated"]] == ["2026-12-16"], d3
+    assert extract_dates("**Publication date:** Not explicitly included in the retrieved article body.\n") == {}
+    assert "article_published" in extract_dates("**Publication date:** 2026-12-10\n")
+    # table rows are not header statements
+    assert extract_dates("| 1 | Created 2026-01-01 | x |\n") == {}
+    real4 = ("**Source chronology:** Profile change log records creation on 2023-07-06 and a substantive update on 2026-02-13; "
+             "narrative coverage extends through February 2026. Catalog createdAt: 2026-10-20T11:45:17.443+00:00; "
+             "updatedAt: 2026-12-10T02:13:47.458+00:00. These catalog timestamps are not evidence of new operations.\n")
+    d4 = extract_dates(real4)
+    assert [x["date"] for x in d4["profile_changelog_created"]] == ["2023-07-06"], d4
+    assert [x["date"] for x in d4["profile_content_updated"]] == ["2026-02-13"], d4
+    assert [x["date"] for x in d4["catalog_created"]] == ["2026-10-20"] and [x["date"] for x in d4["catalog_updated"]] == ["2026-12-10"], d4
 
     # defanged indicators and domain filtering (reference domains and file names are not IOCs)
     ioc = extract_iocs("## Indicators\nhxxps://bad-site[.]invalid/a.exe learn.microsoft.com lantern.exe 198.51.100.4\n")
