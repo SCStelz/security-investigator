@@ -16,6 +16,7 @@ Usage:
     python session_cache.py need-summary [--ti-only] [--limit 30] [--all-sessions]
     python session_cache.py set <session-id-or-prefix> [--summary-file F | --summary-text T | --no-summary] [--ti-report yes|no]
     python session_cache.py set-many <summaries.json>        (one call instead of one `set` per session)
+    python session_cache.py set-header <session-id-or-prefix> <header.json>   (compact TI-report header from threat-intel-campaign/ti_candidates.py; survives re-ingest)
     python session_cache.py need-validate [--limit 25] [--playbook a,b]   (newest unvalidated succeeded session per input, + newer-run challengers)
     python session_cache.py validate <session> <list_outputs.json> [--agent-runs F] [--summary-file F] [--report-file F]
     python session_cache.py validate-many <batch.json>     (one file for a whole batch: inline MCP results; see cmd_validate_many)
@@ -46,7 +47,7 @@ TI_PLAYBOOKS = {"analyze-article", "proactive-protection", "detect-emerging-thre
 SUMMARY_CAP = 2500
 
 # Per-session validation fields that must survive a re-ingest (the MCP page never carries them).
-KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict", "verdictChecked", "thin")
+KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict", "verdictChecked", "thin", "tiHeader")
 
 # Active-testing / policy-deploying playbooks: never validated, never shown with run buttons (REFERENCE §1.4).
 BLOCKED_PLAYBOOKS = {"red-web-pentest", "find-fix-web-app-security-risks", "threat-informed-posture-hardening"}
@@ -300,7 +301,8 @@ def cmd_search(args) -> int:
             key = s.get("articleId") or s.get("articleUrl") or s.get("title") or s["id"]
             groups.setdefault(key, []).append(s)
         print(f"{len(groups)} article(s) from {len(rows)} session(s)")
-        for key, ss in list(groups.items())[: args.limit]:
+        shown = list(groups.items())[: args.limit]
+        for key, ss in shown:
             first = ss[0]
             title = first.get("articleTitle") or first.get("articleUrl") or first.get("title")
             ok = [x for x in ss if x.get("status") == "succeeded" and _candidate(x)] or [x for x in ss if _candidate(x)]
@@ -309,6 +311,8 @@ def cmd_search(args) -> int:
             print(f"    latest {first.get('createdAt', '')[:16]} | sessions {len(ss)} (usable? {len(ok)}) | "
                   f"{','.join(sorted({x.get('playbook') or '?' for x in ss}))} | "
                   f"best {ok[0]['id'][:8] if ok else 'none'} | summary {'yes' if has_sum else 'no'}")
+        if len(groups) > len(shown):
+            print(f"... {len(groups) - len(shown)} more article(s) (raise --limit)")
         return 0
     print(f"{len(rows)} session(s)")
     for s in rows[: args.limit]:
@@ -403,7 +407,7 @@ def cmd_set_many(args) -> int:
         if it.get("quality") in QUALITY_RANK:
             s["quality"] = it["quality"]
             s["validatedAt"] = it.get("validatedAt") or iso(datetime.now(timezone.utc))
-        for k in ("qualityNote", "outputs", "agents"):
+        for k in ("qualityNote", "outputs", "agents", "tiHeader"):
             if k in it and it[k] is not None:
                 s[k] = it[k]
         ok += 1
@@ -412,6 +416,20 @@ def cmd_set_many(args) -> int:
     print(f"stored {ok}, skipped {bad}; summaries cached for {have} of {total} articles")
     return 0 if not bad else 1
 
+
+def cmd_set_header(args) -> int:
+    """Store the compact TI-report header (dates, IOC count, names; ~1 KB, written by threat-intel-campaign/ti_candidates.py
+    `header`) on a session so candidate ranking and staleness checks need no second read of the TI report."""
+    cache = load_cache()
+    s = _find(cache, args.session)
+    hdr = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
+    if not isinstance(hdr, dict):
+        raise SystemExit("expected a JSON object")
+    s["tiHeader"] = hdr
+    s["tiHeader"]["storedAt"] = iso(datetime.now(timezone.utc))
+    save_cache(cache)
+    print(f"updated {s['id'][:8]}: tiHeader stored ({len(json.dumps(hdr))} bytes)")
+    return 0
 
 # ---- validation + "best session per input" (what the Mission Control Perception tab shows) -------------------------
 
@@ -1038,6 +1056,20 @@ def cmd_selftest(_: argparse.Namespace) -> int:
         cmd_set(argparse.Namespace(session="00000001", summary_file=str(sf), summary_text=None, no_summary=False, ti_report="yes"))
         cmd_ingest(ns(files=[str(p2)]))
         assert load_cache()["sessions"]["00000001-0000-0000-0000-000000000000"]["summary"].startswith("Covers")
+
+        # the compact TI header survives re-ingest, and a truncated article list says so
+        hf = d / "hdr.json"
+        hf.write_text(json.dumps({"iocCount": 3, "dates": {"catalog_created": "2026-12-03"}}), encoding="utf-8")
+        assert cmd_set_header(argparse.Namespace(session="00000001", file=str(hf))) == 0
+        cmd_ingest(ns(files=[str(p2)]))
+        assert load_cache()["sessions"]["00000001-0000-0000-0000-000000000000"]["tiHeader"]["iocCount"] == 3
+        import contextlib as _cl
+        import io as _io
+        buf = _io.StringIO()
+        with _cl.redirect_stdout(buf):
+            cmd_search(argparse.Namespace(terms=[], any=False, playbook=None, ti_only=True, status=None, since=None,
+                                          limit=1, articles=True))
+        assert "more article(s) (raise --limit)" in buf.getvalue(), buf.getvalue()
         import io
         import contextlib
         buf = io.StringIO()
@@ -1453,6 +1485,10 @@ def main() -> int:
     sm = sub.add_parser("set-many", help="store many summaries from one JSON file")
     sm.add_argument("file")
     sm.set_defaults(fn=cmd_set_many)
+    sx = sub.add_parser("set-header", help="store a compact TI-report header (JSON file) on a session")
+    sx.add_argument("session")
+    sx.add_argument("file")
+    sx.set_defaults(fn=cmd_set_header)
     cv = sub.add_parser("coverage", help="how many articles have a cached summary")
     cv.set_defaults(fn=cmd_coverage)
     nv = sub.add_parser("need-validate", help="newest unvalidated succeeded session per input")
