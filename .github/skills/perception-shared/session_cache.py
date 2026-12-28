@@ -50,7 +50,7 @@ SUMMARY_CAP = 2500
 KEPT_FIELDS = ("summary", "summaryChecked", "tiReport", "quality", "outputs", "agents", "validatedAt", "qualityNote", "verdict", "verdictChecked", "thin", "tiHeader")
 
 # Active-testing / policy-deploying playbooks: never validated, never shown with run buttons (REFERENCE §1.4).
-BLOCKED_PLAYBOOKS = {"red-web-pentest", "find-fix-web-app-security-risks", "threat-informed-posture-hardening"}
+BLOCKED_PLAYBOOKS = {"red-web-pentest", "find-fix-web-app-security-risks", "threat-informed-posture-hardening", "phishing-resistant-authentication"}
 
 # Output-file stems a finished session must hold (REFERENCE §5, §11, §12). `required` = analysis exists at all;
 # `expected` = the full set (complete). Matching is on the file stem, case-insensitive, prefix for report families.

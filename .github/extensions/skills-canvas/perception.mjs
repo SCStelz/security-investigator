@@ -63,7 +63,8 @@ const LANES = [
 const BLOCKED = {
     "red-web-pentest": "Run web pen test",
     "find-fix-web-app-security-risks": "Protect web app",
-    "threat-informed-posture-hardening": "Identity risk reduction",
+    "threat-informed-posture-hardening": "Close identity attack paths",
+    "phishing-resistant-authentication": "Reduce credential phishing risk",
 };
 
 // ---- helpers ---------------------------------------------------------------
