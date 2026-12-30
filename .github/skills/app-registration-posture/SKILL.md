@@ -1344,7 +1344,7 @@ Render the following sections in order. Omit sections only if explicitly noted a
 | `queries/identity/app_credential_management.md` | Individual event queries — complements chain detections |
 | `queries/identity/service_principal_scope_drift.md` | SPN behavioral baseline — use for post-detection deep dive |
 | `.github/skills/scope-drift-detection/spn/SKILL.md` | Full SPN investigation workflow — run on SPNs flagged by Q2 |
-| `queries/cloud/behavior_entities.md` Q6 | MCAS `UnusualAdditionOfCredentialsToAnOauthApp` detection |
+| `queries/cloud/anomaly_threat_detection.md` Q16 | MCAS `UnusualAdditionOfCredentialsToAnOauthApp` detection |
 
 ---
 

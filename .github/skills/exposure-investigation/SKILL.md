@@ -916,11 +916,7 @@ DeviceTvmSoftwareEvidenceBeta
 
 > **Regex note:** `extract()` in KQL is case-sensitive. The evidence table stores paths in lowercase (`c:\packages\plugins\...`), so the regex uses lowercase `plugins`. The `has` operator used for filtering is case-insensitive.
 
-> **Remediation pattern:** For each stale extension version folder, the entire folder tree can be safely deleted:
-> ```powershell
-> Remove-Item -Recurse -Force "C:\Packages\Plugins\<ExtensionName>\<StaleVersion>"
-> ```
-> After cleanup, TVM will reflect the reduced vulnerability count within 4-24 hours.
+> **Remediation pattern:** Recommend that the server owner confirms each stale version is not in use, then removes its folder (`C:\Packages\Plugins\<ExtensionName>\<StaleVersion>`) through their normal change process. Do not output a delete command. After cleanup, TVM will reflect the reduced vulnerability count within 4-24 hours.
 
 > **Common culprits:** Azure Monitor Agent (`AzureMonitorWindowsAgent`), Guest Configuration Agent (`ConfigurationforWindows`), Azure Security Center (`MicrosoftMonitoringAgent`), and other Azure Arc extensions that bundle OpenSSL, curl, or zlib.
 

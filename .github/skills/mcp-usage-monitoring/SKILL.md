@@ -1871,7 +1871,7 @@ If any prerequisite is not met, the skill will report the gap and skip the affec
 
 - **KQL Jobs for proactive alerting:** `queries/identity/mcp_anomaly_detection_kql_jobs.md` — Scheduled Data Lake jobs that promote MCP anomalies to analytics tier for automated Sentinel alerting
 - **Main skill registry:** `.github/copilot-instructions.md` — Skill detection and global rules
-- **Scope drift analysis:** `.github/skills/scope-drift-detection/SKILL.md` — Can be run on MCP-related service principals for behavioral drift detection
+- **Scope drift analysis:** `.github/skills/scope-drift-detection/spn/SKILL.md` — Can be run on MCP-related service principals for behavioral drift detection
 - **Sentinel Data Lake auditing:** [Auditing lake activities](https://learn.microsoft.com/en-us/azure/sentinel/datalake/auditing-lake-activities) — Official docs on RecordType 403/379 audit events in CloudAppEvents
 - **Sentinel MCP tool collections:** [Tool collection overview](https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-tools-overview) — Data Exploration, Triage, and Security Copilot Agent Creation collections
 - **Sentinel MCP custom tools:** [Create custom MCP tools](https://learn.microsoft.com/en-us/azure/sentinel/datalake/sentinel-mcp-create-custom-tool) — Expose saved KQL queries as MCP tools

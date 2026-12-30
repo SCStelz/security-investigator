@@ -140,7 +140,7 @@ This is the primary runtime defense against all three scenarios above. When revi
 
 ## ⚠️ CRITICAL WORKFLOW RULES - READ FIRST ⚠️
 
-1. **ALWAYS use `RunAdvancedHuntingQuery`** — The `AgentsInfo` table is an Advanced Hunting table. It is NOT available in Sentinel Data Lake (`query_lake`). All queries in this skill MUST use `RunAdvancedHuntingQuery`.
+1. **ALWAYS use `RunAdvancedHuntingQuery`** — The `AgentsInfo` table is an Advanced Hunting table. It is NOT available in Sentinel Data Lake (`query_lake`). All `AgentsInfo` queries MUST use `RunAdvancedHuntingQuery`. The exception is the optional Phase 6 enrichment, which queries the `EntraAgent*` tables in Data Lake.
 
 2. **ALWAYS deduplicate agents with `arg_max`** — The table contains multiple records per agent (state snapshots over time). Every query that analyzes current agent state MUST use `| summarize arg_max(Timestamp, *) by AgentId` to get the latest record per agent. Note `AgentId` is a **guid**.
 
@@ -1219,7 +1219,7 @@ Before delivering the report, verify:
 
 - [ ] All queries used `arg_max(Timestamp, *) by AgentId` for deduplication
 - [ ] All queries filtered `LifecycleStatus != "Deleted"` (unless auditing deletions)
-- [ ] All queries ran via `RunAdvancedHuntingQuery` (not Data Lake)
+- [ ] All `AgentsInfo` queries ran via `RunAdvancedHuntingQuery` (only the Phase 6 `EntraAgent*` queries use Data Lake)
 - [ ] Zero-result queries are reported with explicit absence confirmation (✅ pattern)
 - [ ] The Agent Security Score calculation is transparent with per-dimension evidence
 - [ ] Broadly-accessible agents are described as a proxy (NOT "unauthenticated"); the auth-type gap is stated
