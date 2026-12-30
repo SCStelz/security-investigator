@@ -39,7 +39,7 @@ This document synthesizes that intelligence with official Microsoft security rec
 | 8 | [Defense Evasion — Diagnostic Logging Disabled](#query-8-defense-evasion--diagnostic-logging-disabled) | Investigation | `AzureActivity` |
 | 9 | [Defense Evasion — Defender for Storage Disabled](#query-9-defense-evasion--defender-for-storage-disabled) | Investigation | `AzureActivity` |
 | 10 | [Discovery — Unusual Container/Blob Enumeration Patterns](#query-10-discovery--unusual-containerblob-enumeration-patterns) | Investigation | `StorageBlobLogs` |
-| 11 | [Lateral Movement — Blob-Triggered Function Execution Anomalies](#query-11-lateral-movement--blob-triggered-function-execution-anomalies) | Detection | `StorageBlobLogs` |
+| 11 | [Lateral Movement — Blob Writes to Function and Logic App Storage](#query-11-lateral-movement--blob-writes-to-function-and-logic-app-storage) | Investigation | `StorageBlobLogs` |
 | 12 | [Collection — Large-Scale Data Staging via Copy Operations](#query-12-collection--large-scale-data-staging-via-copy-operations) | Investigation | `StorageBlobLogs` |
 | 13 | [Exfiltration — AzCopy or Azure Storage Explorer Usage](#query-13-exfiltration--azcopy-or-azure-storage-explorer-usage) | Investigation | `StorageBlobLogs` |
 | 14 | [Exfiltration — Static Website ($web Container) Abuse](#query-14-exfiltration--static-website-web-container-abuse) | Investigation | `StorageBlobLogs` |
@@ -486,7 +486,7 @@ AzureActivity
 
 ### Query 6: Persistence — Anonymous Access Level Changes
 
-Detects changes to container access level that enable anonymous/public access — key persistence and collection technique.
+Lists container ACL changes, which can enable anonymous/public access — a persistence and collection technique. The query returns every ACL change, so check whether public access was actually enabled.
 
 <!-- cd-metadata
 cd_ready: true
@@ -499,7 +499,7 @@ impactedAssets:
 adaptation_notes: "StorageBlobLogs is Sentinel-only. For AH-based CD, adapt to use AzureActivity with OperationName matching container ACL operations. Reduce lookback from 30d to `ago(1d)`."
 -->
 ```kql
-// Persistence/Collection: Container access level changed to public
+// Persistence/Collection: Container ACL changed (check whether it opened public access)
 // Platform: Sentinel Data Lake
 // MITRE: T1098.001, T1530
 // Table: StorageBlobLogs
@@ -512,7 +512,7 @@ StorageBlobLogs
 | order by TimeGenerated desc
 ```
 
-**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1T227TQBD9ldE-tZKVONwEkYpkHKAR6UWN84QrtLEn9tL1rtlLixX878ymcWsEH0Ce4tk5Z8-cObtnijfI5uwajRXWoSoQcv8inr2CRGnVNdpbSIoCrYUV3qOEtOaqQssi9sOj6TL86Qg_ncKIYppqKbFwQqs5pFo5LhQa4I888sBTHHhKcBpav5WiyFUgkdzttGnmsEblCCVhwR2HFb_DQ8PFMrv5OIdsFr97O4njWUR_X7-MD2cZ30okpNOGV_hB6u1KVzZXfxV-wUONBkGESYLKb040eHIK74FX-mRWnz73XLVoeOi5JKfg7Axytkb3NFSSrnIWulujv9PIkBHTZ1QBhGUUvNNeuQCO4GobWr5gF0HKySGzbJOyNGRKlCugX-JdHeYuDjdmXUugGySjyVezadXoK2nbZXmEbSx9VwQ8R16iicgC7rxNdUn4jRG0LOMlLtAWRrSBmla2QEdi7HERNiyi-PeqXM0doAruAh9SMX3c2tB5DM0ddtCOssRVSaxDGIBurJWgCSYkiZMBLhNOhgA-p4QcfQoHQfb7kYV9D9uOSmNP-n7g-s_m25mgUhXdUl0I5R09mvmbOGJCkfB7Ls-1N1SaTeKj_jWpMcJ1JL7BUvhmGCylLFXadH8-VDpthDOYDZcS2dfbiIUAuW6BO6FEUBXK-2M1RIpYQmDY0LksPwmUJbXt2eb6ko7H9rKeFNvEWqR37ozH_rb_DfO7tvM3BAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1TYW_TMBD9Kyd_2qRotAjxYdKQQipYRdkm2n6iE3LtW2JIzsE-D6KS_855a6D8A_LN5_fu3nu-HBTpDtWlusMQXWQkg7BLL2fzV1CSp6HzKUJpDMYIK3zEFqpGU41RFep7wjBs8CcLf80-6Brftn6_8nXc0S_40WBAcBnMztMXdh2encMb0LU_mzfnfzG3PQadMTciBq6uYKfWyJUn1o4wlNVqpzK6D_4rGoaNdHqPlEloiyzPJ-JMLuB2nyEfcCig0m2LYdmX1gbRX-wI5CsTN0jszNPEzdAL6ROKF3Eftj2dnMq-X9ojbRvlXAvxGrXFUMCaNadYeSv8bXCSR0gtLjCa4PrcWlJZIIuYCOY5M2APZnIF-jnV9ilVbjQDkt63CHoK_kWf9q0zE_L4Lt9wgP7kuTRZ6SpWTZ4KMrEhJw4uRJKWAHjjuM1v_CdQkESPmiwI5XA4iXAcYT9I6TSTcZx6_Wf-HkJWSWZY0kdHiWUvL1_PCuVIhD_q9tqnIKX5xeyofy1qguNBxHdoXeomY5XsUu3D8O-_ILed44Cbaag0-3xfqLxAPCzwwZHLqnL5cKzmlZIueWHUhFzadw5bK7CD2t7dyPVpvGoUxbGMEeVX4pBwvB9_AystmWaaAwAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ### Query 7: Defense Evasion — Firewall Rule Modifications
 
@@ -609,18 +609,29 @@ responseActions:
 // Table: AzureActivity
 AzureActivity
 | where TimeGenerated > ago(30d)
-| where OperationNameValue has_any (
+| where OperationNameValue in~ (
     "Microsoft.Security/pricings/write",
     "Microsoft.Security/pricings/delete")
-| where Properties has "StorageAccounts" or Properties has "Storage"
-| where ActivityStatusValue == "Success"
+| extend Props = parse_json(tostring(Properties_d))
+| extend PricingResource = tolower(tostring(Props.entity)), RequestBody = tostring(Props.requestbody)
+| where PricingResource endswith "/pricings/storageaccounts"
+// The request body is logged on the Start row, the outcome on the Success row
+| summarize
+    TimeGenerated = max(TimeGenerated),
+    RequestBody = take_anyif(RequestBody, isnotempty(RequestBody)),
+    Succeeded = countif(ActivityStatusValue == "Success"),
+    Caller = take_any(Caller),
+    CallerIpAddress = take_any(CallerIpAddress)
+    by CorrelationId, PricingResource, Operation = tolower(OperationNameValue)
+| where Succeeded > 0
+| where Operation endswith "/delete"
+    or tostring(parse_json(RequestBody).properties.pricingTier) =~ "Free"
 | project TimeGenerated, Caller, CallerIpAddress,
-    OperationNameValue, ResourceGroup,
-    Properties = tostring(Properties_d)
+    Operation, PricingResource, RequestBody
 | order by TimeGenerated desc
 ```
 
-**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1Uy27bMBD8lQVPDmD4EbQ5GEgBI05TA00axGovVRAw5NpmK5HqculUcf3vXdlyHKQp0FN1kbQazs6Ohlwrr0tUIzXBOfqIcL7S0QUPeToeDN_AtmyRYB4IZhxILxAmLur7Aq3qqh8Jqc7wJwtFvw8vWEZw6QyFGOb8OpNtmXIvi68LzfKxHMEMPTuPBUw0a_iov-MWcDnNbs5HkA3fnhz3BoPhtpg1BCMYPybCsWG3clzn_sXrL3hYIiE4v8DIouyOXYmdI3gHehE6w-XRAfOpQtIN5kqc-aKLhLDU8U77Gjq5B7ly9TRWb4YmkfToV-SM0Mf-g7xirrr_grVYYAN-1v6agghgh7FpK-tbr8bGhOQ55grEwL-hcnVg2o8_Y80p7iY5PW2wyRiMcYetKHxDw5CJIRfom9nRduFMFwXS_j6txtaSrGmn-tOjLtxgDIkMXlBIVYt7JvMUOEQmGbtzqN7ZIwkRpQInGA25quHcppFFUwTNjGUlDxz2WXk9SG1chYKd0QXYNojYxtl5K3UB96Sflok4c1w8Bf8lXfuDwCy1JAbua1ivd05sNnuC_6l4Tig7zZt66i-dT4xRjU4GXeU8I6108UGcl9KwN2jFzXCFTdREWYnWpXKv-kx-7yJQfdjy7V4VQOmYMEOz9E66Cd_X265qtiLXgnXeNbM25XVbzeqqsfBzRFJ75NS-d1hYga3V1e5s2TmnNqI3jmNEOSyYEm5uN78B9h6nOX8EAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1VTW_TQBD9KyOfbMlKUoQ4VApSaCnk0IKawIVU0XZ3kmyxd83uOKmbpr-dWdv5bA-c8M3z-ea98XgdGZFjdB5d4gyNR_i8FF5bA5PyXe_sPdRmhQ5m1sGIrBNzhEvtxX2GKkqjPyW6aoyPxCUGT6XDgSS91FRNzDOsFugQtJmjJ645JZ1jnMBHEHMbny2Sfcy3Ap0IMTeM5qfIypD2AvHEAD-T6FpLZ72dUWeEsnRcv1s4Lbm07674FSdR-i-xCjMMwXVrRs2zwXdnCw99KITzOH3w1sRkPTlOiIMPHWn0U5UcJ9UVb9Hb0knkdLKZXaE7zvUdNMQIkiSFW2SyPH2yqqrDj8Jc47xn5wEtp124s19pWvCU-5l8o4qQ0paG_CSamG4XxguEtiiEqqA9ZHY-RwWsLrF3RMIROLtK61dbkrQ57ryllOh98Ac8vsxz4fQTNiyPWckvaIJoXLAPuXiMj2xJK8fJ0OI3ToWp9Cw-cKSMzVjCvKDq0J5si9RYUNWd6iE5f7tnPAWVvlmZfp-JaYGzxm32hcgyXuB997ixHPuHxUApFyZ-FbhzJU3CfQUX1jnM6o0dqvRUp3S_zweL8XrHD5Tej_gRem98F0fSb7e4gcMf5m6ZDnb4kMhOsdvjTrs3Y80MQP-F6105rIs9A4c9oKRjedOWofSUqZa_HcY3eDgAwcfClRleopdOFyG-vjrE_TwIquX3PAmo5rq8fXras8QlSEuRgWrPFrZnSxvFdg7ucD_BaGmsKdsduNNyLRkgF4KvVFB2vW6m3Gy2Bf4n4ln9yRpZDc21NiWhj84_9NJIG0K3FNlX5pVNZ51eC26ESwwnjpHlqHSZb1FfsHRz66r9aW8vOwfkmhyOUS6MDvJE57_u0qg5VByrjQ6zBvO6tY6rIlD4w6OLtpFDdaUxUxy2jm6af0jDXLRhvH7gPfJPgVyJm7vNX_MK_jJnBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ### Query 10: Discovery — Unusual Container/Blob Enumeration Patterns
 
@@ -656,16 +667,16 @@ StorageBlobLogs
 | order by DiscoveryOps desc
 ```
 
-### Query 11: Lateral Movement — Blob-Triggered Function Execution Anomalies
+### Query 11: Lateral Movement — Blob Writes to Function and Logic App Storage
 
-Detects unusual blob operations followed by function invocations — potential lateral movement via blob-triggered compute.
+Lists blob writes to storage accounts or paths named like Function App or Logic App storage — a lead for lateral movement via blob-triggered compute. It does not correlate with function invocations.
 
 <!-- cd-metadata
 cd_ready: false
 adaptation_notes: "Keyword matching on AccountName/ObjectKey for function/logic app storage is extremely noisy with legitimate Azure Functions operations. Requires environment-specific tuning. StorageBlobLogs is Sentinel-only."
 -->
 ```kql
-// Lateral Movement: Blob operations correlated with compute triggers
+// Lateral Movement: Blob writes to storage that may trigger compute
 // Platform: Sentinel Data Lake
 // MITRE: T1021.007
 // Table: StorageBlobLogs
@@ -1080,7 +1091,7 @@ StorageBlobLogs
 
 ### Query 24: Posture Check — Storage Accounts with Shared Key Access Enabled
 
-Audits control-plane for storage accounts where shared key authorization is still permitted.
+Audits control-plane writes that explicitly enable shared key authorization. Accounts not written in the window, or created without setting the property, don't appear.
 
 <!-- cd-metadata
 cd_ready: false
@@ -1093,13 +1104,21 @@ adaptation_notes: "Posture check/audit query — identifies configuration drift,
 AzureActivity
 | where TimeGenerated > ago(30d)
 | where OperationNameValue =~ "Microsoft.Storage/storageAccounts/write"
-| where ActivityStatusValue == "Success"
 | extend Props = parse_json(tostring(Properties_d))
-| extend RequestBody = tostring(Props.requestbody)
-| where RequestBody has "allowSharedKeyAccess"
-| project TimeGenerated, ResourceGroup, Caller,
-    CallerIpAddress, RequestBody,
-    Properties = tostring(Properties_d)
+| extend RequestBody = tostring(Props.requestbody), StorageAccount = tolower(tostring(Props.entity))
+// The request body is logged on the Start row, the outcome on the Success row
+| summarize
+    TimeGenerated = max(TimeGenerated),
+    RequestBody = take_anyif(RequestBody, isnotempty(RequestBody)),
+    Succeeded = countif(ActivityStatusValue == "Success"),
+    Caller = take_any(Caller),
+    CallerIpAddress = take_any(CallerIpAddress),
+    ResourceGroup = take_any(ResourceGroup)
+    by CorrelationId, StorageAccount
+| where Succeeded > 0
+| where tostring(parse_json(RequestBody).properties.allowSharedKeyAccess) =~ "true"
+| project TimeGenerated, StorageAccount, ResourceGroup, Caller,
+    CallerIpAddress, RequestBody
 | order by TimeGenerated desc
 ```
 

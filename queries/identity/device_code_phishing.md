@@ -90,6 +90,8 @@ This campaign represents a significant escalation from the [Storm-2372 device co
 **Severity:** Medium  
 **MITRE:** T1528, T1550.001
 
+> **Note:** Events are grouped into fixed 1-hour bins, so a 50199 and its success that fall either side of the hour are not matched.
+
 > **Validation (2026-04-06):** 49 results in 30d via Advanced Hunting — confirmed active device code auth in the environment.
 
 <!-- cd-metadata
@@ -148,15 +150,14 @@ adaptation_notes: "Row-level output per sign-in. Filter to ErrorCode == 0 for CD
 EntraIdSignInEvents
 | where Timestamp > ago(30d)
 | where EndpointCall has "Cmsi:cmsi"
-| where ErrorCode == 0
 | project
-    Timestamp, AccountUpn, IPAddress, Country, City, Application,
+    Timestamp, AccountUpn, ErrorCode, IPAddress, Country, City, Application,
     RiskLevelDuringSignIn, RiskState, DeviceName, DeviceTrustType,
     IsManaged, IsCompliant, SessionId, UserAgent, Browser, ReportId
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UXYsbORD8K808rWGyay-XcBgScOwNGTiHJfZCIA5BK7XHumikuZbGe8bxf0_JH5l8vN_TGeMZt1rVXVUt7QuvGi7GxYy3VjNNg2F648ITba2iO2_aYH2aKufoatpEO9b4ocobq1UKMijK4p-OZbfkfxNQbm7oDKQz0DoDGU6skw3-d8hGyReWlce2e6fSOkgzBsCavWGhD7P3NDFb5TUbetv5ZH19zF2ETjSPaW61hBjWiRasO7FpR69dqOlq0op1dDu8fTFY-TufRFVmYWtf-bst-xRX_is9bViYAMkxN_c52YavBvSKVB2uRptBn_NTyxsVaVV8l2JV_JAnEuQo4MuXNMzxVsLf4L7yhM8SBWJSTVvSROsAPg-tL6m6nxgjHGMJ8RGUHV5ABVlt67LM6K48Qby38ctfvGU3A1tfnyiVx_AiqcTlWf138PTyvpQupuWu5TNGFefKq5oNSsdpaFBD-VRCwhhRqUL8IbJMas7R1xKe8A81uA2SKgPDpXM846jFtrm3PDxWQNPtyBrssmvLEbb3c6C6tMkLJzKnseCjE9RFECEs_ywzIJzBZp-U9TmjH75Vdzsc_XHeAmupmhFa3LI8i6h_HirCMB1zpvNFhdl1FuVoDpLg3s9LdWlYBqe2uohhs_639q9pubGR8G0CvBaGbI-OUUL53vlnjyrv70f-kbUCJNlEIK83ECbTM78ckgjAWolx6I_CmkKXdGj4Gmorx5KWNrkfTml_uH5R9nFH-30_XYcDrSU0iH2fssPhgvm_hf-VhWthXJJe7yo_t75LHIvxi2FZQCmQVu4t7jOERtfDszULKJu5wZeGje2ai2dTHPI6SF6YCh-JKwe_URMpjU3CS9Ybb1EPiB-L5ej57Z9YwvP58Ho4HBWfyiJvSzvcs_AlU8yZ-3M03xRAz1dAccmszJvsJdL2xcP9Oyz3I1YcwCNOYmTc_0k6Pnw6fANlJcxqVQYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 2 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UXYsbORD8K808rWGyay-XcBgScOwNGTiHJfZCIA5BK7XHumikuZbGe8bxf0_JH5l8vN_TGeMZt1rVXVUt7QuvGi7GxYy3VjNNg2F648ITba2iO2_aYH2aKufoatpEO9b4ocobq1UKMijK4p-OZbfkfxNQbm7oDKQz0DoDGU6skw3-d8hGyReWlce2e6fSOkgzBsCavWGhD7P3NDFb5TUbetv5ZH19zF2ETjSPaW61hBjWiRasO7FpR69dqOlq0op1dDu8fTFY-TufRFVmYWtf-bst-xRX_is9bViYAMkxN_c52YavBvSKVB2uRptBn_NTyxsVaVV8l2JV_JAnEuQo4MuXNMzxVsLf4L7yhM8SBWJSTVvSROsAPg-tL6m6nxgjHGMJ8RGUHV5ABVlt67LM6K48Qby38ctfvGU3A1tfnyiVx_AiqcTlWf138PTyvpQupuWu5TNGFefKq5oNSsdpaFBD-VRCwhhRqUL8IbJMas7R1xKe8A81uA2SKgPDpXM846jFtrm3PDxWQNPtyBrssmvLEbb3c6C6tMkLJzKnseCjE9RFECEs_ywzIJzBZp-U9TmjH75Vdzsc_XHeAmupmhFa3LI8i6h_HirCMB1zpvNFhdl1FuVoDpLg3s9LdWlYBqe2uohhs_639q9pubGR8G0CvBaGbI-OUUL53vlnjyrv70f-kbUCJNlEIK83ECbTM78ckgjAWolx6I_CmkKXdGj4Gmorx5KWNrkfTml_uH5R9nFH-30_XYcDrSU0iH2fssPhgvm_hf-VhWthXJJe7yo_t75LHIvxi2FZQCmQVu4t7jOERtfDszULKJu5wZeGje2ai2dTHPI6SF6YCh-JKwe_URMpjU3CS9Ybb1EPiB-L5ej57Z9YwvP58Ho4HBWfyiJvSzvcs_AlU8yZ-3M03xRAz1dAccmszJvsJdL2xcP9Oyz3I1YcwCNOYmTc_0k6Pnw6fANlJcxqVQYAAA) — prefilled every 1 h rule (adapted: successful sign-ins only, ErrorCode == 0; time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 3: Device Code Auth Summary per User (Hunting)
 
@@ -575,17 +576,18 @@ let deviceCodeUsers = EntraIdSignInEvents
 | where Timestamp > ago(30d)
 | where EndpointCall has "Cmsi:cmsi"
 | where ErrorCode == 0
-| distinct AccountUpn;
+| where isnotempty(AccountObjectId)
+| distinct AccountObjectId; // CloudAppEvents identifies users by ObjectId, not UPN
 CloudAppEvents
 | where Timestamp > ago(30d)
-| where AccountId in~ (deviceCodeUsers)
+| where AccountObjectId in (deviceCodeUsers)
 | where ActionType in ("MailItemsAccessed", "Send", "SearchQueryInitiatedExchange")
 | summarize
     EventCount = count(),
     ActionTypes = make_set(ActionType),
     IPs = make_set(IPAddress, 5),
     Countries = make_set(CountryCode, 5)
-    by AccountId
+    by AccountObjectId, AccountDisplayName
 | order by EventCount desc
 ```
 

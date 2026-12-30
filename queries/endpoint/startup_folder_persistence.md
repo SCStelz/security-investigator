@@ -505,7 +505,7 @@ adaptation_notes: "Baseline/inventory query using summarize with make_set and dc
 // Companion to Startup folder baseline (Query 1) — same technique, registry mechanism
 DeviceRegistryEvents
 | where Timestamp > ago(30d)
-| where RegistryKey has @"Software\Microsoft\Windows\CurrentVersion\Run"
+| where RegistryKey has_any (@"Software\Microsoft\Windows\CurrentVersion\Run", @"Software\Microsoft\Windows\CurrentVersion\RunOnce")
 | where ActionType == "RegistryValueSet"
 | summarize 
     EventCount = count(),
@@ -560,7 +560,7 @@ let KnownGoodPatterns = dynamic([
 // Normalize Edge entries by stripping the per-device hash suffix
 let RunKeyPrevalence = DeviceRegistryEvents
     | where Timestamp > ago(LookbackPeriod)
-    | where RegistryKey has @"Software\Microsoft\Windows\CurrentVersion\Run"
+    | where RegistryKey has_any (@"Software\Microsoft\Windows\CurrentVersion\Run", @"Software\Microsoft\Windows\CurrentVersion\RunOnce")
     | where ActionType == "RegistryValueSet"
     | extend NormalizedValueName = case(
         RegistryValueName startswith "MicrosoftEdgeAutoLaunch", "MicrosoftEdgeAutoLaunch",
@@ -570,7 +570,7 @@ let RunKeyPrevalence = DeviceRegistryEvents
 // Step 2: Return individual events for rare entries
 DeviceRegistryEvents
 | where Timestamp > ago(LookbackPeriod)
-| where RegistryKey has @"Software\Microsoft\Windows\CurrentVersion\Run"
+| where RegistryKey has_any (@"Software\Microsoft\Windows\CurrentVersion\Run", @"Software\Microsoft\Windows\CurrentVersion\RunOnce")
 | where ActionType == "RegistryValueSet"
 | extend NormalizedValueName = case(
     RegistryValueName startswith "MicrosoftEdgeAutoLaunch", "MicrosoftEdgeAutoLaunch",
@@ -596,7 +596,7 @@ DeviceRegistryEvents
 | order by DevicesSeen asc, Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCrVX224bNxD9lcG-REIVxTZcFFCitobtJEZuhq2mD9kgoHdHEmsuqfBiW1X17z3k7kqyLRsJmupBkMnhzPCcM8PxItOi4myQnfFEOm_ndBY0veE5fQheSbZ0xJ4LL42mzhFfyYJby-Mr1t51s172NbCdj_jGw8-zZ_RS6pLODs6Ok69L-IKhlewoD3s7u_tkateOtPHkmDWJwhrnyE-ZxorZ5xp-3mhzrZ9OjCnpQjhWUjN1fMD3DHmxvpLW6Aq-uwM6Lifcow-aj6y8wq8Ri8rlWrGnOuvR1LKbGlXSkPaeE9w3ybk6A9zvxRAJSEeV0HMq0ylHwsaUxGTC5TopUsDAy0p4Xt1xJrxnq3EJQ3xTqFDioDVVe1tC_KB8k1Ry8wpXO22PDamcgwtZdD7lmvDJs3cywmLGPt7uIHjzVgRdTPOsR_ECcZUElp-qtE4d4PK0TpyClqCFXBiP5U239dgClFzc_cBlu5_cOi-sv5dL_y3Yd7cdbJ5M2yS154kVUTeth5qSbYFrD6sILXn1sVfKXAh1zkWwfFCAEncIOLWPnm6dOobIBNXmVNtTfYCKdII6lZN8w0UfXytIkqX089cslAe2d9P6E2o2145aO6oNqWOjNC6C3xADnH7uPk86Ofc8o90BHQpVBBWFkoRNM8tXQrEuahV3PgoV-D1qkH6iEw0_wExPTq2JiXeTq_fGVkLJv7lmvC2mizmhDOVsBvtUORvsT4WbNtzXeoNKUdSn6-BD2lbNNSj_0PWUcTk4Zhcp_ILrcadLv5KYmM7e_rR727B1EvsGQtPvgBWUXAOhPF8xlOcNlnl-GKxFvI9oAlEhOdLLs9s-D1LTGc1nyHUIntoYCbBztIiVPRoPo-OsYCrXmA6pQOfo1Jbxc8tLMkkqd9cSlD5acY9tPuK_3lrh5UJVCRu5rOF357H5oPYLE7RvOmw81438brlS775KXkqVtjaEtzdAJj5YDQ5LeSXLgJrgRDGNDXpR1G4jpFxvV8I3qeBHK-B72P925v9P1rcwXpftcfMIXK6fsfaNWN8TL2BnW_rA8Et8hjr3HopuQl0ZcxlmdAk4h1Lr2EmadO4WehtpU28vhndfRSQdn8DvE1xMZGbNX5gPqI4-gkIAbTVrwFnruVm45wsdOip_w2RDSg9BvG39SHjxUJA24Qf3gQBbIDx9yOLQoG51-RYzyEMmpyIK-k6oDdR7yHdmrD8pe83ySYnhyQbFR-wKdPIo-f84ioF060fSqzTTxSpv55Mni8U9HJfLJ5h-fGR-sVhztVzG5rNYPIjjctmG-nGZjy1jYNHF_ES_kzp4dtlgd39_p5fFWcJCzq9NsFjc2-_vNNHP0dLim4zQFZcyVG1ah3hwJ8bGjdPYYZyPtYDdSnrLIy6maTyCt0_ZaPfn_V_6Ozu72WewwQWYRlPhsm5BMMkO6n5563YR0mvhWvjS4Fg_vn0axT-iQWH0WE4wiGCOjJWCiaiK82HqPmnGwtQgC6HUnISn4ACVMhOj-4TGKMfz9K7fkzmmYCzHSSZ4caE49pVplxB0PYr06XDKxWVyIFc8xiTSRNRM4vEGKXVRtymYIjcFCAmvhMBz5WaykCa49uRvdDLGcMk3MxDKkLJ0Jo03MVADAHAGq-DliMcpdoLx06JZjV0dqL4TxRTltDI-KV9KViUsF9mqPgbrn0sowR04AJ4NvA287N1x-Afg2-rtff0vzmO95773z8t_AU3sEfQcDQAA) — prefilled every 24 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 9 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1XbU8bRxD-K6P7ElsFBxBVJRK3RUASlDcU3PRDLoqWu7G9ZW_X3RfAdf3f--zenW1sg5K-SL0PCHZnn5l95pnZYZZpUXF2lH3gkXTeTulD0PSap_Q-eCXZ0il7Lrw0mjqnfCMLbi3Pblh71812st8D2-mA7zxwFHuq7QZjy25sVEl9OnhGT58m6GueOnLMmoD4vE9-LB1VQk-pTKccCcs0VGI04jLXOPVam1tNCl69rITnFoYmwnu22pE3xHeFCiUOWlORaUKH_6C8y3UMKsG8NKa8aI_1qZzi9rLofMo14cuzt7KwxpmhPytHfBy8eSOCLsZ5tkPxAnGVBJZ3VVqnzoTtbh04BS1BBLkwHMq7bov4XvOplTecINY_QLb7CdZ5Yf1GLL034NvdB1g9mbZJas8jK2KmWoQBi8ptdVwjLDxQbdkce6nMlVCXXATLxwVS4k5Ap_YR6d6pM-2toNqcanuqD1CRTlCncpLvuOjhx4KSZCn99BUL5cHteli_Sl2aW0etHdWG1LFRGlfBr4gBoJ-7z5JOLj1PaP-IToQqgopCGSpG4ieWb4RijRQhW9T5KFTgd1A9fUfnGjjgTI8urImBdxPUO2MroeQfXGccN7ESyryaEoQvJxPYQ7gJr83-WLhxk_tab1Apyuhi6bxP2-qnJuVPuh0zLgdgdjGFX3A97nTpRxIj0zk4HHfvG7YgsVLh-kssoM7P4BZ5uQVNeb5IU543hOb5SbAWTj-ydVEmOWKMSf07597jSnm2FtVxahSD6QS37SPTbZSJ8kuGglp7NAvW5ZLocpmVPhXCcae2jN89lGSS6sTdSoji0Zp9bPMR_HprcTcXqkrYqIY6ge4yti90j8IE7ZuuGM91o0K2XGlnU2cvpEpbK9I9OEIkPlgNFZTyRpYBVcVJJDQ06GZR_Y0Uc71dS1-lo_-fhr5FP1-vnf9SN1s0U7eOs-Yhuo7Pze4I783inVreUxvf2Rb-Igsbj1U3saSMuQ4Tuganfal17GZNOOvNpvW0qtjn_fWXGUHHZ_jbJBsDmVjzG6YCqr0PoDFQW00acpYV0SxsYOGViLWzYrIixoco3rZ-Krx4yEkb8IP7YIAtGB4_ZHFiUPm6fCP1gyAXIqp6zdUK6zuId2KsPy93muXzEiOTDYpP2RV4TaLk_-EAhqRbP5BepUku9ol2Rnoym23wOJ8_wQTmY-Zns2Wu5vPYvmazB3mcz1tX_17kQ8sYmnQxPddvpQ6eXXa0f3i4t5PFecZCzq9MsFg8OOztNd4v0RTjXADXFZcyVG1YJ3j0R8bGjYvYZpyPtYDdSnrLAy7GaUQD2qdssP_94Q-9vb397DOywQUyjabCZd2CYJId1x333u0ipbfCtfSl4bUeAHo0iH9Eg8LooRxhGMIsGysFU1kVZ9TUfdKch8lFFkKpKQlPwYEqZUZG9wjdUQ6nabbYkDl14nKcpoIXV4pjXxl3CU6X41CPTsZcXCcAuchjDCJNZXk42Ns_TDdIoYu6TcEUsSlQSHhnBB48N5GFNMG1J3-i8yEGXL6bIKEMKUtn0ogVHTUEgGdkFXk55WHynWj8NGtWY1cHq29FMUY5LYzPyxeSVQnLWbaoj6Plr3MowR07EJ4deRt4vrMG-Avo24r2rv7H5rHes4n-ef4Xkb9POBINAAA) — prefilled every 24 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(24h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Tuning guidance:**
 - The `KnownGoodPatterns` list should be built from your Query 8 baseline results

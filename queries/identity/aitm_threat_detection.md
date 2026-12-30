@@ -571,7 +571,7 @@ impactedAssets:
 adaptation_notes: "OfficeActivity is queryable via AH when LA workspace is connected to unified Defender portal (use TimeGenerated, not Timestamp). Row-level events with clear exfiltration indicators. `Parameters` is a string field — use `has` for keyword matching."
 -->
 ```kql
-// Post-AiTM BEC: Email exfiltration via forwarding rules
+// Post-AiTM BEC: Inbox rules that forward, redirect, move, mark read or delete mail
 // Platform: Sentinel Data Lake
 // MITRE: T1114.003, T1020
 OfficeActivity
@@ -587,7 +587,7 @@ OfficeActivity
 | order by TimeGenerated desc
 ```
 
-**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1UTW_aQBD9K6M9BckJ0FY9IKWSG0iLVBIERj3UUbSxB9jG3nV3xwSL0t_eWWwHmkbqrVyw5-O9mTcz3gktcxQDMS9doRJlSgdj_WC2MCszdLA0Fq6NfZI2VXrVnWGqLCYEZ3PUpDRmMJQk4Yt8xI4IxI8SbRXhlhix24WpcXQeqmgCH0dXAxjlUmWA26XKyEpSRsNGSc_R4IP1pLH2qZkkduQD-JvpEDAZR7PRAKJ-v__uotd7G_Bj700v1rfLpUowTEhtFFWx_glPa7QIjI_Ok96TyvGsAx9ArsxZf905xtS5X419zIxM4fISYjHaJmvJubE4iSuwaUDpX3AWixt8Oj_o5mWLRcB5c6QXJg38qx0TVoJddeSiSCXhc6yLxUlJU2l5QoTWwVq6e6krz9fMJDI1QjuX5r0hOg5unlMRpqlF5-qExhW6kEgm65w19rmdOpWH_jrtxGwwMtcmS9HWQBNpH0M3Q5nW70PMOKvpoLDmu9-WiAX_hNprhmkAYZKYUtOi0HAJC4d2zMb2_1na4KSGoK7rKlNc6HgatE96aeZkucGgGd3tgyccp7yLfpeG6BKrCg_HGzlkrIQc5LX4J4vXte1iHzYQaC2JR5uqhCv2y3vuSK7wz90t2u2-YDaZoaVIUeaPqb6go_yHYxrAbvfc3H4PDxUb6q73-xbh_xW8tMjXqpNqrCdKl4RODN73AqE0C76R2WdTWjb1L3pNaXPcoOWL4rpyJi_ztuYrplwZ6x2jEzp254osRpistWIuRvt2Fwh_zlQNcam08nHevGusUVV4_bwqoo0cp9cKs5TDdmIxvWH3cX_Engt2oXPIXxyyJe6DF1DNob2K1vimVuXSVs19_AP_bv8b9lpdOzMFAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 6 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCr1TTU_bQBD9K6s9JZKhcOkBiUpuAm2kBiLiqIcGoWU9jrfYu-7sOMRK3d_eWWyTCCH1Vl9sz8ebt2_f7KVVJcgLuax9ZbRxtRcz--h24q4uwIvMobh2-KwwNXbz4Q5Sg6BJjJZgyVgoxFSREt_UE4xlJH_VgE0CO2LE2ywzGmJNZmuoWdvf4jkHBME44Mk4-0CmhNFYfBJq40bn-fhQ0_V-d_hUOJWKy0uxllc7nSvuXcujugpQBSxG_SNGa3kDzycv_AP9tYy4bwn0JmQFP11irkzBqa5yVaWK4LXWr-URpYVCVooAvciVf1C2CfN6bRLXIQz69P_9oIOAy5KqOE0RvO8a-lTsYyKl85JVDb3jrpXFf3_s3G0hcdeuSAE7oLnCp9jfgUq7_ykU3NWfoEL3M9xawoJ_ARs0gzQSsdautrSqrLgUKw844-DwfpU2OuIQdbwmhWGis0U0fNnMLQn5gFF_dbePYeAsZU8gSzkFr9FUAY6dMWUsTV6UnfjBZIPBcDAYvtiPckV8tanRzFh8vpqceFIbELDLTEH91VfO00lskvkpT1MFICWGimDqzskH-V9MfSH2-9fDta14bDjQnbptB4T_RzhD4K2xupnZubE1gZcXH88iaSwLvlXFV1cjh85Pz3pqS9gC8kYxr5KH1-XAecIjNw5D4upoHKdLQwgJ6NwansVoP-4jGRaYmilkxppQF8L7Ppo0VdAvqCKHyll6baBIuWwvV4sbTh_8I1sm7GPvgTefsIY2egPVL9q7aH1ugaZU2PT78Q_8-_YvHhbfqbsEAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 7: Token Replay — Same SessionId from Multiple IPs/Countries (Data Lake)
 
@@ -604,7 +604,7 @@ adaptation_notes: "Aggregation query — summarizes per SessionId with `dcount(I
 // Platform: Sentinel Data Lake
 // NOTE: Groups by SessionId (session-level), NOT OriginalRequestId (per-request)
 SigninLogs
-| where TimeGenerated > ago(30d)
+| where TimeGenerated > ago(90d)
 | where ResultType == 0
 | extend Country = tostring(parse_json(LocationDetails).countryOrRegion)
 | extend City = tostring(parse_json(LocationDetails).city)

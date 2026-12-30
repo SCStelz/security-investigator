@@ -52,7 +52,7 @@ This document synthesizes intelligence from [Microsoft's "Disrupting threats tar
 | 10 | [Teams File Uploads and Access Summary (Sentinel)](#query-10-teams-file-uploads-and-access-summary-sentinel) | Dashboard | `OfficeActivity` |
 | 11 | [OAuth App Consent with Teams Permissions](#query-11-oauth-app-consent-with-teams-permissions) | Investigation | `AuditLogs` + `TeamsActivity` |
 | 12 | [Teams-Related Security Alert Summary with Incident Correlation](#query-12-teams-related-security-alert-summary-with-incident-correlation) | Dashboard | `SecurityAlert` + `SecurityIncident` |
-| 13 | [Suspicious Teams Access via Microsoft Graph API](#query-13-suspicious-teams-access-via-microsoft-graph-api) | Investigation | `AuditLogs` |
+| 13 | [App and Service Principal Changes Referencing Teams or Microsoft Graph](#query-13-app-and-service-principal-changes-referencing-teams-or-microsoft-graph) | Investigation | `AuditLogs` |
 | 14 | [Teams Meeting Join from Anomalous Locations](#query-14-teams-meeting-join-from-anomalous-locations) | Detection | `SigninLogs` |
 | 15 | [TeamsPhisher/DarkGate — External Chat Created with Process Execution](#query-15-teamsphisherdarkgate--external-chat-created-with-process-execution) | Investigation | `CloudAppEvents` + multi |
 | 16 | [Teams URL Click-Through to Malicious Sites](#query-16-teams-url-click-through-to-malicious-sites) | Investigation | `UrlClickEvents` |
@@ -535,7 +535,7 @@ responseActions:
 let EmailBombVictims = EmailEvents
 | where Timestamp > ago(7d)
 | where DetectionMethods contains "Mail bombing"
-| distinct RecipientEmailAddress;
+| summarize BombStart = min(Timestamp) by VictimUPN = tolower(RecipientEmailAddress);
 CloudAppEvents
 | where Timestamp > ago(7d)
 | where Application == "Microsoft Teams"
@@ -544,13 +544,15 @@ CloudAppEvents
 | where tostring(parse_json(RawEventData).CommunicationType) == "OneOnOne"
 | extend TargetUPN = tostring(parse_json(RawEventData).Members[1].UPN)
 | extend SenderDisplayName = tostring(parse_json(RawEventData).Members[0].DisplayName)
-| where TargetUPN in~ (EmailBombVictims)
-| project Timestamp, SenderDisplayName, TargetUPN,
+| extend VictimUPN = tolower(TargetUPN)
+| join kind=inner EmailBombVictims on VictimUPN
+| where Timestamp > BombStart
+| project Timestamp, SenderDisplayName, TargetUPN, BombStart,
     AccountObjectId, IPAddress, CountryCode, ReportId
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VYY_aOBD9K6N8AimlS3tXban2JApbLTrR5di0OmlZVcYZiLuJnbMdOMRxv73PDtul7Yeq_VQ-AIpn3rw3njfZJ1pUnAySy0qokl6baqn0mhbNs_7LZ5SxqBxNtGcrpFdG08hYy6UI_5M0-adhu8v4Xw-Ap0_pxhtbPemf9_v0pypLGhVC6QG10MsvoV3jaiWVadyxiiyEX2igzAC_AtCAxrxinbOlv8dzGuYboSXndNVoD6AYO51k88sBZf3fX7xIw8_Lc-rMCuWKUAooIB-wIuHuQpfsWzpB6HsFTah80T663LD2bqH_o23BlgkI7ELeB0Rxp0t_kFibzvOi-xgzZs-xMVP2hcmhwmgP0Y4WyfRE9SIJObkCnpae5ixVrVAuFh7muWXnXi30qDRNPqzrn6GCtFLJKJQuLkJ9Ja1xZuXbBrcUjrGRc7aruQ3FRfmRZeE5Pw3zxnmL2p1aWMcfPjqjO3OxjezGwotubyasxy3WQvvQ6N6VcG-MZbXWGWs8fOfYum5bxNuGfwx9ZKqq0UdRge0R6VrztcZXi4bxw5RQJuya_bvZW9zn96GnXC1B7bZ_10NK9wTnJo7cWLm6FLu3MMcP4Z3d9U5ST67nkZ7S_1Pn6yGMkbU1HzFOlOGSnRdVnX7LJn1EShea8BlKaWCJ62XIneQpTWbHiUphV5zY3cjkSJxzbSwiYFzblDxmJ62qo5UHyYOx2RF_4dfN0SVb5Qu4dukYrtf-xLUUdsNG-R2trKliH60WJTXh8oPfz_q_kS-YVg2WwsmSuA9LQoYlAeksG-uM7YGdKNn6TPkyLKaT-Fr4AD04YXikR_v957YcDq0LJaaZlrtHPi3jwArh3zT2cHio_Os2ZmVjDbmb6KnSDTglg_75WZqosKI3orwyiE0Gz3tnRy03vGELBhBSca6a6kHkCIrWxoaDiVZeiRJzhJnBeaW85YxloRWqAe72DhPDEm4MTcvb7eFib_RK2SqMOGTYqCX2dyscOSOB-oT1WmmGBXJMvjf4wmiXZejgfDqFtUzpenhVsLzHOkVTeWZNYNIuwbjE_2oUTofOYYGmNNQ7XNF9Gjv9XvGWY3MQDaF4Z6igJxK83R-fhuUBvmEdfY6c5G8UlznC9slQ5OEM3hgkX_kpOaC9DrUZb7mwww53h0-mFVByNgcAAA) — prefilled every 3 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
+**Detection Wizard:** [Open Query 4 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCs1VTW8iRxD9K605gTSLzG4OGyJHIrCr5cDasdm9GGvVzBRQdn9MqnsghPDf83oGA4ojRZtTOIzwdPWr9x6vyvvMaUvZIPtgNRv1i7cLdis1r9_2f3yrZqRtUBMXSXQR2Ts18iJkdPqe5dlvNcluRr9HABiKqgFJGF8Z5bh63b76sCEXw9z9qbZrElJoQSFhfEMVdbrqZ6VXvvNu3T3XjClS03NKce3LoArvomYX1DybJq6Llus8S3dCba0W_oMaCfdRS0Rzy64zQ4cQta26arFTLbEvt59xGr3xW5LOHRVcMRg2XIdlKRRC96e5Gxlfl8Oq-i_0cc1w0Rilrq8TZy7EB7-Mrast7WNto3O2q6gtHa11HAnpSOVlWfQhCnp3Ki2Bvj0F7zp3etuwG-uou71byGaI0S5O3NL3Punw0Qvxys3I4eWXQBK6bZMoNX0f-shbW7ujqMT2iHTj6Mbh0aIhDeRKNdOyovhi9L9BT8kuQO2h_9jDle4Fzj0eJGMOldG7z8jqd-FdPfYurl7i_lMQTpybwifPTj2zK6_ZOZLX4cYve0I5-3jKG1JxymI6rsQ_IdHngvy1uPzsW36-nc-dwmdYFL528WaRYCZlria3x7DmmEucyG7kS2DcUeUFFZhQqQ2NKRTCVTOzg-xlgikoshdzpDZHWVuOa8zTIhDG2x3jqgpkUqUlsOG4U0vxtnFSnDaqTrFKO-Oq_4OKa1LL2hh1H73YN_33_T5cxN9AgKGVUFFL8NIDO21I4oyjSRvoor7SMUEPLhge6an9_uTQ4dDuhAJzkmb7xKdlnFih_JXHh8NL5_-vMUtpehS7iZuyq8EpG_TfX-UZp1280eaTR202eNe7Omq5pw0JGECIpZJr-yJyBEUrL-lg4jiyNsgRMoNzy1FoRsXaMboB7uERiaECc55MK9u9FBpv3JLFpohDhjRaGn-3OqjgC6C-IbdiRxiBEgsyejyQcmOSg3fTKYbMm9BTozUVz1juMJVuxScm7XpVSy_q15pxOgyBQ8zV0O3wEz3njdNfmTCjyRxUQ-iYlpz0NAQf9se3aS2Bb1p0p8pJ-ZHJlCjbZ0NdpjPMxiD72zxlB9gb0Jvw7yxtx8Pj4S-UBljIHwcAAA) — prefilled every 3 h rule (adapted: time window ago(7d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do. (entity mapped to the query's own column)
 
 ### Query 5: Suspicious External Help Desk Impersonation in Teams
 
@@ -883,16 +885,16 @@ SecurityIncident
 | order by CreatedTime desc
 ```
 
-### Query 13: Suspicious Teams Access via Microsoft Graph API
+### Query 13: App and Service Principal Changes Referencing Teams or Microsoft Graph
 
-Detects programmatic access to Teams data via Graph API — indicates potential use of GraphRunner, AADInternals, or custom exfiltration tools.
+Lists application, service principal and OAuth directory changes whose target references Teams or Microsoft Graph — a lead for tooling such as GraphRunner or AADInternals being set up. It reads AuditLogs, so it does not show Graph API data access itself.
 
 <!-- cd-metadata
 cd_ready: false
 adaptation_notes: "AuditLogs 30-day broad investigation query. OperationName `has_any` with generic terms ('application', 'service principal', 'oauth') is too broad for scheduled detection. For CD, narrow to specific Graph API consent/app operations."
 -->
 ```kql
-// Graph API Abuse: Programmatic Teams data access
+// App / service principal changes referencing Teams or Microsoft Graph
 // Platform: Sentinel Data Lake
 // MITRE: T1106 (Native API), TA0009 (Collection)
 AuditLogs

@@ -562,8 +562,6 @@ GraphAPIAuditEvents
 | where ZScore > 2 or ZScore < -2
 | project ApplicationId, AvgDaily = round(AvgDaily, 0), StdDev = round(StdDev, 0), LastDay, ZScore, Direction = iff(ZScore > 0, "Spike", "Drop"), ReportId, Timestamp, AccountObjectId
 | sort by abs(ZScore) desc
-| take 30ntObjectId
-| sort by abs(ZScore) desc
 | take 30
 ```
 

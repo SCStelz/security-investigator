@@ -86,7 +86,7 @@ The Agent 365 Observability SDK fans the **same** agent telemetry out to indepen
 
 ### Phase 0 detection probes
 
-Run both probes (safe, cheap). Proceed based on which returns rows.
+Run all three probes (safe, cheap). Proceed based on which report `Rows > 0` (`summarize count()` always returns a row, even when the table is empty).
 
 **Probe A — Plane A present?**
 ```kql
@@ -95,7 +95,7 @@ UnifiedAgentObservability
 | where TimeGenerated > ago(1d)
 | summarize Rows = count()
 ```
-- Returns rows → **Plane A available.** (If it returns `SemanticError: Failed to resolve table`, the connector is not enabled → Plane A absent.)
+- `Rows > 0` → **Plane A available.** (If it returns `SemanticError: Failed to resolve table`, the connector is not enabled → Plane A absent.)
 
 **Probe B — Plane B present?**
 ```kql
@@ -105,7 +105,7 @@ CloudAppEvents
 | where ActionType in ("InvokeAgent","InferenceCall","ExecuteToolBySDK","ExecuteToolByGateway","ExecuteToolByMCPServer","CopilotInteraction")
 | summarize Rows = count()
 ```
-- Returns rows → **Plane B available.**
+- `Rows > 0` → **Plane B available.**
 
 **Probe C — Plane C (`CopilotActivity`) present?**
 ```kql
@@ -114,7 +114,7 @@ CopilotActivity
 | where TimeGenerated > ago(1d)
 | summarize Rows = count()
 ```
-- Returns rows → **Plane C available.** Table-not-found is unlikely (this is the standard Microsoft Copilot unified-audit connector) but still probe it — some tenants may not have the connector enabled.
+- `Rows > 0` → **Plane C available.** Table-not-found is unlikely (this is the standard Microsoft Copilot unified-audit connector) but still probe it — some tenants may not have the connector enabled.
 
 ### Selection matrix
 

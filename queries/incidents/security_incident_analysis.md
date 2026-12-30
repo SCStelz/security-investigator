@@ -368,7 +368,7 @@ adaptation_notes: "Aggregation/trend query — daily incident creation rate. No 
 -->
 ```kql
 SecurityIncident
-| where TimeGenerated > ago(30d)
+| where CreatedTime > ago(30d)
 | summarize arg_max(TimeGenerated, *) by IncidentNumber
 | extend Day = startofday(CreatedTime)
 | summarize

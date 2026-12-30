@@ -492,39 +492,38 @@ RecentNetwork
 
 <!-- cd-metadata
 cd_ready: false
-adaptation_notes: "Complex multi-join investigation query — builds DriftingPrincipals from 97-day baseline comparison, then joins SecurityAlert entities with SecurityIncident for real status. Dynamic `toscalar(make_set())` patterns and `mv-apply` used. Not suitable for CD."
+adaptation_notes: "Complex multi-join investigation query — builds DriftingPrincipals from 97-day baseline comparison, then joins SecurityAlert entities with SecurityIncident for real status. Dynamic `toscalar(make_set())` patterns used. Can take 2+ minutes on Data Lake. Not suitable for CD."
 -->
 ```kql
 // Security Alerts Correlated with Service Principal Scope Drift
 // NOTE: SecurityAlert.Status is IMMUTABLE. Join with SecurityIncident for real status.
 let RecentStart = ago(7d);
 let BaselineStart = ago(97d);
-let BaselineEnd = ago(7d);
-// Identify drifting principals (simplified — resource count drift)
-let DriftingPrincipals = AADServicePrincipalSignInLogs
-| where TimeGenerated between (BaselineStart .. BaselineEnd)
-| summarize BL_Resources = dcount(ResourceDisplayName), BL_IPs = dcount(IPAddress) by ServicePrincipalId, ServicePrincipalName
-| join kind=inner (
+// Identify drifting principals (simplified — resource/IP count drift), single scan of the sign-in logs
+let DriftingPrincipals = materialize(
     AADServicePrincipalSignInLogs
-    | where TimeGenerated between (RecentStart .. now())
-    | summarize RC_Resources = dcount(ResourceDisplayName), RC_IPs = dcount(IPAddress) by ServicePrincipalId, ServicePrincipalName
-) on ServicePrincipalId
-| extend ResourceDrift = iff(BL_Resources > 0, ((RC_Resources - BL_Resources) * 100.0) / BL_Resources, 0.0)
-| extend IPDrift = iff(BL_IPs > 0, ((RC_IPs - BL_IPs) * 100.0) / BL_IPs, 0.0)
-| where ResourceDrift > 50 or IPDrift > 50
-| project ServicePrincipalId, ServicePrincipalName, ResourceDrift, IPDrift;
-// Get alerts mentioning these principals (by name or ID)
+    | where TimeGenerated > BaselineStart
+    | summarize BL_Resources = dcountif(ResourceDisplayName, TimeGenerated <= RecentStart),
+        BL_IPs = dcountif(IPAddress, TimeGenerated <= RecentStart),
+        RC_Resources = dcountif(ResourceDisplayName, TimeGenerated > RecentStart),
+        RC_IPs = dcountif(IPAddress, TimeGenerated > RecentStart)
+        by ServicePrincipalId, ServicePrincipalName
+    | where BL_Resources > 0 and RC_Resources > 0
+    | extend ResourceDrift = ((RC_Resources - BL_Resources) * 100.0) / BL_Resources,
+        IPDrift = iff(BL_IPs > 0, ((RC_IPs - BL_IPs) * 100.0) / BL_IPs, 0.0)
+    | where ResourceDrift > 50 or IPDrift > 50
+    | project ServicePrincipalId, ServicePrincipalName, ResourceDrift, IPDrift);
+// Pre-filter alerts mentioning these principals (by name or ID); exact match happens after the join
+let SpnNames = toscalar(DriftingPrincipals | summarize make_set(ServicePrincipalName, 1000));
+let SpnIds = toscalar(DriftingPrincipals | summarize make_set(ServicePrincipalId, 1000));
 let AlertLookback = ago(30d);
 let RelevantAlerts = SecurityAlert
 | where TimeGenerated > AlertLookback
-| where isnotempty(Entities)
-| mv-apply Entity = parse_json(Entities) on (
-    where tostring(Entity) has_any (toscalar(DriftingPrincipals | summarize make_set(ServicePrincipalName, 100)))
-       or tostring(Entity) has_any (toscalar(DriftingPrincipals | summarize make_set(ServicePrincipalId, 100)))
-    | project EntityMatch = tostring(Entity)
-)
+| where Entities has_any (SpnNames) or Entities has_any (SpnIds)
+    or CompromisedEntity has_any (SpnNames)
 | summarize arg_max(TimeGenerated, *) by SystemAlertId
-| project SystemAlertId, AlertName, AlertSeverity, ProviderName, Tactics, TimeGenerated;
+| project SystemAlertId, AlertName, AlertSeverity, ProviderName, Tactics,
+    AlertTime = TimeGenerated, AlertEntities = strcat(Entities, " ", CompromisedEntity);
 // Join alerts with incidents for real status
 SecurityIncident
 | where CreatedTime > AlertLookback
@@ -532,8 +531,11 @@ SecurityIncident
 | mv-expand AlertId = AlertIds
 | extend AlertId = tostring(AlertId)
 | join kind=inner RelevantAlerts on $left.AlertId == $right.SystemAlertId
-| join kind=inner DriftingPrincipals on $left.Title == $right.ServicePrincipalName
-   or $left.Title has $right.ServicePrincipalName
+// KQL joins only support equality, so pair alerts with principals and then filter
+| extend JoinKey = 1
+| join kind=inner (DriftingPrincipals | extend JoinKey = 1) on JoinKey
+| where AlertEntities has ServicePrincipalName or AlertEntities has ServicePrincipalId
+    or Title has ServicePrincipalName
 | project
     IncidentNumber,
     IncidentTitle = Title,
@@ -547,7 +549,7 @@ SecurityIncident
     ServicePrincipalName,
     ResourceDrift = round(ResourceDrift, 1),
     IPDrift = round(IPDrift, 1),
-    AlertTime = RelevantAlerts.TimeGenerated,
+    AlertTime,
     IncidentCreated = CreatedTime
 | order by IncidentCreated desc
 ```
