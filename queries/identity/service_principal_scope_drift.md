@@ -413,9 +413,9 @@ let RecentStart = ago(7d);
 let RecentEnd = now();
 // Known automation/service account names — customize for your environment
 let AutomationAccounts = dynamic([
-    "system", "local service", "network service",
-    // Add your service account names here:
-    // "svc_automation", "svc_backup", "svc_monitoring"
+    "system", "local service", "network service"
+    // Add your service account names here, each preceded by a comma:
+    // , "svc_automation", "svc_backup", "svc_monitoring"
 ]);
 // Baseline network destinations per automation account
 let BaselineNetwork = DeviceNetworkEvents

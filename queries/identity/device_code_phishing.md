@@ -113,17 +113,19 @@ EntraIdSignInEvents
 | where ErrorCode in (0, 50199)
 | summarize
     ErrorCodes = make_set(ErrorCode),
+    FirstPause = minif(Timestamp, ErrorCode == 50199),
+    LastSuccess = maxif(Timestamp, ErrorCode == 0),
     Timestamps = make_list(Timestamp),
     IPs = make_set(IPAddress),
     Apps = make_set(Application),
     ReportId = take_any(ReportId)
     by AccountUpn, CorrelationId, SessionId, bin(Timestamp, 1h)
-| where ErrorCodes has_all (0, 50199)
+| where ErrorCodes has_all (0, 50199) and LastSuccess > FirstPause
 | project AccountUpn, CorrelationId, SessionId, Timestamp, ReportId, IPs, Apps
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UUW_aMBD-K6c8BS2CgNZqRdokVlqVh06oUGnSqCrXOcCbY6f2mY4x_vvOoQFa9aE_YHlJcv783d3n77xJjCgx6ScXzll3bguEk7x7dgaXVmv7hAU8rGESpETvIR3iSkmEGjYItISxCB5bSZY8BnTrKf4mpup04BkoI7BaKr9UZtGH1zlS3uygqjngA_gmTd4CZcBzYeA5oKyZGSYda0Fz68o-08_RFLz3-_AGBsVKGMmVXgVDnKfGTmxwEvtwraSz3s4JJiiDU7SGr9ouIB1UTmno5b3TFsxCL-9-BFGIipjnSXFn0jqHkoDEg0aIIs3MhSEnRsVELczIXKzQkJ-Zv_C0RIdc8QI9ca33pEpMW_AFxMKm3WXrgDkIwP2lebbToQb4UJbCqT-cBvjZIz18hlL8wnuPlO6jrWwHm3IqT6Ks9jCtPKX7cIMbjV_wjMaDonAsbbM-qKoXAP7XSorYTgO5wco6GhUMowgTZp02sdYOwlYZSGn5GG4rk7FNWEJdk4yKjA-gPsr4-aDMocYM3tbIw1L4e6H1K6UqZ3_Gk3lfqqM0TbVZlCOre2bnuqBxiF46VcXt7N8hEvN7oCUCodYk2AHFG45m6xKhM42B3va3MowRMpKDw8egHHus84JQmSpQMwjzo8kTzVDMgwYRJ-7gAeAxiVZlK8VKj8elDVMuEdSuB89-FRRYWztnxueh83FW-Pe4DkFQNgPTlrbs7BZ5YJRps1YshKOpIo21TEcbY2mNGkWtHzfAwwqbzeGcttuG47_g7xN8HutHI9cjc61MIPRJ_zTPkrrFldBXfM1xqNvOn4Wd4ArjLceqllioUDaKnwvChXVx4Zz14LtLCT2oW2VIqcjhFOXSKM7HjD-Safek94mX-H2St_O8m9xlSdxGa75-lVFR34jcPEen6yra4pa7TRrkqLhUqAuGbZLb8TdePrgh2XIffuD5vkn65AJu77b_AMbbxj2PBgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1U227bMAz9FcJPDmCkTrEOa4EWCJoWM7ANwZI-rUWh2nSsTZZciUqbZfn3UXacyzAM_YDlJYl0SB4eHmodaVFjdBHdWGvstSkQztLR-TncGqXMCxbwtIKZz3N0DuIJLmWO0MLGniqYCu9wECXRs0e7muMrhVSarMiKmVzoTN8sUZO717_gpUKLIPUCHUmjH0nWGA_gCsTCxKNqsMfsuUgNcZp0lFqA83UtrPyJ9xr4s0M6uIRa_MBHhxTvTgdJB7uV1lHLNcCklmU85-qORN0kB-UuL7eltnGfhKO--ZD_9R-BaR-0A-w4KeloH9fjsukR6Ww6LgrLlfr7cdMcAfi_krkI2vWQr9gYS1nBMAowoVdxfzboIDy-cZ4br-mu0QmPzlpUbZKsSGDG9bY_n6Q-7O3vA3FQCfcolDoYCwhdHCl1daB3yNFY8x1zeiOPAw59K0nQKmkFYatZr3CCLreyCeFsuAkS53dAFQKhUiQUQtF5NQ_jaSrpKnYeNIIIrYZ7f5qO3sGfpo-ZsWXTMUbkITlYfPbS8hqcHCWUuvHE2YL7oTxYFcEObVUovQIRVmTvRrYIvEhiIi1Tx4sHrmt8CHOmCLLrwfHmCPIsvCk5Y0uqYYFDB-KIhyC2c26NMyUNc1OfdJfKLKQeslYshKW5JIWtTAeBgVqvRtHqxw2UxsJ6vZ_TZtPn-C_42wQvA3_U-SrTn6X2hC66eJ8mUdviUqiPxls-Gg3TrbAzXKKVtGJVayykr3vFrwXhwthwcc168CsqhRq3rTKklmRxjnmlJdfjjN-i-ejs9ANf8fdZOkzTUfSQRCGMVhMs-dEL-gbkens6XzXBFnfcbdQjs-JWoioYto7upl_4eu-GaMN9uLHjxyi6IOtx87D5Db9PjGdABgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 2: Device Code Flow via EndpointCall (Cmsi:cmsi Indicator)
 
