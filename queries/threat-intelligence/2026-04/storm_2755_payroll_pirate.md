@@ -103,7 +103,9 @@ adaptation_notes: "Sentinel Data Lake fallback for >30d lookback. Uses union of 
 ```kql
 // Storm-2755: Axios user-agent — Sentinel Data Lake variant (>30d lookback)
 let lookback = 90d;
-union SigninLogs, AADNonInteractiveUserSignInLogs
+// Some columns have different types in the two sign-in tables; align them or union splits them
+union (SigninLogs | extend LocationDetails = tostring(LocationDetails), OriginalRequestId = tostring(OriginalRequestId)),
+    AADNonInteractiveUserSignInLogs
 | where TimeGenerated > ago(lookback)
 | where UserAgent has "axios"
 | extend Country = tostring(parse_json(LocationDetails).countryOrRegion)
@@ -452,11 +454,11 @@ EmailEvents
     "new bank account", "update payment")
 | project Timestamp, SenderFromAddress, RecipientEmailAddress,
     Subject, SenderIPv4, SenderMailFromDomain,
-    DeliveryAction, DeliveryLocation, ThreatTypes, ReportId, AccountUpn
+    DeliveryAction, DeliveryLocation, ThreatTypes, ReportId, AccountUpn = RecipientEmailAddress
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1U207bQBD9ldG-kEgJ96pVJCpFBESkUlES-oIRWuxxPMWedXfXCVaaf--s7UCo2h-on9azcztnzuxasS5QjdTMxKRzuOAFMaIlXsBFoSmHqDo-PDqFCVmMPUywNI48zKqnH-G_N06WmmNM4KpiL1F9NVA_K7T1HF-85D04gJk3thgef_zwYQRdGdwpg6GMA_1kKg9JWybpyhxAqWtr8jzippuLJbJ3Ef-CVYYWQeLReTL86KnAXh8-g16Y3knWf_NpAtv2xRHOziBSU_ZWD41dROrNcYsp0-5Rcw29SL1vJ1IDiV0aSiDOUFC-N8TP8h8xyBepONPSGzxpfm69BEghzUsuH_C2xnAdOCBOhSMdGtzJwbhqEoCOYyP0tjFVmWiP0OWLVAO1tKbpfS40OK-LcgAz5ATtpTXFOEksOjeAW4ypJIlqONma23Id-m3c9GZ5uj1fi3PIMzESxp3_BHNaypzHDa2D1_8vJtatZZ5Z1H5el9iULo3102QA4xbMXckiFVvlOEEXWypDUBDiq1rASXW31ceKfAY-Q3DdmCL1rWqH_1ftRAq8gavbg5Q4KBSEljQdABUlWmdYB7U2CWNTCH0FOVExFmVuasR96Z4cNEqGTNp1IBMSd-MQpJgU5KRrbV9w6Bytn5PPwy7dtJqFf-3UCPbW647vzWYPUqkOYvlzYJvNNvP_QFFqw8pwXE_5mrjy6NTo6NPhQBF7tEudX5nKiu1k_7BDPUMRFPlaIBeYUFVs6TiXBVgYGy7Oheh2s-WyIG9xjnHGJKUk1_2DSAyl-yJwm7RaFbv6LonTeoexhns5WlMtMtAcEAxNOpT9C8utmTGHXpkZxn54LyQouGMdQr2cqBvDPpyHpwAo3U3cbTC4zKwcjF_IOHC04CGxA2GN-Mm8QNgGaF-OhjLJLPAnKPOhrvP7dWcNeyVA7hzaV89pckmYJ-K2Vnc3X-V6Z9k2wrQbO4fyLHtb4eZh8xto2rDW_gUAAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 8 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCt1UbU_bQAz-K9Z9oZXajldtQmJSRUFUGhOjZV8IQtfEaTwSX3Z3aYm6_vf5khQY2v7A8unisx8_fmzfRrEuUJ2qmYlJ53DBS2JES7yEi0JTDlF1uH9wDBOyGHuYYGkceZhVix_hvzdOVppjTOCqYi9RfTVQPyu09RyfveA2IBcrZO8i_gXrDC2C-KHzZPjRU4G9PnwGvTS9o6z_6tMEtlnFEc7OIFJT9lYPjV1G6tVxRyXT7lFzDb1IJS3ZpCUbqYHErgwlEGco5P40xE_yHzHIF6k408INFpqfWq9S14WQFywvfFxrDNdBIeLU2EIHgm8wGNcNAOg4NqJKG1OVifYIHV6kmlJLaxruc5HBeV2UA5ghJ2gvrSnGSWLRuQHcYkwlSVSjyc7cpuuq38VNb1bHu_O1OAeciZEw7vwnmNNK2jNuZB28_H8xsW4t88yi9vO6xCZ1aayfJgMYt8XcldKLvzOSztsqxwm62FIZwMJceVFoePjx5AScsHKAIcLBmnwGPkNwXfsi9a1qhwL0wlSi-LsmgjdwdfshJQ4DByJXmg6AihKtM6zD8DWAsSlE1oKcDCUWZW5qxJFURQ6awYRMynAgnRN34xAkmSTkpKM2kjp0jtbPyedhNW50bU2ew79W5BT2NpuuD9vtHqSSHcTyvpHb7Q75f5AotWGVOK6nfE1ceXTq9ODT_kARe7QrnV-ZyortaLTfVT1DGTTytZRcYEJVsZPjXBZjaWy4OBeh242Xy4K8xTnGGZOkEqz7BxkxFPZF0DZpZ1js6rsAp_UbxRrt5WhNtcxAc6hgaNKh7GVYes2MOfTKzDD2wzsiQcEd6xDq5URdG0ZwHp4IoPQtcLfZ4DKzdjB-JuPA0ZKHxA5ENeKFeYawDdC-KI1kgizlT1D6Qx3z-01nDfsmhdw5tC-e0-SSME_EbaPubr7K9esSqq0o7cbOobyy3la4fdj-Bu0vf-3NBQAA) — prefilled every 3 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(3h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 **Expected Results:** Some legitimate direct deposit inquiries will appear. Look for:
 - Compromised accounts (cross-reference with Query 1 Axios detections)

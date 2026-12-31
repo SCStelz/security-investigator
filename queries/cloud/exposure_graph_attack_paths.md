@@ -895,7 +895,7 @@ ExposureGraphEdges
         IdentityIds = Identity.EntityIds,
         CriticalDeviceName = CriticalDevice.NodeName,
         CriticalDeviceIds = CriticalDevice.EntityIds,
-        CriticalityLevel = CriticalDevice.NodeProperties.rawData.criticalityLevel.criticalityLevel
+        CriticalityLevel = toint(CriticalDevice.NodeProperties.rawData.criticalityLevel.criticalityLevel)
 | order by CriticalityLevel asc, MaxCvss desc
 ```
 
@@ -941,20 +941,22 @@ cd_ready: false
 adaptation_notes: "ExposureGraph snapshot data — point-in-time IP-to-VM path analysis. Not event-driven; CD requires temporal detection."
 -->
 ```kql
-let IPsAndVMs = ExposureGraphNodes
-| where (set_has_element(Categories, "ip_address") or set_has_element(Categories, "virtual_machine"));
+// Only IDs go through the graph and properties are joined afterwards, to stay within query limits
+let Nodes = ExposureGraphNodes
+| where set_has_element(Categories, "ip_address") or set_has_element(Categories, "virtual_machine");
+let IPsAndVMs = Nodes
+| project NodeId, Categories;
 ExposureGraphEdges
+| project SourceNodeId, TargetNodeId
 | make-graph SourceNodeId --> TargetNodeId with IPsAndVMs on NodeId
 | graph-match (IP)-[anyEdge*1..3]->(VM)
     where set_has_element(IP.Categories, "ip_address") and set_has_element(VM.Categories, "virtual_machine")
-    project 
-        SourceIP = IP.NodeName,
-        IpIds = IP.EntityIds,
-        IpProperties = IP.NodeProperties.rawData,
-        TargetVM = VM.NodeName,
-        VmIds = VM.EntityIds,
-        VmProperties = VM.NodeProperties.rawData,
-        PathLength = array_length(anyEdge)
+    project SourceId = IP.NodeId, TargetId = VM.NodeId, PathLength = array_length(anyEdge)
+| join kind=inner (Nodes | project SourceId = NodeId, SourceIP = NodeName, IpIds = EntityIds,
+    IpProperties = NodeProperties.rawData) on SourceId
+| join kind=inner (Nodes | project TargetId = NodeId, TargetVM = NodeName, VmIds = EntityIds,
+    VmProperties = NodeProperties.rawData) on TargetId
+| project SourceIP, IpIds, IpProperties, TargetVM, VmIds, VmProperties, PathLength
 | order by PathLength asc, SourceIP asc
 ```
 
@@ -1033,7 +1035,7 @@ let CriticalDeviceIds = ExposureGraphNodes
 | where set_has_element(Categories, "device")
 | where isnotnull(NodeProperties.rawData.criticalityLevel)
 | where NodeProperties.rawData.criticalityLevel.criticalityLevel < 4
-| project NodeId, DeviceName = NodeName, CriticalityLevel = NodeProperties.rawData.criticalityLevel.criticalityLevel;
+| project NodeId, DeviceName = NodeName, CriticalityLevel = toint(NodeProperties.rawData.criticalityLevel.criticalityLevel);
 ExposureGraphEdges
 | where EdgeLabel == "affecting"
 | where SourceNodeLabel == "Cve"
@@ -1060,7 +1062,7 @@ let CriticalDeviceIds = ExposureGraphNodes
 | where set_has_element(Categories, "device")
 | where isnotnull(NodeProperties.rawData.criticalityLevel)
 | where NodeProperties.rawData.criticalityLevel.criticalityLevel < 4
-| project NodeId, DeviceName = NodeName, CriticalityLevel = NodeProperties.rawData.criticalityLevel.criticalityLevel;
+| project NodeId, DeviceName = NodeName, CriticalityLevel = toint(NodeProperties.rawData.criticalityLevel.criticalityLevel);
 ExposureGraphEdges
 | where EdgeLabel == "affecting"
 | where SourceNodeLabel == "Cve"

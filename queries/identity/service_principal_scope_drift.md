@@ -281,10 +281,7 @@ AADServicePrincipalSignInLogs
     ResourcesAccessed = make_set(ResourceDisplayName, 20),
     ResultTypes = make_set(ResultType, 10)
     by ServicePrincipalName, ServicePrincipalId, IPAddress, Location,
-       BL_TotalSignIns, BL_IPCount = array_length(BL_IPs)
-| extend
-    IsNewLocation = iff(BL_IPs !has IPAddress, true, false),
-    BaselineIPCount = BL_IPCount
+       BL_TotalSignIns, BaselineIPCount = array_length(BL_IPs)
 | project
     ServicePrincipalName,
     ServicePrincipalId,
@@ -671,20 +668,15 @@ let PermChanges = AuditLogs
 | extend TargetId = tostring(Target.id)
 | summarize PermissionChanges = count(), PermOps = make_set(OperationName) by TargetId;
 // Security alerts in last 30 days
-let AlertCounts = SecurityAlert
+let Alerts = SecurityAlert
 | where TimeGenerated > ago(30d)
-| extend EntitiesStr = tostring(Entities)
-| summarize AlertCount = dcount(SystemAlertId), AlertNames = make_set(AlertName, 5) by EntitiesStr
-| where isnotempty(EntitiesStr);
+| summarize arg_max(TimeGenerated, AlertName, Entities) by SystemAlertId
+| project AlertName, Entities, k = 1;
 // Combine
 SignInDrift
 | join kind=leftouter PermChanges on $left.ServicePrincipalId == $right.TargetId
 | extend PermissionChanges = coalesce(PermissionChanges, 0)
 | extend PermOps = coalesce(PermOps, dynamic([]))
-// Alert correlation via entity name search
-| extend HasAlerts = iff(
-    toscalar(SecurityAlert | where TimeGenerated > ago(30d) | where Entities has ServicePrincipalName | count) > 0,
-    true, false)
 | extend OverallRisk = case(
     DriftScore >= 150 and PermissionChanges > 0, "🔴 Critical — drift + permission changes",
     DriftScore >= 150, "🟠 High — significant behavioral drift",
@@ -693,6 +685,14 @@ SignInDrift
     PermissionChanges >= 3, "🟡 Medium — multiple permission changes",
     "🟢 Low")
 | where DriftScore >= 75 or PermissionChanges > 0
+// Alert correlation: count alerts whose entities name the principal
+| extend k = 1
+| join kind=leftouter Alerts on k
+| extend Named = isnotempty(ServicePrincipalName) and Entities has ServicePrincipalName
+| summarize AlertCount = countif(Named), AlertNames = make_set_if(AlertName, Named, 5),
+    take_any(OverallRisk, DriftScore, ResourceDrift, IPDrift, VolumeDrift, PermissionChanges, PermOps,
+        BL_Res, RC_Res, BL_IPs, RC_IPs, BL_WeeklyVol, RC_Vol)
+    by ServicePrincipalName, ServicePrincipalId
 | project
     ServicePrincipalName,
     ServicePrincipalId,
@@ -703,6 +703,8 @@ SignInDrift
     VolumeDrift,
     PermissionChanges,
     PermOps,
+    AlertCount,
+    AlertNames,
     BL_Res,
     RC_Res,
     BL_IPs,

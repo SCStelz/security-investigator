@@ -343,7 +343,7 @@ OfficeActivity
 | join kind=inner PhishRecipients on $left.UserId == $right.RecipientEmailAddress
 | where TimeGenerated between (PhishTime .. (PhishTime + 24h))
 | project TimeGenerated, UserId, Operation, Parameters, PhishTime,
-    ClientIP, SessionId
+    ClientIP
 | order by TimeGenerated desc
 ```
 

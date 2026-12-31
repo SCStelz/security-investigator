@@ -212,20 +212,20 @@ DeviceNetworkEvents
 | extend Flags_2_0 = series_decompose_anomalies(ConnectionSeries, 2.0, -1, 'avg')
 | extend Flags_2_5 = series_decompose_anomalies(ConnectionSeries, 2.5, -1, 'avg')
 | extend Flags_3_0 = series_decompose_anomalies(ConnectionSeries, 3.0, -1, 'avg')
-// Extract anomaly flags (first element of tuple)
+// Each call above returns the flag series itself, so no indexing is needed
 | extend 
-    AnomalyFlags_1_0 = Flags_1_0[0],
-    AnomalyFlags_1_5 = Flags_1_5[0],
-    AnomalyFlags_2_0 = Flags_2_0[0],
-    AnomalyFlags_2_5 = Flags_2_5[0],
-    AnomalyFlags_3_0 = Flags_3_0[0]
+    AnomalyFlags_1_0 = Flags_1_0,
+    AnomalyFlags_1_5 = Flags_1_5,
+    AnomalyFlags_2_0 = Flags_2_0,
+    AnomalyFlags_2_5 = Flags_2_5,
+    AnomalyFlags_3_0 = Flags_3_0
 // Count anomalies per threshold
 | extend
-    Anomalies_1_0 = array_length(set_difference(dynamic_to_json(AnomalyFlags_1_0), dynamic_to_json(dynamic([0])))),
-    Anomalies_1_5 = array_length(set_difference(dynamic_to_json(AnomalyFlags_1_5), dynamic_to_json(dynamic([0])))),
-    Anomalies_2_0 = array_length(set_difference(dynamic_to_json(AnomalyFlags_2_0), dynamic_to_json(dynamic([0])))),
-    Anomalies_2_5 = array_length(set_difference(dynamic_to_json(AnomalyFlags_2_5), dynamic_to_json(dynamic([0])))),
-    Anomalies_3_0 = array_length(set_difference(dynamic_to_json(AnomalyFlags_3_0), dynamic_to_json(dynamic([0]))))
+    Anomalies_1_0 = toint(series_sum(series_abs(AnomalyFlags_1_0))),
+    Anomalies_1_5 = toint(series_sum(series_abs(AnomalyFlags_1_5))),
+    Anomalies_2_0 = toint(series_sum(series_abs(AnomalyFlags_2_0))),
+    Anomalies_2_5 = toint(series_sum(series_abs(AnomalyFlags_2_5))),
+    Anomalies_3_0 = toint(series_sum(series_abs(AnomalyFlags_3_0)))
 | summarize 
     TotalIPs = count(),
     Detected_1_0 = countif(Anomalies_1_0 > 0),

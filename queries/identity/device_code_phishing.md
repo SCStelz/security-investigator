@@ -108,14 +108,19 @@ adaptation_notes: "Summarize+has_all pattern returns one row per session. Adapti
 // Device code phishing: ErrorCode 50199 (user pause) + success (0) in same session
 // Platform: Defender XDR Advanced Hunting
 // Source: Microsoft Security Blog (April 2026) — adapted with correct table name
+// Narrow to sessions that had a pause first; summarizing every sign-in exceeds query limits
+let PausedSessions = EntraIdSignInEvents
+| where Timestamp > ago(30d)
+| where ErrorCode == 50199
+| distinct CorrelationId;
 EntraIdSignInEvents
 | where Timestamp > ago(30d)
 | where ErrorCode in (0, 50199)
+| where CorrelationId in (PausedSessions)
 | summarize
     ErrorCodes = make_set(ErrorCode),
     FirstPause = minif(Timestamp, ErrorCode == 50199),
     LastSuccess = maxif(Timestamp, ErrorCode == 0),
-    Timestamps = make_list(Timestamp),
     IPs = make_set(IPAddress),
     Apps = make_set(Application),
     ReportId = take_any(ReportId)
@@ -125,7 +130,7 @@ EntraIdSignInEvents
 | order by Timestamp desc
 ```
 
-**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1U227bMAz9FcJPDmCkTrEOa4EWCJoWM7ANwZI-rUWh2nSsTZZciUqbZfn3UXacyzAM_YDlJYl0SB4eHmodaVFjdBHdWGvstSkQztLR-TncGqXMCxbwtIKZz3N0DuIJLmWO0MLGniqYCu9wECXRs0e7muMrhVSarMiKmVzoTN8sUZO717_gpUKLIPUCHUmjH0nWGA_gCsTCxKNqsMfsuUgNcZp0lFqA83UtrPyJ9xr4s0M6uIRa_MBHhxTvTgdJB7uV1lHLNcCklmU85-qORN0kB-UuL7eltnGfhKO--ZD_9R-BaR-0A-w4KeloH9fjsukR6Ww6LgrLlfr7cdMcAfi_krkI2vWQr9gYS1nBMAowoVdxfzboIDy-cZ4br-mu0QmPzlpUbZKsSGDG9bY_n6Q-7O3vA3FQCfcolDoYCwhdHCl1daB3yNFY8x1zeiOPAw59K0nQKmkFYatZr3CCLreyCeFsuAkS53dAFQKhUiQUQtF5NQ_jaSrpKnYeNIIIrYZ7f5qO3sGfpo-ZsWXTMUbkITlYfPbS8hqcHCWUuvHE2YL7oTxYFcEObVUovQIRVmTvRrYIvEhiIi1Tx4sHrmt8CHOmCLLrwfHmCPIsvCk5Y0uqYYFDB-KIhyC2c26NMyUNc1OfdJfKLKQeslYshKW5JIWtTAeBgVqvRtHqxw2UxsJ6vZ_TZtPn-C_42wQvA3_U-SrTn6X2hC66eJ8mUdviUqiPxls-Gg3TrbAzXKKVtGJVayykr3vFrwXhwthwcc168CsqhRq3rTKklmRxjnmlJdfjjN-i-ejs9ANf8fdZOkzTUfSQRCGMVhMs-dEL-gbkens6XzXBFnfcbdQjs-JWoioYto7upl_4eu-GaMN9uLHjxyi6IOtx87D5Db9PjGdABgAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
+**Detection Wizard:** [Open Query 1 in the Detection Wizard](https://security.microsoft.com/v2/custom_detection#customDetectionRule=H4sIAAAAAAACCu1UwW7bMAz9FcInBzAyp1iHtUMKBE2LBdiGYklPS1GoNh1rkyVXotJmWf59lF03zlAMPew4X2yLj0-PT6S2kRYVRqfRhbXGnpsc4TgdnZzApVHKPGAOdxuY-yxD5yCe4lpmCA1s4qmEK-EdDqIkuvdoNwt8JKZSSG0gn3OWNNrBGC40WTHL53KlZ_pijZrcUv-ChxItgtQrdMTIW5IVxgM4A7Ey8agc7DF7geNxqzHEcsl5OiPWZC0qEUhm-Yel_of7SQ1xmrR79gAHOzagw6IbqPNVJaz8iUsN_DyTBksq8QNvHVL8vDpIWtiltI4atgCTWhbxgoU6ElWdvOBEl_dJOOoOK_A__iUx7ZJmVwdiZleTPLfM0MUndX0A4H8ls6buDvIVa2OJXRgDBZjQm7hbG7QQbqNJlhmv6brWyaF5CTx5Fj7vpO5rfvlMHJTC3QqleicDQucHDpz1fAwctTXfkVvldTp6GrpSkuBV0hjCLW-9wim6zMo6pHPjT5GY3wGVCIRKkVAIeTszWbC9LqUrufmgFkRoNSz9UTp6C38OX8yKLbcUY0QWyMHivZeWx_HNAaHUtSdmC1MIRW9kBXde40LhFYgwqvsu46OHB0kspFHq-AIA1xY-hAVLBNnW4Hh4BHk23hTM2IiqRRi4Ff_2dQjiNs2scaagYWaqN21QmZXUQ_aKjbC0kKSwsamXGKR1buSNf1xAYSxst_tz2u06jv-Gv87wIuhHnW1m-rPUntBFp-_SJGpKXAv10XjLS6Nh-mTsHNdoJW3Y1Qpz6avO8XNBuDI2BM7ZD75IpVCTplSGVJIsLjArteT9mPFbtBgdH73nEL-P02GajqKbJApptJliwZdZ8Dcgt0-ri00d2uKaq4065Cy_lKhyhm2j66svHN53Q7TjOtzE8WUUnZL1uLvZ_QaWEJR2yAYAAA) — prefilled every 1 h rule (adapted: time window ago(30d) -> ingestion_time() > ago(1h)); review the entities and alert text, then click Save. Nothing is deployed until you do.
 
 ### Query 2: Device Code Flow via EndpointCall (Cmsi:cmsi Indicator)
 
@@ -249,7 +254,9 @@ adaptation_notes: "Sentinel Data Lake query for 90d lookback. Not suitable for C
 // IOC IP ranges — 90-day lookback via Sentinel Data Lake
 // Platform: Microsoft Sentinel (Data Lake)
 let IOC_IPs = dynamic(["160.220.232.", "160.220.234.", "89.150.45.", "185.81.113.", "8.228.105."]);
-union SigninLogs, AADNonInteractiveUserSignInLogs
+// These two columns are dynamic in SigninLogs and string in the other table; align them or union splits them
+union (SigninLogs | extend LocationDetails = tostring(LocationDetails), DeviceDetail = tostring(DeviceDetail)),
+    AADNonInteractiveUserSignInLogs
 | where TimeGenerated > ago(90d)
 | where IPAddress has_any (IOC_IPs)
 | project

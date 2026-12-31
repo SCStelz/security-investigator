@@ -888,7 +888,7 @@ StorageBlobLogs
 | where DeleteCount > 50
 | extend DeletionDuration = LastSeen - FirstSeen
 | extend DeleteRate = round(todouble(DeleteCount) / 
-    iff(DeletionDuration == 0s, 1s, DeletionDuration) * 60, 1) // per minute
+    (iff(DeletionDuration == 0s, 1s, DeletionDuration) / 1s) * 60, 1) // per minute
 | order by DeleteCount desc
 ```
 

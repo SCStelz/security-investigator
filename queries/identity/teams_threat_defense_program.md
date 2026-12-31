@@ -938,7 +938,7 @@ SigninLogs
 | extend Country = tostring(parse_json(LocationDetails).countryOrRegion)
 | extend City = tostring(parse_json(LocationDetails).city)
 | join kind=inner UserBaseline on UserPrincipalName
-| where not(Country in (BaselineCountries))
+| where not(set_has_element(BaselineCountries, Country))
 | project TimeGenerated, UserPrincipalName, AppDisplayName,
     IPAddress, Country, City,
     BaselineCountries,
@@ -1045,9 +1045,9 @@ adaptation_notes: "ZAP remediation monitoring — tracks messages already remove
 MessagePostDeliveryEvents
 | where Timestamp > ago(7d)
 | where ActionType has_any ("ZAP", "Quarantine", "Remove")
-| project Timestamp, SenderDisplayName, SenderEmailAddress,
+| project Timestamp, SenderEmailAddress,
     RecipientDetails, ActionType, ThreatTypes,
-    DeliveryLocation, ReportId
+    LatestDeliveryLocation, ReportId
 | order by Timestamp desc
 ```
 

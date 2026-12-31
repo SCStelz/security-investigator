@@ -668,7 +668,7 @@ ExposureGraphNodes
 | extend Props = parse_json(tostring(NodeProperties.rawData))
 | extend ipAddress = tostring(Props.ipAddress)
 | extend fqdn = tostring(Props.fqdn)
-| project NodeName, ipAddress, fqdn, Categories = tostring(NodeCategories)
+| project NodeName, ipAddress, fqdn, Categories = tostring(Categories)
 | order by ipAddress asc
 ```
 

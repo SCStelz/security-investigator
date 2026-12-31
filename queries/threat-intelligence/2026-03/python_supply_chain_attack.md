@@ -426,7 +426,7 @@ ASimDnsActivityLogs
     SrcIpAddr,
     DnsQuery,
     DnsResponseName,
-    DnsResponseCodeName,
+    EventResultDetails,
     EventResult,
     Dvc
 | order by TimeGenerated asc
