@@ -4,7 +4,7 @@
 # Slim version: title, path, domains, mitre, prompt only.
 # Use --full flag to generate the verbose manifest with tables, keywords, platform, timeframe.
 
-generated: '2026-12-31T16:13:49Z'
+generated: '2026-12-31T16:52:05Z'
 valid_domains:
 - admin
 - cloud
@@ -1436,6 +1436,23 @@ queries:
   - T1021.001
   - T1213
   - T1213.002
+- title: Agent1934 / Seashell Blizzard — ClickFix, SteamRock VBScript and PeterPoll Python Backdoor Hunts
+  path: queries/threat-intelligence/2026-12/agent1934_seashell_blizzard_clickfix_hunts.md
+  domains:
+  - endpoint
+  mitre:
+  - T1189
+  - T1204.004
+  - T1059.001
+  - T1059.005
+  - T1059.006
+  - T1547.001
+  - T1218.007
+  - T1105
+  - T1102.001
+  - T1071.001
+  - T1583.001
+  - T1584.001
 - title: ARTEX — AI-Agent-Driven Offensive Framework — Threat Hunts
   path: queries/threat-intelligence/2026-12/artex_ai_agent_pentest_framework.md
   domains:
@@ -1529,6 +1546,22 @@ queries:
   - T1684.002
   - T1056.003
   - T1497.002
+- title: Nightshade Sleet (Diamond Sleet sub-cluster) — Credential Theft and Ransomware Precursor Hunts
+  path: queries/threat-intelligence/2026-12/nightshade_sleet_intrusion_hunts.md
+  domains:
+  - endpoint
+  - email
+  mitre:
+  - T1566.001
+  - T1204.002
+  - T1059.001
+  - T1105
+  - T1555.003
+  - T1005
+  - T1560.001
+  - T1685
+  - T1490
+  - T1486
 - title: Obsidian Sandstorm — Spoofed GitHub Repositories and the requireObject.js JavaScript Backdoor Hunts
   path: queries/threat-intelligence/2026-12/obsidian_sandstorm_github_requireobject_backdoor.md
   domains:
@@ -1714,6 +1747,24 @@ queries:
   - T1110.004
   - T1078
   - T1486
+- title: Storm-3429 — Ivanti Integration Credential Abuse, Graph Reconnaissance and Mailbox Collection Hunts
+  path: queries/threat-intelligence/2026-12/storm_3429_ivanti_integration_credential_abuse_hunts.md
+  domains:
+  - identity
+  - spn
+  - cloud
+  - email
+  mitre:
+  - T1199
+  - T1078.004
+  - T1526
+  - T1087.004
+  - T1098.001
+  - T1552
+  - T1114.002
+  - T1119
+  - T1555.006
+  - T1651
 - title: AI-Assisted Web-Shell Intrusions at Machine Speed — Threat Hunts
   path: queries/threat-intelligence/2026-12/symantec_machine_speed_ai_assisted_web_shell_hunts.md
   domains:
